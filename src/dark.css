@@ -29,6 +29,7 @@
   html.dark :is(.bg-white\/60):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { background-color: color-mix(in srgb, #131c2e 60%, transparent); }
   html.dark :is(.bg-white\/70):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { background-color: color-mix(in srgb, #131c2e 70%, transparent); }
   html.dark :is(.bg-white\/80):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { background-color: color-mix(in srgb, #131c2e 80%, transparent); }
+  html.dark :is(.bg-blue-50\/40):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { background-color: color-mix(in srgb, color-mix(in srgb, oklch(62.3% 0.214 259.815) 14%, #131c2e) 40%, transparent); }
   html.dark :is(.bg-blue-50\/60):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { background-color: color-mix(in srgb, color-mix(in srgb, oklch(62.3% 0.214 259.815) 14%, #131c2e) 60%, transparent); }
   html.dark :is(.bg-red-50\/40):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { background-color: color-mix(in srgb, color-mix(in srgb, oklch(63.7% 0.237 25.331) 14%, #131c2e) 40%, transparent); }
   html.dark :is(.bg-teal-50\/50):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { background-color: color-mix(in srgb, color-mix(in srgb, oklch(70.4% 0.14 182.503) 14%, #131c2e) 50%, transparent); }
@@ -43,6 +44,7 @@
   html.dark :is(.bg-red-50, .hover\:bg-red-50:hover):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { background-color: color-mix(in srgb, oklch(63.7% 0.237 25.331) 14%, #131c2e); }
   html.dark :is(.bg-red-100):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { background-color: color-mix(in srgb, oklch(63.7% 0.237 25.331) 22%, #131c2e); }
   html.dark :is(.bg-rose-50):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { background-color: color-mix(in srgb, oklch(64.5% 0.246 16.439) 14%, #131c2e); }
+  html.dark :is(.bg-emerald-50):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { background-color: color-mix(in srgb, oklch(69.6% 0.17 162.48) 14%, #131c2e); }
   html.dark :is(.bg-emerald-100):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { background-color: color-mix(in srgb, oklch(69.6% 0.17 162.48) 22%, #131c2e); }
   html.dark :is(.bg-teal-50):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { background-color: color-mix(in srgb, oklch(70.4% 0.14 182.503) 14%, #131c2e); }
   html.dark :is(.bg-teal-100):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { background-color: color-mix(in srgb, oklch(70.4% 0.14 182.503) 22%, #131c2e); }
@@ -65,6 +67,7 @@
   html.dark :is(.border-violet-200):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { border-color: color-mix(in srgb, oklch(60.6% 0.25 292.717) 45%, #131c2e); }
   html.dark :is(.border-blue-200, .border-blue-300):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { border-color: color-mix(in srgb, oklch(62.3% 0.214 259.815) 45%, #131c2e); }
   html.dark :is(.border-red-200, .border-red-300, .divide-red-100 > :not(:last-child)):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { border-color: color-mix(in srgb, oklch(63.7% 0.237 25.331) 45%, #131c2e); }
+  html.dark :is(.border-emerald-200, .border-emerald-300):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { border-color: color-mix(in srgb, oklch(69.6% 0.17 162.48) 45%, #131c2e); }
   html.dark :is(.border-teal-200, .divide-teal-100 > :not(:last-child)):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { border-color: color-mix(in srgb, oklch(70.4% 0.14 182.503) 45%, #131c2e); }
   html.dark :is(.border-green-200, .border-green-300):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { border-color: color-mix(in srgb, oklch(72.3% 0.219 149.579) 45%, #131c2e); }
   html.dark :is(.border-amber-200, .border-amber-300):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { border-color: color-mix(in srgb, oklch(76.9% 0.188 70.08) 45%, #131c2e); }
@@ -80,6 +83,7 @@
   html.dark :is(.hover\:text-green-600:hover):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { color: oklch(79.2% 0.209 151.711); }
   html.dark :is(.hover\:text-red-700:hover, .text-red-700):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { color: oklch(80.8% 0.114 19.571); }
   html.dark :is(.text-blue-700):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { color: oklch(80.9% 0.105 251.813); }
+  html.dark :is(.text-emerald-700):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { color: oklch(84.5% 0.143 164.978); }
   html.dark :is(.text-green-700):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { color: oklch(87.1% 0.15 154.449); }
   html.dark :is(.text-amber-700):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { color: oklch(87.9% 0.169 91.605); }
   html.dark :is(.text-indigo-800):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { color: oklch(87% 0.065 274.039); }

@@ -33,6 +33,7 @@ import { activityTime } from '../../lib/activity'
 import { showDate, todayISO } from '../../lib/dates'
 import { friendlyError } from '../../lib/format'
 import { usePermissions } from '../../lib/permissions'
+import { warnAutoPaused } from '../../lib/timers'
 import { supabase } from '../../lib/supabase'
 import Can from '../Can'
 import RichText from '../RichText'
@@ -213,7 +214,7 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
     if (note === null) return
     run(() => supabase!.rpc('pause_board_timer', { p_card: card.id, p_item: itemId, p_note: note.trim() || null }))
   }
-  const resumeTimer = (itemId: string | null) => run(() => supabase!.rpc('resume_board_timer', { p_card: card.id, p_item: itemId }))
+  const resumeTimer = (itemId: string | null) => run(() => supabase!.rpc('resume_board_timer', { p_card: card.id, p_item: itemId })).then((ok) => void (ok && warnAutoPaused()))
   /** Pause history of one timer. */
   const pauseList = (ps: Pause[]) =>
     ps.length > 0 && (
@@ -576,7 +577,7 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
                                 </span>
                                 <Can permission="boards.card.timing" level="edit">
                                   {mayEdit && !it.started_at && !it.finished_at && (
-                                    <button type="button" className={small} disabled={busy} onClick={() => updateItem(it, { started_at: new Date().toISOString() })}>
+                                    <button type="button" className={small} disabled={busy} onClick={() => updateItem(it, { started_at: new Date().toISOString() }).then((ok) => void (ok && warnAutoPaused()))}>
                                       Start
                                     </button>
                                   )}
@@ -903,7 +904,7 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
                 {mayEdit && (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {!card.started_at && (
-                      <button type="button" className={secondaryButtonClass} disabled={busy} onClick={() => updateCard({ started_at: new Date().toISOString() })}>
+                      <button type="button" className={secondaryButtonClass} disabled={busy} onClick={() => updateCard({ started_at: new Date().toISOString() }).then((ok) => void (ok && warnAutoPaused()))}>
                         {card.card_kind === 'machine' ? 'Start Stage' : 'Start'}
                       </button>
                     )}

@@ -647,6 +647,20 @@ export const CATALOG: PermissionItem[] = [
       { key: 'timesheets.reports.export', label: 'Export reports as CSV or Excel for payroll', levels: V, requires: 'timesheets.reports' },
       { key: 'timesheets.reports.copy', label: 'Copy buttons on the weekly payroll report (each total, and “Copy All Totals” for the payroll app)', levels: V, requires: 'timesheets.reports' },
     ],
+    Timers: [
+      { key: 'timers', label: 'My Timers page: their running timers, “Still working?” questions, pauses and time per day (edit: correct their own paused time, with a note)', levels: VE, page: true, db: true },
+      { key: 'timers.bar', label: 'Running timer and “Still working?” questions in the top bar (answer them there)', levels: V, requires: 'timers' },
+      { key: 'timers.print', label: 'Print button on My Timers', levels: V, requires: 'timers' },
+      { key: 'timers.multiple', label: 'Run more than one timer at once (only when they also turn it on in Settings → Timers; otherwise starting a task pauses the other)', levels: E, db: true },
+      { key: 'timers.correct', label: 'Correct anyone’s paused time (department managers can always correct the people in their departments)', levels: E, requires: 'timers', db: true },
+      { key: 'timers.team', label: 'See everyone’s timers, pauses and time (My Timers person list, and “Time by Person” in Custom Reports and the weekly summary)', levels: V, db: true },
+    ],
+    'Weekly plan': [
+      { key: 'plan', label: 'Weekly Plan page: their plan of the week, planned against actual hours (from their timers)', levels: V, page: true, db: true },
+      { key: 'plan.edit', label: 'Plan their own week: drag cards and tasks into days, estimated hours, own items, carry unfinished items to next week', levels: E, requires: 'plan', db: true },
+      { key: 'plan.team', label: 'See everyone’s weekly plan (department managers always see the people in their departments)', levels: V, requires: 'plan', db: true },
+      { key: 'plan.print', label: 'Print the weekly plan', levels: V, requires: 'plan' },
+    ],
     'Pay and labour cost': [
       { key: 'payroll.pay', label: 'View pay rates and labour cost (edit: change pay rates). Owners and payroll only.', levels: VE, db: true, hint: 'Pay rates and costs are never shown without this, even to people who enter hours.' },
       { key: 'timesheets.labour_cost', label: 'Labour cost: cost per hour, day, week, month and year per employee, department totals, years compared, charts', levels: V, needs: ['payroll.pay'] },
@@ -688,6 +702,23 @@ export const CATALOG: PermissionItem[] = [
       { key: 'reports.build_times.tasks', label: 'Table: time per build checklist task', levels: V, requires: 'reports.build_times', db: true },
       { key: 'reports.build_times.filters', label: 'Machine type and period filters', levels: V, requires: 'reports.build_times' },
       { key: 'reports.build_times.trend', label: 'Table: trend by month', levels: V, requires: 'reports.build_times' },
+    ],
+    'Custom reports': [
+      { key: 'reports.custom', label: 'Custom Reports page: build a report from the building blocks they may see, for any dates, and run saved templates', levels: V, page: true, db: true },
+      { key: 'reports.custom.run', label: 'Choose the parts and dates of a report and run it (also run and copy saved templates)', levels: V, requires: 'reports.custom' },
+      { key: 'reports.custom.save', label: 'Save reports as templates (change and archive their own)', levels: E, requires: 'reports.custom', db: true },
+      { key: 'reports.custom.share', label: 'Share their templates with everyone who has Custom Reports (each person still sees only the parts they may see)', levels: E, requires: 'reports.custom.save', db: true },
+      { key: 'reports.custom.print', label: 'Print a custom report', levels: V, requires: 'reports.custom' },
+      { key: 'reports.custom.export', label: 'Download a custom report as PDF or Excel', levels: V, requires: 'reports.custom' },
+    ],
+    Money: [
+      {
+        key: 'finance',
+        label: 'Money in summaries and reports: payments received and expected, money spent, budgets, profit and loss (payroll also needs “View pay rates and labour cost”)',
+        levels: V,
+        db: true,
+        hint: 'For owners and the finance person only. Totals are worked out from payments, freight, incoming freight, subscriptions and timesheets.',
+      },
     ],
     'Freight: crating tables': [
 
@@ -733,6 +764,8 @@ export const CATALOG: PermissionItem[] = [
       { key: 'settings.chat_status', label: 'Hide their online / away status in chat', levels: E, requires: 'settings', db: true },
       { key: 'settings.chat_swipe', label: 'Choose what swiping a conversation left or right does in chat', levels: E, requires: 'settings', needs: ['chat.list_actions'], db: true },
       { key: 'settings.daily_summary', label: 'Daily summary: “Today’s Agenda” and “What I Did Today” (turn on, time, what is included, how it is sent)', levels: E, requires: 'settings', db: true, hint: 'A summary only ever holds what that person is allowed to see.' },
+      { key: 'settings.weekly_summary', label: 'Weekly summary email: what they did, time spent, planned and actual hours, what is coming next week (day, time, what is included; the money section needs “Money in summaries and reports”)', levels: E, requires: 'settings', db: true, hint: 'A summary only ever holds what that person is allowed to see.' },
+      { key: 'settings.timers', label: 'Timers: turn on running more than one timer at once (only with “Run more than one timer at once”)', levels: E, requires: 'settings', db: true },
       { key: 'settings.mailbox', label: 'Email: connect their own sending mailbox (emails they send come from their own address; password stored encrypted)', levels: VE, requires: 'settings', db: true, hint: 'Without one, their emails come from the office address with their name and Reply-To set to their email.' },
       { key: 'settings.change_email', label: 'Change their own sign-in email (confirmed at the old and the new address; admins are told)', levels: E, requires: 'settings', db: true },
       { key: 'settings.signature', label: 'My signature: upload a scanned signature and sign with it (“Use my saved signature”); only they can see or use it (edit: upload, replace, remove)', levels: VE, requires: 'settings', db: true },
@@ -751,6 +784,8 @@ export const CATALOG: PermissionItem[] = [
       { key: 'admin.employees', label: 'Employee setup: pay type, start date, payroll department, hours per day (pay rates also need “View pay and labour cost”)', levels: E, db: true },
       { key: 'admin.payroll', label: 'Payroll settings: overtime threshold, banked overtime, vacation and sick day rules, PEI minimums', levels: E, db: true },
       { key: 'admin.timesheets', label: 'Timesheets: employees without a login, import of old timesheet sheets, import layouts', levels: E, db: true },
+      { key: 'admin.timesheet_rules', label: 'Timesheet rules: end of shift, lunch, time without activity and time to answer for “Still working?” on timers; different times per person; the minute job', levels: E, db: true },
+      { key: 'admin.budgets', label: 'Budgets (per year: revenue, freight, incoming freight, subscriptions, payroll) and the list of subscriptions', levels: E, db: true },
       { key: 'admin.machine_types', label: 'Machine types', levels: E, db: true },
       { key: 'admin.machine_lifecycle', label: 'Machine lifecycle: warranty lengths, refurbishment stages and checklists, “Refurbished from” on documents', levels: E, db: true },
       { key: 'admin.dropdowns', label: 'Dropdown lists', levels: E, db: true },

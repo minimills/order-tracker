@@ -16,3 +16,9 @@ export function addDaysISO(iso: string, days: number) {
 export function showDate(iso: string | null | undefined, pattern = 'MMM d, yyyy') {
   return iso ? format(parseISO(iso), pattern) : '—'
 }
+
+/** Monday of the week of a YYYY-MM-DD date. */
+export function mondayOf(iso: string) {
+  const d = new Date(`${iso}T12:00:00Z`)
+  return addDaysISO(iso, -((d.getUTCDay() + 6) % 7))
+}

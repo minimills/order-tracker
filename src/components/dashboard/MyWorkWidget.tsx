@@ -12,6 +12,7 @@ import type { DashData } from '../../lib/dashboardData'
 import { showDate, todayISO } from '../../lib/dates'
 import { friendlyError } from '../../lib/format'
 import { usePermissions } from '../../lib/permissions'
+import { warnAutoPaused } from '../../lib/timers'
 import { supabase } from '../../lib/supabase'
 import type { Widget } from '../../lib/widgets'
 import { ACTION } from '../../lib/wording'
@@ -188,22 +189,25 @@ export default function MyWorkWidget({ widget, data, print }: { widget: Widget; 
   if (!cards.length) return <p className="py-3 text-sm text-slate-500">No open cards or tasks are assigned to you.</p>
   const today = todayISO()
 
-  async function run(key: string, fn: () => PromiseLike<{ error: unknown }>, ok?: string) {
+  async function run(key: string, fn: () => PromiseLike<{ error: unknown }>, ok?: string, warn = false) {
     setBusy(key)
     const { error } = await fn()
     setBusy(null)
     if (error) return toast.error(friendlyError(error as Error))
     if (ok) toast.success(ok)
     reload()
+    if (warn) warnAutoPaused()
   }
-  const setCard = (c: WorkCard, patch: Partial<WorkCard>, ok?: string) => run(c.id, () => supabase!.from('board_cards').update(patch).eq('id', c.id), ok)
-  const setItem = (it: WorkItem, patch: Partial<WorkItem>, ok?: string) => run(it.id, () => supabase!.from('board_checklist_items').update(patch).eq('id', it.id), ok)
+  const setCard = (c: WorkCard, patch: Partial<WorkCard>, ok?: string) =>
+    run(c.id, () => supabase!.from('board_cards').update(patch).eq('id', c.id), ok, Boolean(patch.started_at && !patch.finished_at))
+  const setItem = (it: WorkItem, patch: Partial<WorkItem>, ok?: string) =>
+    run(it.id, () => supabase!.from('board_checklist_items').update(patch).eq('id', it.id), ok, Boolean(patch.started_at && !patch.finished_at))
   async function pause(c: WorkCard, it: WorkItem | null) {
     const note = await askText('Pause the timer. Add a note if you like, for example “waiting for parts”.', { label: 'Note (optional)', confirmLabel: ACTION.pause })
     if (note === null) return
     run(it?.id ?? c.id, () => supabase!.rpc('pause_board_timer', { p_card: c.id, p_item: it?.id ?? null, p_note: note.trim() || null }))
   }
-  const resume = (c: WorkCard, it: WorkItem | null) => run(it?.id ?? c.id, () => supabase!.rpc('resume_board_timer', { p_card: c.id, p_item: it?.id ?? null }))
+  const resume = (c: WorkCard, it: WorkItem | null) => run(it?.id ?? c.id, () => supabase!.rpc('resume_board_timer', { p_card: c.id, p_item: it?.id ?? null }), undefined, true)
 
   const small = 'rounded border border-slate-300 bg-white px-2 py-0.5 text-xs hover:bg-slate-50 disabled:opacity-50'
   /** Status words and the buttons of one timer (a card's own or one task's). */

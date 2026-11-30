@@ -11,7 +11,7 @@
     "check:perms": "node --experimental-strip-types --no-warnings scripts/check-permissions.mjs",
     "prepare": "git config core.hooksPath .githooks || true",
     "preview": "vite preview",
-    "test": "node scripts/test-ce-pdf.mjs && node scripts/test-files.mjs && node scripts/test-contacts.mjs"
+    "test": "node scripts/test-ce-pdf.mjs && node scripts/test-files.mjs && node scripts/test-contacts.mjs && node scripts/test-report-pdf.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",

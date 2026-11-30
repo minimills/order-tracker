@@ -80,6 +80,11 @@ import ContactPage from './pages/ContactPage'
 import MachinePage from './pages/MachinePage'
 import RefurbPage from './pages/RefurbPage'
 import MachineReportsPage from './pages/MachineReportsPage'
+import MyTimersPage from './pages/MyTimersPage'
+import WeekPlanPage from './pages/WeekPlanPage'
+import CustomReportsPage from './pages/CustomReportsPage'
+import TimesheetRulesPage from './pages/admin/TimesheetRulesPage'
+import BudgetsPage from './pages/admin/BudgetsPage'
 import MachineLifecyclePage from './pages/admin/MachineLifecyclePage'
 import NotificationSettingsPage from './pages/NotificationSettingsPage'
 import StatusPage from './pages/admin/StatusPage'
@@ -213,6 +218,9 @@ export default function App() {
         <Route path="reports/department-delays" element={<Page permission="reports.department_delays"><DepartmentDelaysPage /></Page>} />
         <Route path="reports/build-times" element={<Page permission="reports.build_times"><BuildTimesPage /></Page>} />
         <Route path="reports/machines" element={<Page permission="reports.machines"><MachineReportsPage /></Page>} />
+        <Route path="reports/custom" element={<Page permission="reports.custom"><CustomReportsPage /></Page>} />
+        <Route path="plan" element={<Page permission="plan"><WeekPlanPage /></Page>} />
+        <Route path="timers" element={<Page permission="timers"><MyTimersPage /></Page>} />
         <Route path="agent" element={<Page permission="agent"><AgentPage /></Page>} />
         <Route path="settings" element={<Page permission="settings"><SettingsPage /></Page>} />
         <Route path="settings/notifications" element={<Page permission="settings.notification_channels"><NotificationSettingsPage /></Page>} />
@@ -241,6 +249,8 @@ export default function App() {
           <Route path="ce" element={<Page permission="admin.ce" level="edit"><CeAdminPage /></Page>} />
           <Route path="freight" element={<Page permission="admin.freight" level="edit"><FreightSettingsPage /></Page>} />
           <Route path="payroll" element={<Page permission="admin.payroll" level="edit"><PayrollSettingsPage /></Page>} />
+          <Route path="timesheet-rules" element={<Page permission="admin.timesheet_rules" level="edit"><TimesheetRulesPage /></Page>} />
+          <Route path="budgets" element={<Page permission="admin.budgets" level="edit"><BudgetsPage /></Page>} />
           <Route path="timesheets" element={<Page permission="admin.timesheets" level="edit"><TimesheetsAdminPage /></Page>} />
           <Route path="dashboard-charts" element={<Page permission="admin.dashboard_charts" level="edit"><DashboardChartsPage /></Page>} />
           <Route path="dashboard-templates" element={<Page permission="admin.dashboards" level="edit"><DashboardTemplatesPage /></Page>} />
