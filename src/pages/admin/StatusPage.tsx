@@ -10,6 +10,9 @@ import { Link } from 'react-router-dom'
 import Can from '../../components/Can'
 import { EU_REGULATION_DATE, loadCeSettings } from '../../lib/ce'
 import { showDate, todayISO } from '../../lib/dates'
+import { callFunction } from '../../lib/edgeFunction'
+import { usageState } from '../../lib/fileRules'
+import UsageBar, { type Usage } from '../../components/files/UsageBar'
 
 type Health = 'operational' | 'degraded' | 'down' | 'not_set_up'
 type Job = { name: string; schedule: string; active: boolean; last_run: string | null; last_status: string | null; last_message: string | null; failed_24h: number }
@@ -27,6 +30,7 @@ type Status = {
   tables: { name: string; rows: number; size: number }[]
   errors: { at: string | null; source: string; message: string }[]
 }
+type R2 = { configured: boolean; reachable: boolean; error?: string; bucket?: string }
 type Row = { key: string; label: string; icon: IconName; health: Health; detail: string; checkedAt: Date }
 
 const BADGE: Record<Health, { label: string; cls: string }> = {
@@ -45,7 +49,14 @@ function size(bytes: number) {
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 /** Health of each part from the numbers the database reports (thresholds in plain words in each detail). */
-function rows(s: Status | null, db: { ok: boolean; ms: number; error?: string }, auth: { ok: boolean | null; error?: string }, at: Date): Row[] {
+function rows(
+  s: Status | null,
+  db: { ok: boolean; ms: number; error?: string },
+  auth: { ok: boolean | null; error?: string },
+  at: Date,
+  r2: R2 | null,
+  files: Usage | null,
+): Row[] {
   const r: Row[] = []
   r.push({
     key: 'database',
@@ -109,6 +120,23 @@ function rows(s: Status | null, db: { ok: boolean; ms: number; error?: string },
     detail: !c.links ? 'Nobody has linked a phone calendar yet.' : `${plural(c.links, 'linked calendar')}, ${c.errors} with errors. Last read ${when(c.last_synced_at)}.`,
     checkedAt: at,
   })
+  if (r2) {
+    const state = files ? usageState(files.percent, files.warn_percent) : 'ok'
+    r.push({
+      key: 'files',
+      label: 'Photos and files',
+      icon: 'image',
+      health: !r2.configured ? 'not_set_up' : !r2.reachable || state === 'full' ? 'down' : state === 'warn' ? 'degraded' : 'operational',
+      detail: !r2.configured
+        ? 'Cloudflare R2 is not set up yet (Admin → File Storage).'
+        : !r2.reachable
+          ? (r2.error ?? 'The bucket does not answer.')
+          : files
+            ? `${files.percent}% of the free ${Math.round(files.limit_bytes / 1024 ** 3)} GB used${state === 'full' ? ' (full)' : state === 'warn' ? ` (over ${files.warn_percent}%)` : ''}. ${plural(files.files, 'file')}. Last added ${when(files.last_upload_at)}.`
+            : 'The bucket answers.',
+      checkedAt: at,
+    })
+  }
   return r
 }
 
@@ -130,19 +158,25 @@ export default function StatusPage() {
   const [busy, setBusy] = useState(false)
   const [allTables, setAllTables] = useState(false)
   const [limits, setLimits] = useState({ db: '500', storage: '1024' })
+  const [r2, setR2] = useState<R2 | null>(null)
+  const [files, setFiles] = useState<Usage | null>(null)
 
   const check = useCallback(async () => {
     if (!supabase) return
     setBusy(true)
     const t0 = performance.now()
-    const [res, health] = await Promise.all([
+    const [res, health, r2res, usage] = await Promise.all([
       supabase.rpc('system_status'),
       fetch(`${String(import.meta.env.VITE_SUPABASE_URL ?? '').replace(/\/+$/, '')}/auth/v1/health`, {
         headers: { apikey: String(import.meta.env.VITE_SUPABASE_ANON_KEY ?? '') },
       })
         .then((r) => ({ ok: r.ok, error: r.ok ? undefined : `code ${r.status}` }))
         .catch((e: Error) => ({ ok: false, error: e.message })),
+      callFunction<R2>('files', { action: 'status' }),
+      supabase.rpc('file_storage_usage'),
     ])
+    setR2(r2res.ok ? r2res.data : { configured: false, reachable: false, error: r2res.message })
+    setFiles(usage.error ? null : (usage.data as Usage))
     const ms = Math.round(performance.now() - t0)
     setDb(res.error ? { ok: false, ms, error: friendlyError(res.error) } : { ok: true, ms })
     if (!res.error) {
@@ -177,7 +211,8 @@ export default function StatusPage() {
     void check()
   }
 
-  const list = rows(status, db, auth, at)
+  const list = rows(status, db, auth, at, r2, files)
+  const filesState = files ? usageState(files.percent, files.warn_percent) : 'ok'
   const worst = list.some((r) => r.health === 'down') ? 'down' : list.some((r) => r.health === 'degraded') ? 'degraded' : 'operational'
   const dbLimit = (status?.limits.db_limit_mb ?? 500) * 1024 * 1024
   const fileLimit = (status?.limits.storage_limit_mb ?? 1024) * 1024 * 1024
@@ -203,6 +238,18 @@ export default function StatusPage() {
           <Can permission="admin.ce" level="edit" fallback={<>Ask an admin to switch the declaration type.</>}>
             <Link to="/admin/ce?find=ce-settings" className="underline">
               Check the EU template and switch the declaration type
+            </Link>
+            .
+          </Can>
+        </div>
+      )}
+
+      {files && filesState !== 'ok' && (
+        <div className={`rounded-lg border px-4 py-3 text-sm ${filesState === 'full' ? 'border-red-300 bg-red-50 text-red-800' : 'border-amber-300 bg-amber-50 text-amber-900'}`} role="alert">
+          <strong>Photo and file storage:</strong> {files.percent}% of the free limit is used.{' '}
+          <Can permission="admin.files" fallback={<>Ask an administrator to archive and permanently delete old files.</>}>
+            <Link to="/admin/files?find=files-archived" className="underline">
+              Free up space in Admin → File Storage
             </Link>
             .
           </Can>
@@ -245,13 +292,18 @@ export default function StatusPage() {
             </div>
             <div className="mt-4">
               <div className="flex justify-between">
-                <span>Files (signatures)</span>
+                <span>Signatures (Supabase)</span>
                 <span className="text-slate-600">
                   {size(status.storage.files_size)} of {size(fileLimit)}
                 </span>
               </div>
               <Bar used={status.storage.files_size} limit={fileLimit} />
             </div>
+            {files && (
+              <div className="mt-4" data-setting="r2-usage">
+                <UsageBar usage={files} />
+              </div>
+            )}
           </section>
 
           <section className="rounded-lg border border-slate-200 bg-white p-4 text-sm">

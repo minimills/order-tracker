@@ -28,6 +28,8 @@ import {
 import { supabase } from '../lib/supabase'
 import TrainingDoneButton from '../components/service/TrainingDoneButton'
 import ServiceCallHeader from '../components/service/ServiceCallHeader'
+import FilesPanel from '../components/files/FilesPanel'
+import { useRecordFiles } from '../lib/files'
 import type { ServiceCallInfo } from '../lib/service'
 import PrintButton from '../components/print/PrintButton'
 
@@ -157,6 +159,11 @@ export default function ServiceOrderPage({ kind = 'order' }: { kind?: 'order' | 
 
   const machineById = useMemo(() => new Map(machines.map((m) => [m.id, m])), [machines])
   const liveMachines = machines.filter((m) => !m.archived)
+  // Photos and files of the whole job: loaded once, shown per day, per machine and for the job.
+  const fileType = isCall ? 'service_call' : 'service_order'
+  const jobFiles = useRecordFiles(fileType, subjectId)
+  const machineLabels = useMemo(() => new Map(machines.map((m) => [m.id, `${machineName(m)}${m.serial_number ? ` ${m.serial_number}` : ''}`])), [machines])
+  const dayDates = useMemo(() => new Set(days.map((d) => d.draft.entry_date)), [days])
 
   async function saveDay() {
     if (!form) return
@@ -447,14 +454,41 @@ export default function ServiceOrderPage({ kind = 'order' }: { kind?: 'order' | 
                       </ul>
                     )}
                     {d.saved && <p className="mt-1 text-xs text-slate-500">By {d.saved.updated_by_name ?? d.saved.created_by_name ?? 'unknown'}</p>}
+                    <Can permission="service.photos">
+                      <div className="mt-2">
+                        <FilesPanel
+                          recordType={fileType}
+                          recordId={subjectId}
+                          permission="service.photos"
+                          store={jobFiles}
+                          filter={(f) => f.tag === d.draft.entry_date}
+                          tag={d.draft.entry_date}
+                          machineChoices={d.draft.machines.map((dm) => ({ value: dm.machine_id, label: machineLabels.get(dm.machine_id) ?? 'Machine' }))}
+                          machineNames={machineLabels}
+                          showTag
+                          compact={d.draft.machines.length === 0}
+                        />
+                      </div>
+                    </Can>
                   </li>
                 ))}
               </ol>
 
               <Can permission="service.photos">
-                <p className="rounded-lg border border-dashed border-slate-300 bg-white p-4 text-center text-sm text-slate-500">
-                  Photos for each day and machine will be available in a future update.
-                </p>
+                <section className="rounded-lg border border-slate-200 bg-white p-4" data-print-section="Photos and Files for the Whole Job">
+                  <h2 className="mb-2 font-semibold">Photos and Files for the Whole Job</h2>
+                  <p className="mb-2 text-xs text-slate-500">Photos of one day are added on that day above. Use this for drawings, site photos and documents.</p>
+                  <FilesPanel
+                    recordType={fileType}
+                    recordId={subjectId}
+                    permission="service.photos"
+                    store={jobFiles}
+                    filter={(f) => !f.tag || !dayDates.has(f.tag)}
+                    machineChoices={liveMachines.map((m) => ({ value: m.id, label: machineLabels.get(m.id) ?? 'Machine' }))}
+                    machineNames={machineLabels}
+                    showTag
+                  />
+                </section>
               </Can>
             </div>
           </Can>
@@ -489,6 +523,21 @@ export default function ServiceOrderPage({ kind = 'order' }: { kind?: 'order' | 
                         })}
                       </ul>
                     )}
+                    <Can permission="service.photos">
+                      <div className="mt-3">
+                        <FilesPanel
+                          recordType={fileType}
+                          recordId={subjectId}
+                          permission="service.photos"
+                          store={jobFiles}
+                          filter={(f) => f.machine_id === m.id}
+                          machineId={m.id}
+                          tag={todayISO()}
+                          showTag
+                          emptyText="No photos of this machine yet."
+                        />
+                      </div>
+                    </Can>
                   </section>
                 )
               })}

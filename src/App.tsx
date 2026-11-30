@@ -81,6 +81,7 @@ import MachineReportsPage from './pages/MachineReportsPage'
 import MachineLifecyclePage from './pages/admin/MachineLifecyclePage'
 import NotificationSettingsPage from './pages/NotificationSettingsPage'
 import StatusPage from './pages/admin/StatusPage'
+import FileStoragePage from './pages/admin/FileStoragePage'
 import ShopBoardPage from './pages/ShopBoardPage'
 
 /** Every page sits in <Page permission="…">; see src/lib/permissions/catalog.ts. */
@@ -251,6 +252,7 @@ export default function App() {
           <Route path="company" element={<Page permission="admin.company" level="edit"><CompanyPage /></Page>} />
           <Route path="archive" element={<Page permission="admin.archive" level="edit"><ArchivePage /></Page>} />
           <Route path="status" element={<Page permission="admin.status" level="edit"><StatusPage /></Page>} />
+          <Route path="files" element={<Page permission="admin.files" level="edit"><FileStoragePage /></Page>} />
           <Route path="activity" element={<Page permission="admin.activity"><ActivityPage /></Page>} />
           <Route path="import" element={<Page permission="admin.import" level="edit"><ImportPage /></Page>} />
         </Route>

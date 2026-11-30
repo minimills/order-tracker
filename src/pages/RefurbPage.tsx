@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import Can from '../components/Can'
 import SerialNumber from '../components/SerialNumber'
 import PrintButton from '../components/print/PrintButton'
+import FilesPanel from '../components/files/FilesPanel'
 import { buttonClass, inputClass, narrowInputClass, secondaryButtonClass } from '../components/form'
 import { useBreadcrumbs } from '../lib/breadcrumbs'
 import { askText, confirmAction } from '../lib/confirm'
@@ -291,10 +292,29 @@ export default function RefurbPage() {
               </button>
             </Can>
           )}
-          <Can permission="refurb.photos">
-            <p className="mt-3 rounded-md border border-dashed border-slate-300 p-2 text-xs text-slate-500">Before and after photos per stage: available in a future update.</p>
-          </Can>
         </section>
+
+        <Can permission="refurb.photos">
+          <section className={card} aria-label="Photos" data-print-section="Photos">
+            <h2 className="mb-2 font-semibold">Before and After Photos</h2>
+            <FilesPanel
+              recordType="refurb_job"
+              recordId={j.id}
+              permission="refurb.photos"
+              tagLabel="Stage"
+              tagChoices={[
+                { value: 'Before', label: 'Before (as it arrived)' },
+                ...info.stages.flatMap((st) => [
+                  { value: `${st.name} – Before`, label: `${st.name} – Before` },
+                  { value: `${st.name} – After`, label: `${st.name} – After` },
+                ]),
+                { value: 'After', label: 'After (finished)' },
+              ]}
+              showTag
+              emptyText="No photos yet. Choose the stage, then take or add photos."
+            />
+          </section>
+        </Can>
 
         <section className={card} aria-label="Work done" data-print-section="Work done">
           <h2 className="mb-2 font-semibold">Work Done</h2>

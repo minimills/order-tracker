@@ -1,4 +1,5 @@
 // @permission-scope boards.card.open
+import FilesPanel from '../files/FilesPanel'
 import { Fragment, useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -696,10 +697,17 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
             </Block>
           </Can>
 
-          {/* ---------- Photos / files (later) ---------- */}
+          {/* ---------- Photos and files ---------- */}
           <Can permission="boards.card.attachments">
             <Block title="Photos and Files">
-              <div className="rounded-md border border-dashed border-slate-300 p-3 text-center text-xs text-slate-500">Photos and files on cards will be available in a future update.</div>
+              <FilesPanel
+                recordType="board_card"
+                recordId={card.id}
+                permission="boards.card.attachments"
+                canAdd={mayEdit}
+                lockedNote="You can see the photos and files, but this board does not allow you to add them."
+                emptyText="No photos or files on this card yet."
+              />
             </Block>
           </Can>
 

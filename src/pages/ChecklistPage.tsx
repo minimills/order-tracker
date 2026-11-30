@@ -24,21 +24,13 @@ import RichText from '../components/RichText'
 import RichTextEditor from '../components/RichTextEditor'
 import SerialNumber from '../components/SerialNumber'
 import { askText } from '../lib/confirm'
-import Icon from '../components/Icon'
 import PrintButton from '../components/print/PrintButton'
+import FilesPanel from '../components/files/FilesPanel'
+import { useRecordFiles } from '../lib/files'
 
 type OrderInfo = { id: string; order_code: string; customer_name: string; customer_company: string | null; stage: string }
 
 const NEW_SECTION = '__new'
-
-/* @layout-helper */
-function PhotoSpot({ label }: { label: string }) {
-  return (
-    <div className="mt-1 inline-flex items-center gap-1 rounded border border-dashed border-slate-300 px-2 py-0.5 text-[0.6875rem] text-slate-400">
-      <Icon name="camera" className="h-3 w-3" /> {label} – available in a future update
-    </div>
-  )
-}
 
 /** A note box that saves by itself a moment after you stop typing (and when you leave it). */
 /* @layout-helper */
@@ -213,6 +205,9 @@ export default function ChecklistPage() {
     // oxlint-disable-next-line react/set-state-in-effect
     load()
   }, [load])
+
+  // Photos of every item, loaded at once (each item's box shows its own).
+  const itemFiles = useRecordFiles('checklist_item', items.map((i) => i.id))
 
   if (loading)
     return (
@@ -521,11 +516,15 @@ export default function ChecklistPage() {
                                   added for this machine{item.added_by_name ? ` by ${item.added_by_name}` : ''}
                                 </span>
                               )}
-                              <Can permission="checklist.photos">
-                                <div>
-                                  <PhotoSpot label="Photos for this item" />
-                                </div>
-                              </Can>
+                              <FilesPanel
+                                recordType="checklist_item"
+                                recordId={item.id}
+                                permission="checklist.photos"
+                                store={itemFiles}
+                                filter={(f) => f.record_id === item.id}
+                                canAdd={!locked}
+                                compact
+                              />
                             </div>
                             <div>
                               <Can
@@ -635,9 +634,21 @@ export default function ChecklistPage() {
                     onSave={saveGeneralNotes}
                   />
                 </Can>
-                <Can permission="checklist.photos">
-                  <PhotoSpot label="Photos for the Whole Checklist" />
-                </Can>
+              </section>
+            </Can>
+
+            {/* ---------- Photos and files for the whole checklist ---------- */}
+            <Can permission="checklist.photos">
+              <section className="rounded-lg border border-slate-200 bg-white p-4" data-print-section="Photos and Files">
+                <h2 className="mb-2 font-semibold">Photos and Files for the Whole Checklist</h2>
+                <FilesPanel
+                  recordType="checklist"
+                  recordId={checklist.id}
+                  permission="checklist.photos"
+                  canAdd={!locked}
+                  lockedNote="This final check is signed. Unlock it to add photos."
+                  emptyText="No photos or files for this checklist yet."
+                />
               </section>
             </Can>
 

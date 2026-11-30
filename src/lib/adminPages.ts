@@ -42,6 +42,7 @@ export const ADMIN_PAGES: AdminPage[] = [
   { to: '/admin/company', permission: 'admin.company', icon: 'building' as const, title: 'Company Details', text: 'Name, address and logo for printouts.' },
   { to: '/admin/import', permission: 'admin.import', icon: 'download' as const, title: 'Import and Backup', text: 'Import orders from a spreadsheet, or download a full backup.' },
   { to: '/admin/archive', permission: 'admin.archive', icon: 'archive' as const, title: 'Archive', text: 'Restore archived records, or delete them permanently.' },
+  { to: '/admin/files', permission: 'admin.files', icon: 'image' as const, title: 'File Storage', text: 'Photos and files in Cloudflare R2: set-up check, upload limits, photo size, storage used and permanently deleting archived files.' },
   { to: '/admin/status', permission: 'admin.status', icon: 'pulse' as const, title: 'System Status', text: 'Health of the database, email, phone push, scheduled jobs and calendar sync; storage used and recent errors.' },
   { to: '/admin/activity', permission: 'admin.activity', icon: 'history' as const, title: 'Activity', text: 'Every change: who made it, what changed and when.' },
 ]
