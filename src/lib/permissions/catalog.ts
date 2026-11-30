@@ -318,13 +318,13 @@ export const CATALOG: PermissionItem[] = [
       { key: 'machines.buyback', label: '“Buy Back”: the company buys a machine back (price, condition, reason, freight in); see buy-backs on the machine page', levels: VE, requires: 'machines', db: true },
       { key: 'machines.stock', label: 'Stock tab: machines the company owns (view); change stock status, location, condition and the asking price (edit)', levels: VE, requires: 'machines', db: true },
       { key: 'machines.warranty', label: 'Warranty on the machine page (new / refurbished / used, end date)', levels: V, requires: 'machines' },
-      { key: 'machines.documents', label: 'Photos and documents of a machine (available in a future update)', levels: VE, requires: 'machines' },
+      { key: 'machines.documents', label: 'Photos and documents of a machine (edit: add photos and files, archive them)', levels: VE, requires: 'machines', db: true },
     ],
     'Refurbishment': [
       { key: 'refurb', label: 'Refurbishment jobs: see them (view); start one, record work, parts and conditions (edit)', levels: VE, requires: 'machines', db: true },
       { key: 'refurb.complete', label: 'Complete or cancel a refurbishment (the machine gets its new -R serial)', levels: E, requires: 'refurb', db: true },
       { key: 'refurb.costs', label: 'See refurbishment costs, buy-back prices, asking prices, profit and margin (labour cost also needs pay rates)', levels: V, requires: 'refurb', db: true },
-      { key: 'refurb.photos', label: 'Photos per refurbishment stage (available in a future update)', levels: VE, requires: 'refurb' },
+      { key: 'refurb.photos', label: 'Before and after photos per refurbishment stage (edit: add photos and files, archive them)', levels: VE, requires: 'refurb', db: true },
     ],
     'Shipping section': [
       { key: 'order.section.shipping', label: 'Shipping section', levels: V, requires: 'order.page' },
@@ -381,7 +381,7 @@ export const CATALOG: PermissionItem[] = [
       { key: 'checklist.col.notes', label: 'Notes column', levels: V, requires: 'checklist' },
       { key: 'checklist.col.who', label: 'Who completed each item and when', levels: V, requires: 'checklist' },
       { key: 'checklist.general_notes', label: 'General notes for the machine', levels: V, requires: 'checklist' },
-      { key: 'checklist.photos', label: 'Photo spots (photos come in a later update)', levels: V, requires: 'checklist' },
+      { key: 'checklist.photos', label: 'Photos per checklist item and for the whole checklist (edit: add photos and files until it is signed, archive them)', levels: VE, requires: 'checklist', db: true },
       { key: 'checklist.print', label: 'Print / PDF of a signed checklist', levels: V, requires: 'checklist' },
     ],
     Actions: [
@@ -498,7 +498,7 @@ export const CATALOG: PermissionItem[] = [
       { key: 'boards.card.history', label: 'Card history', levels: V, requires: 'boards.card.open', db: true },
       { key: 'boards.card.link', label: 'Link to an order, customer or machine, or free text (edit: change the link)', levels: VE, requires: 'boards', db: true },
       { key: 'boards.card.archive', label: 'Archive a card', levels: E, requires: 'boards.card.open', db: true },
-      { key: 'boards.card.attachments', label: 'Photos and files on cards (coming later)', levels: V, requires: 'boards.card.open' },
+      { key: 'boards.card.attachments', label: 'Photos and files on cards (edit: add photos and files on boards the person may edit, archive them)', levels: VE, requires: 'boards.card.open', db: true },
     ],
     Production: [
       { key: 'production.create_board', label: 'Create a production board for an order by hand (boards are made automatically when an order is confirmed)', levels: E, requires: 'boards', db: true },
@@ -562,7 +562,7 @@ export const CATALOG: PermissionItem[] = [
       { key: 'service.log', label: 'Day log and timeline (edit: add and change days, machines worked on, notes)', levels: VE, requires: 'service', db: true },
       { key: 'service.log.by_machine', label: 'Notes per machine across all days', levels: V, requires: 'service.log' },
       { key: 'service.log.archive', label: 'Archive a day', levels: E, requires: 'service.log', db: true },
-      { key: 'service.photos', label: 'Photos (available in a future update)', levels: V, requires: 'service.log' },
+      { key: 'service.photos', label: 'Photos and files per day, per machine and for the whole job (edit: add them, archive them)', levels: VE, requires: 'service.log', db: true },
     ],
     'Service calls': [
       { key: 'service.calls', label: 'Service calls (list on the Service page, call pages, details on the Service Calls board)', levels: V, requires: 'service', db: true, hint: 'Moving cards on the board also needs the Boards permissions (the “Technician” preset has them).' },
@@ -758,6 +758,7 @@ export const CATALOG: PermissionItem[] = [
       { key: 'admin.company', label: 'Company details', levels: E, db: true },
       { key: 'admin.import', label: 'Import & backup', levels: E, db: true },
       { key: 'admin.archive', label: 'Archive: bring back, delete for good', levels: E, db: true },
+      { key: 'admin.files', label: 'File storage: Cloudflare R2 set-up check, upload limits, photo size, storage used, permanently delete archived files', levels: E, db: true },
       { key: 'admin.status', label: 'System status: health of the database, email, push, scheduled jobs and calendar sync; storage used, active users, recent errors', levels: E, db: true },
       { key: 'admin.activity', label: 'Activity: every change, who and when', levels: V, db: true },
       { key: 'admin.activity.print', label: 'Print the activity list', levels: V, requires: 'admin.activity' },

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import FilesPanel from '../components/files/FilesPanel'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import Can from '../components/Can'
@@ -461,10 +462,16 @@ export default function MachinePage() {
                   : `${m.warranty.months} months (${KIND_LABEL[m.warranty.kind].toLowerCase()})${m.warranty.end ? `, ends ${showDate(m.warranty.end)}` : ', starts when it ships'}${m.warranty.end && m.warranty.end < todayISO() ? ' (ended)' : ''}`}
               </p>
             </Can>
-            <Can permission="machines.documents">
-              <p className="mt-3 rounded-md border border-dashed border-slate-300 p-2 text-xs text-slate-500">Photos and documents of this machine: available in a future update.</p>
-            </Can>
           </section>
+        )}
+
+        {m && id && (
+          <Can permission="machines.documents">
+            <section className="rounded-lg border border-slate-200 bg-white p-4 text-sm" aria-label="Photos and documents" data-print-section="Photos and Documents">
+              <h2 className="mb-2 font-semibold">Photos and Documents</h2>
+              <FilesPanel recordType="machine" recordId={id} permission="machines.documents" emptyText="No photos or documents for this machine yet." />
+            </section>
+          </Can>
         )}
 
         {m && id && (m.refurb_jobs.length > 0 || m.buybacks.length > 0) && (

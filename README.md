@@ -164,6 +164,83 @@ automatic sending) is in **Admin → Email** in the app and in the notes that ca
 4. Supabase → **Database → Extensions**: make sure `pg_cron` and `pg_net` are on.
 5. App → **Admin → Email**: Check Now, Send Test Email, Turn On Automatic Sending.
 
+### Photos and files (Cloudflare R2 and the `files` Edge Function)
+
+Photos and files are kept in a private Cloudflare R2 bucket (free up to 10 GB), so they never fill up Supabase.
+Supabase keeps only each file's details. Do these steps once, in this order.
+
+**A. Create the Cloudflare account**
+
+1. Go to https://dash.cloudflare.com/sign-up, enter the office email and a password, and click **Sign Up**.
+2. Open the email from Cloudflare and click the link to confirm the address.
+3. You do not need to add a website. If Cloudflare asks to add a domain, skip it and go to the dashboard.
+
+**B. Turn on R2 and create the bucket**
+
+1. In the left menu, click **R2 Object Storage** (under **Storage & databases**).
+2. Click **Purchase R2 Plan** / **Add R2 subscription**. Cloudflare asks for a credit card even for the free plan;
+   nothing is charged while you stay under 10 GB. The app refuses new uploads at the limit (Admin → File Storage →
+   "Refuse uploads when full"), so the bill stays at zero.
+3. Click **Create bucket**. Name: `bmm-files`. Location: **Automatic**. Default storage class: **Standard**.
+   Click **Create bucket**.
+4. In the bucket, open **Settings**. Under **Public access**, leave **R2.dev subdomain** and **Custom domains**
+   switched **off** (the bucket must stay private).
+5. Still in **Settings**, find **CORS Policy** → **Add CORS policy** (or **Edit**), delete what is there, paste this
+   and click **Save**:
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://order.minimills.net", "http://localhost:5173"],
+       "AllowedMethods": ["PUT", "GET", "HEAD"],
+       "AllowedHeaders": ["content-type"],
+       "ExposeHeaders": ["ETag"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+
+**C. Create the API keys**
+
+1. Go back to **R2 Object Storage** (overview page). On the right, note the **Account ID** (a long code of letters and
+   numbers). Copy it into a note.
+2. Click **Manage API tokens** (or **API** → **Manage API tokens**) → **Create API token** (the R2 / "Account API token" kind).
+3. Token name: `order-tracker files`. Permissions: **Object Read & Write**. Specify bucket(s): **Apply to specific
+   buckets only** → `bmm-files`. TTL: **Forever**. Click **Create API Token**.
+4. The next page shows the keys **once**. Copy into your note:
+   - **Access Key ID**
+   - **Secret Access Key**
+   Ignore the "Token value" and the endpoint shown there.
+
+**D. Add the keys to Supabase**
+
+1. Supabase → **Edge Functions** → **Secrets** (in older layouts: Project Settings → Edge Functions).
+2. Add these four secrets (name exactly as written, value from your note), then click **Save**:
+
+   | Name | Value |
+   | --- | --- |
+   | `R2_ACCOUNT_ID` | the Account ID |
+   | `R2_ACCESS_KEY_ID` | the Access Key ID |
+   | `R2_SECRET_ACCESS_KEY` | the Secret Access Key |
+   | `R2_BUCKET` | `bmm-files` |
+
+3. Delete the note with the keys. If the secret key is ever lost, delete the token in Cloudflare and make a new one.
+
+**E. Deploy the `files` Edge Function and run the migration**
+
+1. Supabase → **SQL Editor**: run `supabase/migrations/0060_file_storage.sql` (like every other migration).
+2. Supabase → **Edge Functions** → **Deploy a new function** → **Via Editor**. Name it exactly `files`.
+3. Replace the example code with all of `supabase/functions/files/index.ts` and click **Deploy function**.
+   Leave **Verify JWT** (JWT verification) switched **on**.
+
+**F. Check it**
+
+1. App → **Admin → File Storage**: both lines under **Set-Up** must show a check mark ("The bucket “bmm-files” answers").
+2. App → **Admin → System Status**: the **Photos and files** line says **Operational** and the storage bar shows 0 %.
+3. Allow the photo permissions to the people who need them in **Admin → Users → Permissions** (Final check: photos,
+   Boards: photos and files on cards, Service / Training: photos, Machine page: photos and documents,
+   Refurbishment: photos). **View** shows the files, **Edit** lets the person add and archive them.
+
 ## 5. Run it
 
 ```bash
