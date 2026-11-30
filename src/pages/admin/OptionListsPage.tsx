@@ -21,6 +21,9 @@ const LISTS: { name: OptionListName; title: string }[] = [
   { name: 'ce_directive', title: 'CE directives (for declarations of conformity)' },
   { name: 'incoming_delivery_type', title: 'Incoming freight: type of delivery' },
   { name: 'machine_condition', title: 'Machine condition (older, used and refurbished machines)' },
+  { name: 'contact_tag', title: 'Contact tags' },
+  { name: 'tax_region', title: 'Contact tax regions' },
+  { name: 'contact_language', title: 'Contact languages' },
 ]
 
 const small = 'rounded border border-slate-300 bg-white px-2 py-1 text-xs hover:bg-slate-50 disabled:opacity-40'
@@ -106,8 +109,8 @@ function OptionList({ list, items, reload }: { list: (typeof LISTS)[number]; ite
                 onChange={(e) => setDrafts({ ...drafts, [item.id]: e.target.value })}
                 onKeyDown={(e) => e.key === 'Enter' && rename(item)}
               />
-              {list.name === 'voltage' && !item.archived && (
-                <span className="flex items-center gap-1.5" title="Chip colour on the Orders board">
+              {(list.name === 'voltage' || list.name === 'contact_tag') && !item.archived && (
+                <span className="flex items-center gap-1.5" title={list.name === 'voltage' ? 'Chip colour on the Orders board' : 'Tag colour on contacts'}>
                   <ColourPicker
                     colours={VOLTAGE_COLOURS}
                     value={item.colour ?? '#64748b'}

@@ -31,6 +31,7 @@ export const GROUPS = [
   'Payments',
   'Crating',
   'Freight',
+  'Contacts',
   'Boards',
   'Notice Board',
   'Service / Training',
@@ -284,7 +285,7 @@ export const CATALOG: PermissionItem[] = [
     Header: [
       { key: 'order.header.customer', label: 'Customer name, company and country', levels: V, requires: 'order.page' },
       { key: 'serial.copy', label: 'Copy button next to serial numbers (everywhere in the app)', levels: V },
-      { key: 'customer.contact', label: 'Customer emails and phone (everywhere in the app)', levels: VE, db: true },
+      { key: 'customer.contact', label: 'Contact details: emails, phones and addresses of customers and contacts (everywhere in the app)', levels: VE, db: true },
       { key: 'order.header.badges', label: 'Warning badges', levels: V, requires: 'order.page' },
     ],
     Buttons: [
@@ -454,6 +455,30 @@ export const CATALOG: PermissionItem[] = [
     ],
   }),
 
+  ...group('Contacts', {
+    'Contacts page': [
+      { key: 'contacts', label: 'Contacts: companies and people, card and list views, each contact’s page and timeline (emails, phones and addresses also need “Contact details”)', levels: V, page: true, db: true },
+      { key: 'contacts.views', label: 'Cards / List switch and “Show More” on the Contacts page', levels: V, requires: 'contacts' },
+      { key: 'contacts.filters', label: 'Search and filters on the Contacts page (companies / people, tags, country, archived)', levels: V, requires: 'contacts' },
+      { key: 'contacts.create', label: '“Create” a contact (company or person) without an order', levels: E, requires: 'contacts', db: true },
+      { key: 'contacts.edit', label: 'Change a contact: name, company, job title, website, country, tax region, language, tags, notes', levels: E, requires: 'contacts', db: true },
+      { key: 'contacts.tags.create', label: 'Make a new tag while editing a contact', levels: E, requires: 'contacts.edit', db: true },
+      { key: 'contacts.archive', label: 'Archive and restore contacts', levels: E, requires: 'contacts', db: true },
+      { key: 'contacts.merge', label: '“Find Duplicates” and “Merge”: combine contacts; their orders, machines, service calls and files move to the one kept', levels: E, requires: 'contacts', db: true },
+      { key: 'contacts.import', label: '“Import”: contacts from an Odoo export (Excel or CSV) with column matching and a duplicate check', levels: E, requires: 'contacts', db: true },
+      { key: 'contacts.export', label: '“Export”: the contacts shown, as CSV or Excel', levels: V, requires: 'contacts' },
+      { key: 'contacts.print', label: 'Print button on the Contacts pages', levels: V, requires: 'contacts' },
+    ],
+    'Contact page': [
+      { key: 'contacts.links', label: 'Buttons with counts on a contact: orders, machines (with serials), service calls, certificates, freight (each list still needs its own permission)', levels: V, requires: 'contacts' },
+      { key: 'contacts.notes', label: 'Notes on a contact’s timeline (view); write notes (edit)', levels: VE, requires: 'contacts', db: true },
+      { key: 'contacts.email', label: '“Send Email” to a contact from its page (saved on the timeline)', levels: E, requires: 'contacts', db: true },
+      { key: 'contacts.timeline.emails', label: 'Emails on a contact’s timeline (sent from the contact page, plus reminders, certificates, quotes and declarations sent to its addresses)', levels: V, requires: 'contacts', db: true },
+      { key: 'contacts.files', label: 'Photos and files on a contact (edit: add them, archive them)', levels: VE, requires: 'contacts', db: true },
+      { key: 'contacts.follow', label: '“Follow”: be told about new notes, emails, orders, service calls and files on a contact', levels: E, requires: 'contacts', db: true },
+      { key: 'contacts.followers', label: 'See who follows a contact (view); add or remove teammates as followers (edit)', levels: VE, requires: 'contacts', db: true },
+    ],
+  }),
   ...group('Boards', {
     Pages: [
       { key: 'boards', label: 'Boards page (boards you own or that are shared with you)', levels: V, page: true, db: true, hint: 'Sharing gives access to a board; the items below decide what can be seen and done on it.' },

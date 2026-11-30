@@ -75,6 +75,8 @@ import OrdersBoardPage from './pages/OrdersBoardPage'
 import OrdersListPage from './pages/OrdersListPage'
 import PaymentsPage from './pages/PaymentsPage'
 import SettingsPage from './pages/SettingsPage'
+import ContactsPage from './pages/ContactsPage'
+import ContactPage from './pages/ContactPage'
 import MachinePage from './pages/MachinePage'
 import RefurbPage from './pages/RefurbPage'
 import MachineReportsPage from './pages/MachineReportsPage'
@@ -176,6 +178,9 @@ export default function App() {
         <Route path="orders" element={<Page permission="orders.list"><OrdersListPage /></Page>} />
         <Route path="orders/new" element={<Page permission="orders.new" level="edit"><NewOrderPage /></Page>} />
         <Route path="orders/:id" element={<Page permission="order.page"><OrderPage /></Page>} />
+        <Route path="contacts" element={<Page permission="contacts"><ContactsPage /></Page>} />
+        <Route path="contacts/new" element={<Page permission="contacts.create" level="edit"><ContactPage /></Page>} />
+        <Route path="contacts/:id" element={<Page permission="contacts"><ContactPage /></Page>} />
         <Route path="machines" element={<Page permission="machines"><MachinePage /></Page>} />
         <Route path="machines/refurb/:id" element={<Page permission="refurb"><RefurbPage /></Page>} />
         <Route path="machines/:id" element={<Page permission="machines"><MachinePage /></Page>} />
