@@ -774,6 +774,43 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         ? reply(200, { ok: true, message: `Reminder sent to ${[...to, ...cc].join(', ')}${bcc.length ? ` (and ${bcc.length} in BCC)` : ''}.` })
         : reply(502, { error: `The reminder could not be sent: ${r.error}` })
     }
+    case 'contact_email_send': {
+      // A plain email to a contact, written on the contact's page; saved on its timeline.
+      if (!(await callerCan('has_perm', { p_key: 'contacts.email', p_level: 'edit' }))) {
+        return reply(403, { error: 'You do not have permission to email contacts.' })
+      }
+      const list = (v: unknown) => [...new Set((Array.isArray(v) ? v : String(v ?? '').split(/[,;\s]+/)).map((e) => String(e).trim().toLowerCase()).filter(Boolean))]
+      const to = list(body.to)
+      const cc = list(body.cc)
+      const bcc = list(body.bcc)
+      const bad = [...to, ...cc, ...bcc].filter((e) => !EMAIL.test(e))
+      if (bad.length) return reply(400, { error: `Check these email addresses: ${bad.join(', ')}` })
+      if (!to.length) return reply(400, { error: 'Enter at least one email address in To.' })
+      if (to.length + cc.length + bcc.length > 30) return reply(400, { error: 'Send to at most 30 addresses at once.' })
+      const subject = String(body.subject ?? '').trim().slice(0, 300)
+      const message = String(body.body ?? '').slice(0, 40000)
+      if (!subject || !message.trim()) return reply(400, { error: 'The email needs a subject and a message.' })
+      const contactId = String(body.contact_id ?? '')
+      // The caller must be able to open this contact (read as the caller, through the secure view).
+      const { data: contact } = await caller.from('contact_list').select('id, name').eq('id', contactId).maybeSingle()
+      if (!contact) return reply(404, { error: 'That contact could not be found.' })
+      const company = await loadCompany()
+      const sender = await senderFor(callerEmail)
+      const { data: me } = await db.from('allowed_users').select('name').eq('email', callerEmail).maybeSingle()
+      const { html, text } = layout({
+        company, appUrl, heading: subject, button: false, message, notes: [], link: null,
+        footerNote: `Sent by ${sender.name}, ${company.name || 'Belfast Mini Mills'}. Reply to ${sender.replyTo || sender.address}`,
+      })
+      const r = await deliver({ sender, to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject, html, text, kind: 'contact', company })
+      const { error: saveError } = await db.from('contact_emails').insert({
+        contact_id: contact.id, to_emails: to, cc_emails: cc, bcc_emails: bcc, subject, body: message, from_email: sender.address,
+        status: r.status, error: r.error, email_log_id: r.logId, sent_by: callerEmail, sent_by_name: (me?.name as string | null) ?? null,
+      })
+      if (saveError) console.error('contact_emails', saveError.message)
+      return r.status === 'sent'
+        ? reply(200, { ok: true, message: `Email sent to ${[...to, ...cc].join(', ')}${bcc.length ? ` (and ${bcc.length} in BCC)` : ''}. It is on the contact's timeline.` })
+        : reply(502, { error: `The email could not be sent: ${r.error}` })
+    }
     case 'welcome_send': {
       // The welcome email for a person on the users list (text made and previewed in the app).
       if (!(await callerCan('can_admin', { p_area: 'users' }))) return reply(403, { error: 'Only admins can send the welcome email (Admin → Users).' })

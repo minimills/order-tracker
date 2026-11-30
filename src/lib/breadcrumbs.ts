@@ -58,6 +58,7 @@ export function crumbsForPath(path: string): Crumb[] {
     boards: { label: 'Boards', to: '/boards' },
     chat: { label: 'Chat', to: '/chat' },
     service: { label: 'Service / Training', to: '/service' },
+    contacts: { label: 'Contacts', to: '/contacts' },
     notices: { label: 'Notice Board', to: '/notices' },
     settings: { label: 'Settings', to: '/settings' },
     freight: { label: 'Freight', to: '/freight' },
