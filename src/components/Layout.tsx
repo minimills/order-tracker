@@ -18,6 +18,7 @@ import NotificationPrompt from './alerts/NotificationPrompt'
 import UrgentBanner from './notices/UrgentBanner'
 import ClosureBanner from './notices/ClosureBanner'
 import NewOrderBanner from './NewOrderBanner'
+import TimerBar from './timers/TimerBar'
 
 /**
  * Jumps to a setting found with the settings search: ?find=<id> scrolls to the
@@ -172,6 +173,7 @@ export default function Layout() {
           )}
           <span className="truncate font-semibold md:hidden">Belfast Mini Mills</span>
           <div className="ml-auto flex items-center gap-2">
+            {isSupabaseConfigured && can('timers') && <TimerBar />}
             {isSupabaseConfigured && can('notifications.bell') && <NotificationsBell />}
             {isSupabaseConfigured && can('alerts.bell') && <AlertsBell />}
           </div>

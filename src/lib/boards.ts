@@ -267,6 +267,7 @@ export function eventText(e: CardEvent) {
     case 'task_done': return `Finished “${d.task}”${d.seconds != null ? ` (took ${formatDuration(Number(d.seconds))})` : ''}`
     case 'task_reopened': return `Marked “${d.task}” incomplete`
     case 'paused': return `Paused${d.task ? ` “${d.task}”` : ' the timer'}${d.note ? `: ${d.note}` : ''}`
+    case 'pause_corrected': return `${d.removed ? 'Removed a pause' : d.added ? 'Added a pause' : 'Corrected a pause'}${d.task ? ` of “${d.task}”` : ''}${d.note ? `: ${d.note}` : ''}`
     case 'resumed': return `Resumed${d.task ? ` “${d.task}”` : ' the timer'}${d.seconds != null ? ` after ${formatDuration(Number(d.seconds))}` : ''}`
     case 'comment': return `Added a comment: “${richTextInline(String(d.excerpt ?? ''))}”`
     case 'leftover_split': return `${d.count} unfinished item${Number(d.count) === 1 ? '' : 's'} moved to a leftover card in ${d.stage}`

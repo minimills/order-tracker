@@ -7,6 +7,8 @@ import UnitsSwitch from '../components/crating/UnitsSwitch'
 import ChangeEmail from '../components/settings/ChangeEmail'
 import ChatSettings from '../components/settings/ChatSettings'
 import DailySummary from '../components/settings/DailySummary'
+import TimerSettings from '../components/settings/TimerSettings'
+import WeeklySummary from '../components/settings/WeeklySummary'
 import MySignature from '../components/settings/MySignature'
 import MyMailbox from '../components/settings/MyMailbox'
 import { useAuth } from '../lib/auth'
@@ -80,6 +82,24 @@ export default function SettingsPage() {
                 <Icon name="inbox" /> Daily Summary
               </h2>
               <DailySummary />
+            </section>
+          </Can>
+
+          <Can permission="settings.weekly_summary" level="edit">
+            <section className={`${card} [grid-column:1/-1] lg:[grid-column:auto]`} data-setting="weekly-summary">
+              <h2 className="mb-2 flex items-center gap-2 font-semibold">
+                <Icon name="mail" /> Weekly Summary
+              </h2>
+              <WeeklySummary />
+            </section>
+          </Can>
+
+          <Can permission="settings.timers" level="edit">
+            <section className={card} data-setting="timers">
+              <h2 className="mb-2 flex items-center gap-2 font-semibold">
+                <Icon name="timer" /> Timers
+              </h2>
+              <TimerSettings />
             </section>
           </Can>
 
