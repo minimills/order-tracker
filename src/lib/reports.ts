@@ -83,6 +83,14 @@ export async function downloadReportXlsx(filename: string, title: string, blocks
   }
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summary), sheetName('Summary'))
   for (const b of blocks) {
+    if (!b.texts?.length) continue
+    const rows: unknown[][] = [['Heading', 'Part', 'Text']]
+    for (const x of b.texts) for (const i of x.items) rows.push([x.title, i.label, i.text])
+    const ws = XLSX.utils.aoa_to_sheet(rows)
+    ws['!cols'] = [{ wch: 50 }, { wch: 30 }, { wch: 100 }]
+    XLSX.utils.book_append_sheet(wb, ws, sheetName(`${b.title} text`))
+  }
+  for (const b of blocks) {
     for (const t of b.tables ?? []) {
       if (!t.rows.length) continue
       const rows = [

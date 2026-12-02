@@ -45,6 +45,13 @@ try {
       tables: [{ title: 'By card', columns: [{ label: 'Date', type: 'date' }, { label: 'Board', type: 'text' }, { label: 'Card', type: 'text' }, { label: 'Hours', type: 'hours' }], rows, total: null, empty: 'None' }],
     },
     { key: 'payroll', title: 'Payroll', group: 'Money', from: '2026-11-23', to: '2026-11-29', denied: true },
+    {
+      key: 'log', title: 'Progress Log', group: 'Prototyping', from: '2026-11-01', to: '2026-11-29',
+      texts: [{ title: 'Nov 12, 2026 · Experiment · Spin test (Mia Member)', items: [
+        { label: 'What we expected', text: 'The split drum stays within 0.5 mm.' },
+        { label: 'Results', text: `First line of results.\n${'Long result text that has to wrap over several lines of the page. '.repeat(8)}End of results.` },
+      ] }],
+    },
   ]
   const company = { name: 'Belfast Mini Mills Ltd.', address: '18 Gairloch Road\nBelfast, PE', phone: '902-659-2430', email: 'office@example.com', website: '', office_email: '', logo: null }
   const bytes = await buildReportPdf({ title: 'Weekly Money', period: 'Nov 23 – Nov 29, 2026', printedBy: 'Test Person', company, blocks })
@@ -62,6 +69,7 @@ try {
   check(doc.numPages >= 2 && text.includes('Card number 89') && text.includes('Card number 0'), 'a long table continues on the next pages')
   check(text.includes('Payroll') && text.includes('You do not have access to this part.'), 'parts the person may not see say so')
   check(text.includes(`page ${doc.numPages} of ${doc.numPages}`), 'page numbers')
+  check(text.includes('Spin test (Mia Member)') && text.includes('What we expected') && text.includes('First line of results.') && text.includes('End of results.'), 'long texts are written out in full, wrapped')
 } catch (e) {
   failures++
   console.error(e)

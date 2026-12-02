@@ -59,6 +59,8 @@ import FreightBreakdownPage from './pages/FreightBreakdownPage'
 import FreightBreakdownPrintPage from './pages/FreightBreakdownPrintPage'
 import FreightQuotePage from './pages/FreightQuotePage'
 import CratePlanPage from './pages/CratePlanPage'
+import PrototypingPage from './pages/PrototypingPage'
+import PrototypeProjectPage from './pages/PrototypeProjectPage'
 import FreightSettingsPage from './pages/admin/FreightSettingsPage'
 import PayrollSettingsPage from './pages/admin/PayrollSettingsPage'
 import TimesheetsAdminPage from './pages/admin/TimesheetsAdminPage'
@@ -223,6 +225,8 @@ export default function App() {
         <Route path="reports/build-times" element={<Page permission="reports.build_times"><BuildTimesPage /></Page>} />
         <Route path="reports/machines" element={<Page permission="reports.machines"><MachineReportsPage /></Page>} />
         <Route path="reports/custom" element={<Page permission="reports.custom"><CustomReportsPage /></Page>} />
+        <Route path="prototyping" element={<Page permission="prototyping"><PrototypingPage /></Page>} />
+        <Route path="prototyping/:id" element={<Page permission="prototyping"><PrototypeProjectPage /></Page>} />
         <Route path="plan" element={<Page permission="plan"><WeekPlanPage /></Page>} />
         <Route path="timers" element={<Page permission="timers"><MyTimersPage /></Page>} />
         <Route path="agent" element={<Page permission="agent"><AgentPage /></Page>} />

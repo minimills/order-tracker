@@ -16,6 +16,9 @@ export const RECORD_LABELS: Record<string, string> = {
   contact: 'Contact',
   crate_plan: 'Crate plan',
   crate_plan_template: 'Crate plan template',
+  proto_project: 'R&D project',
+  proto_material: 'R&D cost receipt',
+  proto_log_entry: 'R&D progress log',
 }
 
 export type FileSettings = {
