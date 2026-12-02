@@ -1,4 +1,4 @@
-// @permission-scope reports.custom
+// @permission-scope reports.custom, prototyping.report
 import { cellText, isNumeric, periodText, totalText, type ReportBlock } from '../../lib/reports'
 
 /** Draws report blocks (the same blocks as the weekly summary email). Each block is a print section. */
@@ -71,6 +71,23 @@ export default function ReportView({ blocks }: { blocks: ReportBlock[] }) {
                         )}
                       </table>
                     </div>
+                  )}
+                </div>
+              ))}
+              {(b.texts ?? []).map((x, xi) => (
+                <div key={`${x.title}-${xi}`} className="min-w-0 rounded-md border border-slate-100 p-3">
+                  <h3 className="text-sm font-medium text-slate-800">{x.title}</h3>
+                  {x.items.length === 0 ? (
+                    <p className="mt-1 text-sm text-slate-500">Nothing written yet.</p>
+                  ) : (
+                    <dl className="mt-2 space-y-2">
+                      {x.items.map((i) => (
+                        <div key={i.label}>
+                          <dt className="text-xs font-medium text-slate-500">{i.label}</dt>
+                          <dd className="text-sm break-words whitespace-pre-line">{i.text}</dd>
+                        </div>
+                      ))}
+                    </dl>
                   )}
                 </div>
               ))}

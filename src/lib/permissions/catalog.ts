@@ -39,6 +39,7 @@ export const GROUPS = [
   'Timesheets',
   'Chat',
   'Automations',
+  'Prototyping',
   'Reports',
   'Agent',
   'Settings',
@@ -462,6 +463,31 @@ export const CATALOG: PermissionItem[] = [
       { key: 'crating.plans', label: 'Crate plans: planned plywood sheets and hours, cut list, notes, drawings and photos, planned against actual once crated (Edit: create, change, link to a crate, archive, add drawings and photos)', levels: VE, db: true },
       { key: 'crating.plans.print', label: 'Print a crate plan', levels: V, requires: 'crating.plans' },
       { key: 'crating.templates', label: 'Crate plan templates per machine type (View: see their drawings; Edit: save a plan as a template, change and archive templates, add drawings)', levels: VE, requires: 'crating.plans', db: true },
+    ],
+  }),
+
+  ...group('Prototyping', {
+    'Projects page': [
+      { key: 'prototyping', label: 'Prototyping: R&D projects you are on, their hours, schedule and history (Edit: log your own hours on them; also needed to lead a project)', levels: VE, page: true, db: true, hint: 'People only see projects they are on, unless they also have “Every project”.' },
+      { key: 'prototyping.all', label: 'Every project, also the ones you are not on (to look at them)', levels: V, requires: 'prototyping', db: true },
+      { key: 'prototyping.filters', label: 'Search and filters on the Prototyping page (status, only mine, archived)', levels: V, requires: 'prototyping' },
+      { key: 'prototyping.create', label: '“Create Project” (the person who creates it leads it)', levels: E, requires: 'prototyping', db: true },
+      { key: 'prototyping.manage', label: 'Manage every project: change details and team, correct anyone’s hours, unlock records locked for a claim', levels: E, requires: 'prototyping', db: true, hint: 'A project lead can already do this on their own project, except unlocking records.' },
+      { key: 'prototyping.archive', label: 'Archive and restore projects (the lead’s own projects, or every project with “Manage every project”)', levels: E, requires: 'prototyping', db: true },
+    ],
+    'Project page': [
+      { key: 'prototyping.team_hours', label: 'Hours of everyone on a project (otherwise only your own; project leads always see them)', levels: V, requires: 'prototyping', db: true },
+      { key: 'prototyping.materials', label: 'Materials and costs with their receipts (Edit: add, change and archive cost lines and receipts on projects you are on)', levels: VE, requires: 'prototyping', db: true },
+      { key: 'prototyping.log', label: 'Progress log: experiments, results, what worked, what did not, next steps, with photos and files (Edit: write entries on projects you are on)', levels: VE, requires: 'prototyping', db: true },
+      { key: 'prototyping.files', label: 'Project documents (Edit: add and archive them on projects you are on)', levels: VE, requires: 'prototyping', db: true },
+      { key: 'prototyping.schedule', label: 'Schedule tab: the project board’s tasks and the project’s calendar entries', levels: V, requires: 'prototyping' },
+      { key: 'prototyping.board', label: 'Create the project board (the team gets access to it)', levels: E, requires: 'prototyping.schedule', needs: ['boards'], db: true, hint: 'Also needs Boards → create a board.' },
+      { key: 'prototyping.print', label: 'Print a project page', levels: V, requires: 'prototyping' },
+    ],
+    Reports: [
+      { key: 'prototyping.report', label: 'Project summary report: hours by person, task and month, materials, timeline and progress log', levels: V, requires: 'prototyping', db: true },
+      { key: 'prototyping.report.export', label: 'Project summary report: Download PDF, Excel and CSV, and Print', levels: V, requires: 'prototyping.report' },
+      { key: 'prototyping.labour_cost', label: 'Labour cost in the project report (from pay rates)', levels: V, requires: 'prototyping.report', needs: ['payroll.pay', 'prototyping.team_hours'], db: true },
     ],
   }),
 

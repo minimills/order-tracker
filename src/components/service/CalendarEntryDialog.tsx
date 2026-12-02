@@ -30,6 +30,9 @@ export type ManualEntry = {
   visibility?: 'private' | 'shared'
   order_id?: string | null
   order_code?: string | null
+  /** 0065: the Prototyping project the entry belongs to. */
+  project_id?: string | null
+  project_name?: string | null
   done_at?: string | null
   done_by_name?: string | null
   owner_name?: string
@@ -50,6 +53,7 @@ export default function CalendarEntryDialog({
   preset,
   people,
   defaultTech,
+  project,
   onClose,
   onSaved,
 }: {
@@ -57,6 +61,8 @@ export default function CalendarEntryDialog({
   preset?: EntryPreset | null
   people: { email: string; name: string }[]
   defaultTech: string
+  /** A new entry made from a Prototyping project belongs to that project. */
+  project?: { id: string; name: string } | null
   onClose: () => void
   onSaved: () => void
 }) {
@@ -165,6 +171,7 @@ export default function CalendarEntryDialog({
       start_date: f.start_date,
       end_date: f.end_date,
       notes: f.notes.trim() || null,
+      ...(!entry && project ? { project_id: project.id } : {}),
     }
     setSaving(true)
     const { error } = await supabase.rpc('save_calendar_entry', { p: row })
@@ -206,6 +213,7 @@ export default function CalendarEntryDialog({
       }
     >
       <div className="space-y-3">
+        {(project || entry?.project_name) && <p className="text-sm text-slate-600">R&amp;D project: {project?.name ?? entry?.project_name}</p>}
         <Can permission="service.calendar.manage" level="edit">
           <Field label="Whose calendar" htmlFor="ce-tech">
             <select

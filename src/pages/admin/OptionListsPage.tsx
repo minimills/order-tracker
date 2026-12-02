@@ -24,6 +24,9 @@ const LISTS: { name: OptionListName; title: string }[] = [
   { name: 'contact_tag', title: 'Contact tags' },
   { name: 'tax_region', title: 'Contact tax regions' },
   { name: 'contact_language', title: 'Contact languages' },
+  { name: 'proto_cost_category', title: 'Prototyping: cost categories' },
+  { name: 'proto_log_kind', title: 'Prototyping: kinds of progress log entries' },
+  { name: 'proto_program', title: 'Prototyping: grant and tax-credit programs' },
 ]
 
 const small = 'rounded border border-slate-300 bg-white px-2 py-1 text-xs hover:bg-slate-50 disabled:opacity-40'

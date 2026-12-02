@@ -153,6 +153,28 @@ export async function buildReportPdf(o: { title: string; period: string; printed
       }
       y -= 6
     }
+    for (const x of block.texts ?? []) {
+      need(30)
+      for (const line of wrap(x.title, b, 10, W - 2 * M)) {
+        need(13)
+        text(line, M, 10, b)
+        y -= 13
+      }
+      for (const item of x.items) {
+        need(24)
+        text(item.label, M + 8, 8, b, GREY)
+        y -= 11
+        for (const para of item.text.split(/\n+/)) {
+          for (const line of wrap(para, f, 9, W - 2 * M - 8)) {
+            need(12)
+            text(line, M + 8, 9)
+            y -= 12
+          }
+        }
+        y -= 3
+      }
+      y -= 6
+    }
     for (const n of block.notes ?? []) {
       for (const line of wrap(n, f, 8, W - 2 * M)) {
         need(11)

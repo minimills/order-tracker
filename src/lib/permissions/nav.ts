@@ -32,6 +32,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/plan', label: 'Weekly Plan', icon: 'checklist', permission: 'plan' },
   { to: '/timers', label: 'My Timers', icon: 'timer', permission: 'timers' },
   { to: '/automations', label: 'Automations', icon: 'bolt', permission: 'automations' },
+  { to: '/prototyping', label: 'Prototyping', icon: 'flask', permission: 'prototyping' },
   { to: '/payments', label: 'Payments', icon: 'money', permission: 'payments.page' },
   { to: '/freight', label: 'Freight', icon: 'truck', anyOf: FREIGHT_KEYS },
   { to: '/reports/department-delays', label: 'Department Delays', icon: 'clock', permission: 'reports.department_delays' },

@@ -5,6 +5,7 @@
  * of the open-source Lucide icon set (ISC licence).
  */
 const PATHS = {
+  flask: 'M9 3h6M10 3v6.5L4.6 18.4A1.7 1.7 0 0 0 6.1 21h11.8a1.7 1.7 0 0 0 1.5-2.6L14 9.5V3M7.5 15h9',
   home: 'M3 10.5 12 3l9 7.5M5 9.5V21h5v-6h4v6h5V9.5',
   queue: 'M4 5h16M4 12h16M4 19h10',
   plus: 'M12 5v14M5 12h14',
