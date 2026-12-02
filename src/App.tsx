@@ -57,6 +57,7 @@ import FreightPage from './pages/FreightPage'
 import FreightBreakdownPage from './pages/FreightBreakdownPage'
 import FreightBreakdownPrintPage from './pages/FreightBreakdownPrintPage'
 import FreightQuotePage from './pages/FreightQuotePage'
+import CratePlanPage from './pages/CratePlanPage'
 import FreightSettingsPage from './pages/admin/FreightSettingsPage'
 import PayrollSettingsPage from './pages/admin/PayrollSettingsPage'
 import TimesheetsAdminPage from './pages/admin/TimesheetsAdminPage'
@@ -199,6 +200,8 @@ export default function App() {
         <Route path="freight/breakdowns/new" element={<Page permission="freight.breakdowns" level="edit"><FreightBreakdownPage /></Page>} />
         <Route path="freight/breakdowns/:id" element={<Page permission="freight.breakdowns"><FreightBreakdownPage /></Page>} />
         <Route path="freight/quote" element={<Page permission="freight.quote"><FreightQuotePage /></Page>} />
+        <Route path="freight/plans/:id" element={<Page permission="crating.plans"><CratePlanPage key="plan" kind="plan" /></Page>} />
+        <Route path="freight/plan-templates/:id" element={<Page permission="crating.plans"><CratePlanPage key="template" kind="template" /></Page>} />
         {/* The old address of the Crating Report. */}
         <Route path="crating" element={<Navigate to="/freight?tab=crating" replace />} />
         <Route path="boards" element={<Page permission="boards"><BoardsPage /></Page>} />

@@ -451,7 +451,17 @@ export const CATALOG: PermissionItem[] = [
       { key: 'crating.ship_warning', label: 'Warning when marking shipped with machines not crated', levels: V, needs: ['crating'] },
       { key: 'crating.units', label: 'Imperial / Metric switch', levels: V },
       { key: 'crating.handoff', label: 'Crating hand-off: who crates the order, what is still missing, and whether the shipping quote information was sent', levels: V, needs: ['crating'], db: true },
-      { key: 'crating.assign', label: 'Choose who crates an order (they are told in the app)', levels: E, requires: 'crating.handoff', db: true },
+      { key: 'crating.assign', label: 'Choose who crates an order (they are told in the app); on Ready to Crate: take over a machine someone else picked, or release it', levels: E, requires: 'crating.handoff', db: true },
+    ],
+    'Freight: Ready to Crate': [
+      { key: 'crating.ready', label: 'Freight → Ready to Crate: every machine of crated orders that is ready for crating (order, customer, machine, serial number, ship date, who crates it, status)', levels: V, needs: ['crating'], db: true },
+      { key: 'crating.ready.filters', label: 'Search, status filter and “Only mine”', levels: V, requires: 'crating.ready' },
+      { key: 'crating.pick', label: 'Pick a machine to crate it (assigns it to the person and puts them on the machine’s production card and its crating tasks)', levels: E, requires: 'crating.ready', needs: ['crating'], db: true, hint: 'Also needs Crating at the edit level.' },
+    ],
+    'Freight: crate plans': [
+      { key: 'crating.plans', label: 'Crate plans: planned plywood sheets and hours, cut list, notes, drawings and photos, planned against actual once crated (Edit: create, change, link to a crate, archive, add drawings and photos)', levels: VE, db: true },
+      { key: 'crating.plans.print', label: 'Print a crate plan', levels: V, requires: 'crating.plans' },
+      { key: 'crating.templates', label: 'Crate plan templates per machine type (View: see their drawings; Edit: save a plan as a template, change and archive templates, add drawings)', levels: VE, requires: 'crating.plans', db: true },
     ],
   }),
 
@@ -835,7 +845,7 @@ export const DEFAULT_PERMS: Record<string, Level> = Object.fromEntries(
 
 /** Every Admin page key (the Admin menu shows when any of them is allowed). */
 /** Any of these opens the Freight page (each tab has its own key). */
-export const FREIGHT_KEYS = ['freight.dashboard', 'freight.breakdowns', 'freight.insurance', 'reports.crating', 'freight.quote', 'freight.incoming']
+export const FREIGHT_KEYS = ['freight.dashboard', 'freight.breakdowns', 'freight.insurance', 'reports.crating', 'freight.quote', 'freight.incoming', 'crating.ready', 'crating.plans']
 
 /** Any of these opens the Timesheets page (each tab has its own key). */
 export const TIMESHEET_KEYS = ['timesheets', 'timesheets.absences', 'timesheets.reports', 'timesheets.labour_cost']

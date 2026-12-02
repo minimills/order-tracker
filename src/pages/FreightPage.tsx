@@ -6,6 +6,8 @@ import FreightDashboard from '../components/freight/FreightDashboard'
 import InsuranceSummary from '../components/freight/InsuranceSummary'
 import IncomingShipments from '../components/freight/IncomingShipments'
 import ProfitLoss from '../components/freight/ProfitLoss'
+import ReadyToCrate from '../components/freight/ReadyToCrate'
+import CratePlans from '../components/freight/CratePlans'
 import { usePermissions } from '../lib/permissions'
 import { FREIGHT_KEYS } from '../lib/permissions/catalog'
 import CratingReportPage from './CratingReportPage'
@@ -17,6 +19,8 @@ const TABS = [
   { key: 'profit', label: 'Profit and Loss', permission: 'freight.profit' },
   { key: 'incoming', label: 'Incoming', permission: 'freight.incoming' },
   { key: 'insurance', label: 'Insurance Summary', permission: 'freight.insurance' },
+  { key: 'ready', label: 'Ready to Crate', permission: 'crating.ready' },
+  { key: 'plans', label: 'Crate Plans', permission: 'crating.plans' },
   { key: 'crating', label: 'Crating Tables', permission: 'reports.crating' },
 ] as const
 
@@ -38,7 +42,7 @@ export default function FreightPage() {
                 <PrintButton title="Freight" />
               </Can>
             </div>
-            <p className="text-sm text-slate-600">Crating, shipment cost breakdowns, profit and loss, incoming freight, freight quote requests and the insurance summary.</p>
+            <p className="text-sm text-slate-600">Crating (machines ready to crate, crate plans), shipment cost breakdowns, profit and loss, incoming freight, freight quote requests and the insurance summary.</p>
           </div>
           <Can permission="freight.quote">
             <Link to="/freight/quote" className={secondaryButtonClass}>
@@ -88,6 +92,16 @@ export default function FreightPage() {
         {tab === 'insurance' && (
           <Can permission="freight.insurance">
             <InsuranceSummary />
+          </Can>
+        )}
+        {tab === 'ready' && (
+          <Can permission="crating.ready">
+            <ReadyToCrate />
+          </Can>
+        )}
+        {tab === 'plans' && (
+          <Can permission="crating.plans">
+            <CratePlans />
           </Can>
         )}
         {tab === 'crating' && (
