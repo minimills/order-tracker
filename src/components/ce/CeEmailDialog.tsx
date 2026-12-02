@@ -8,6 +8,7 @@ import { callFunction } from '../../lib/edgeFunction'
 import { Field, Modal, buttonClass, inputClass, secondaryButtonClass } from '../form'
 import RichTextEditor from '../RichTextEditor'
 import SenderLine from '../email/SenderLine'
+import { useSender } from '../../lib/emailSignatures'
 
 type Preview = { to: string[]; cc: string[]; subject: string; message: string; warnings: string[] }
 const split = (s: string) => s.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean)
@@ -24,6 +25,8 @@ export default function CeEmailDialog({ declarations, onClose, onSent }: { decla
   const [warnings, setWarnings] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
+  // Emails to customers only from a company address (0064).
+  const sender = useSender()
 
   useEffect(() => {
     callFunction<Preview>('send-email', { action: 'ce_preview', declaration_ids: declarations.map((d) => d.id) }).then((r) => {
@@ -75,7 +78,7 @@ export default function CeEmailDialog({ declarations, onClose, onSent }: { decla
           <button type="button" className={secondaryButtonClass} onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button type="button" className={buttonClass} onClick={send} disabled={busy || loading}>
+          <button type="button" className={buttonClass} onClick={send} disabled={busy || loading || sender?.allowed === false}>
             {busy ? 'Sending…' : 'Send Email'}
           </button>
         </>

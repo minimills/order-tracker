@@ -5,6 +5,7 @@ import { callFunction } from '../../lib/edgeFunction'
 import { isEmptyRichText } from '../../lib/richText'
 import { ACTION } from '../../lib/wording'
 import SenderLine from '../email/SenderLine'
+import { useSender } from '../../lib/emailSignatures'
 import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../form'
 import RichTextEditor from '../RichTextEditor'
 
@@ -33,6 +34,8 @@ export default function ContactEmailDialog({
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
   const [busy, setBusy] = useState(false)
+  // Emails to customers only from a company address (0064).
+  const sender = useSender()
   const others = emails.filter((e) => !to.toLowerCase().includes(e))
 
   async function send() {
@@ -57,7 +60,7 @@ export default function ContactEmailDialog({
           <button type="button" className={secondaryButtonClass} onClick={onClose} disabled={busy}>
             {ACTION.cancel}
           </button>
-          <button type="button" className={buttonClass} onClick={send} disabled={busy}>
+          <button type="button" className={buttonClass} onClick={send} disabled={busy || sender?.allowed === false}>
             {busy ? 'Sending…' : 'Send Email'}
           </button>
         </>

@@ -12,6 +12,7 @@ import Can from '../Can'
 import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../form'
 import RichTextEditor from '../RichTextEditor'
 import SenderLine from '../email/SenderLine'
+import { useSender } from '../../lib/emailSignatures'
 import { isEmptyRichText } from '../../lib/richText'
 
 type Data = {
@@ -65,6 +66,8 @@ export default function ReminderDialog({ orderId, paymentId, onClose }: { orderI
   const [sent, setSent] = useState<Sent[]>([])
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Emails to customers only from a company address (0064).
+  const sender = useSender()
 
   useEffect(() => {
     if (!supabase) return
@@ -151,7 +154,7 @@ export default function ReminderDialog({ orderId, paymentId, onClose }: { orderI
           <button type="button" className={secondaryButtonClass} onClick={onClose} disabled={busy}>
             {ACTION.cancel}
           </button>
-          <button type="button" className={buttonClass} onClick={send} disabled={busy || !data || !tpl}>
+          <button type="button" className={buttonClass} onClick={send} disabled={busy || !data || !tpl || sender?.allowed === false}>
             {busy ? 'Sending…' : 'Send Email'}
           </button>
         </>

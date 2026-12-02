@@ -11,6 +11,7 @@ import TimerSettings from '../components/settings/TimerSettings'
 import WeeklySummary from '../components/settings/WeeklySummary'
 import MySignature from '../components/settings/MySignature'
 import MyMailbox from '../components/settings/MyMailbox'
+import EmailSignature from '../components/settings/EmailSignature'
 import { useAuth } from '../lib/auth'
 import { usePermissions } from '../lib/permissions'
 import { ADMIN_KEYS } from '../lib/permissions/catalog'
@@ -73,6 +74,15 @@ export default function SettingsPage() {
                 <Icon name="mail" /> Email
               </h2>
               <MyMailbox />
+            </section>
+          </Can>
+
+          <Can permission="settings.email_signature">
+            <section className={`${card} [grid-column:1/-1] lg:[grid-column:auto]`} data-setting="email-signature">
+              <h2 className="mb-2 flex items-center gap-2 font-semibold">
+                <Icon name="mail" /> Email Signature
+              </h2>
+              <EmailSignature />
             </section>
           </Can>
 
