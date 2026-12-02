@@ -13,6 +13,9 @@ export const RECORD_LABELS: Record<string, string> = {
   service_call: 'Service call',
   machine: 'Machine',
   refurb_job: 'Refurbishment',
+  contact: 'Contact',
+  crate_plan: 'Crate plan',
+  crate_plan_template: 'Crate plan template',
 }
 
 export type FileSettings = {
