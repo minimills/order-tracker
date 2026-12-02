@@ -2,7 +2,14 @@ import { callFunction } from './edgeFunction'
 
 // Which address the signed-in person's emails go out from (see the
 // send-email Edge Function, action sender_info, and Settings → Email).
-export type SenderInfo = { via: 'own' | 'office'; name: string; address: string; reply_to: string | null; saves_sent: boolean; ready: boolean }
+export type SenderInfo = {
+  via: 'own' | 'office'; name: string; address: string; reply_to: string | null; saves_sent: boolean; ready: boolean
+  /** May this person send emails to people outside the company (a company address, 0064)? */
+  allowed?: boolean
+  block_reason?: string | null
+  /** The signature added after their emails to customers. */
+  signature?: { html: string | null; logo: string | null; logo_position: 'above' | 'below'; logo_height: number; source: string; template_name: string | null } | null
+}
 
 let cached: Promise<SenderInfo | null> | null = null
 

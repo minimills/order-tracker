@@ -31,7 +31,7 @@ import { supabase } from '../lib/supabase'
 
 type Editable = Pick<Certificate, 'title' | 'part1' | 'part2' | 'machines' | 'start_date' | 'end_date' | 'site_address' | 'tech_name'>
 type Send = { id: string; to_emails: string[]; cc_emails?: string[] | null; bcc_emails?: string[] | null; subject?: string | null; status: 'sent' | 'failed'; error: string | null; sent_by: string | null; sent_at: string }
-type Preview = { to: string[]; cc: string[]; bcc: string[]; subject: string; html: string; warnings: string[]; file_name: string }
+type Preview = { to: string[]; cc: string[]; bcc: string[]; subject: string; html: string; warnings: string[]; file_name: string; allowed?: boolean }
 type Recipients = { to: string; cc: string; bcc: string; subject: string }
 const splitEmails = (s: string) => s.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean)
 const pick = (c: Certificate): Editable => ({
@@ -448,7 +448,7 @@ export default function CertificatePage() {
                   Cancel
                 </button>
                 <Can permission="service.certificate.email" level="edit">
-                  <button type="button" className={buttonClass} onClick={sendEmail} disabled={busy === 'send'}>
+                  <button type="button" className={buttonClass} onClick={sendEmail} disabled={busy === 'send' || preview.allowed === false}>
                     {busy === 'send' ? 'Sending…' : 'Send Email'}
                   </button>
                 </Can>

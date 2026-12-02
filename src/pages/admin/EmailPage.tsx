@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import AdminPageHeader from '../../components/admin/AdminPageHeader'
+import SendingAddresses from '../../components/admin/SendingAddresses'
 import Can from '../../components/Can'
 import { buttonClass, Field, inputClass, narrowInputClass, secondaryButtonClass, cardGridClass } from '../../components/form'
 import { useAuth } from '../../lib/auth'
@@ -172,6 +173,10 @@ export default function EmailPage() {
             mailbox’s Sent folder.
           </p>
         )}
+      </section>
+      <section className="rounded-lg border border-slate-200 bg-white p-4 text-sm" data-setting="sending-addresses">
+        <h2 className="mb-2 font-semibold">Sending Addresses</h2>
+        <SendingAddresses />
       </section>
 
       <form onSubmit={sendTest} className="rounded-lg border border-slate-200 bg-white p-4 text-sm">

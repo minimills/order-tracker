@@ -1,0 +1,150 @@
+// @permission-scope settings.email_signature
+/* Shown only inside <Can permission="settings.email_signature">; my_email_signature() / save_my_email_signature() check it again. */
+import { useCallback, useEffect, useState } from 'react'
+import { toast } from 'sonner'
+import Can from '../Can'
+import SignatureFields from '../email/SignatureFields'
+import SignatureView from '../email/SignatureView'
+import { buttonClass, Field, inputClass, secondaryButtonClass } from '../form'
+import { callFunction } from '../../lib/edgeFunction'
+import { SOURCE_TEXT, untilText, type MySignature, type SignatureLook } from '../../lib/emailSignatures'
+import { friendlyError } from '../../lib/format'
+import { forgetSender } from '../../lib/sender'
+import { supabase } from '../../lib/supabase'
+import { ACTION, MESSAGE } from '../../lib/wording'
+
+/**
+ * Settings → Email Signature: the signature added after every email the
+ * person sends to customers. Their own signature, or an optional template
+ * from the office; a mandatory template from the office cannot be changed.
+ */
+export default function EmailSignature() {
+  const [data, setData] = useState<MySignature | null>(null)
+  const [own, setOwn] = useState<SignatureLook & { job_title: string; phone: string }>({ html: '', logo: null, logo_position: 'below', logo_height: 48, job_title: '', phone: '' })
+  const [use, setUse] = useState<string>('own')
+  const [editing, setEditing] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    if (!supabase) return
+    const { data: d, error } = await supabase.rpc('my_email_signature')
+    if (error) return toast.error(friendlyError(error))
+    const s = d as MySignature
+    setData(s)
+    setOwn({
+      html: s.own.body ?? '', logo: s.own.logo, logo_position: s.own.logo_position ?? 'below', logo_height: s.own.logo_height ?? 48,
+      job_title: s.own.job_title ?? '', phone: s.own.phone ?? '',
+    })
+    setUse(s.current.source === 'given' || s.current.source === 'chosen' ? (s.current.template_id ?? 'own') : (s.own.use_template ?? 'own'))
+  }, [])
+  useEffect(() => {
+    // load() only sets state after the database answers.
+    // oxlint-disable-next-line react/set-state-in-effect
+    load()
+  }, [load])
+
+  async function save() {
+    if (!supabase) return
+    setBusy(true)
+    const { error } = await supabase.rpc('save_my_email_signature', {
+      p: { body: own.html, logo: own.logo, logo_position: own.logo_position, logo_height: own.logo_height, job_title: own.job_title, phone: own.phone, use },
+    })
+    setBusy(false)
+    if (error) return toast.error(friendlyError(error))
+    forgetSender()
+    toast.success('Email signature saved.')
+    setEditing(false)
+    load()
+  }
+
+  async function sample() {
+    setBusy(true)
+    const r = await callFunction('send-email', { action: 'signature_test' })
+    setBusy(false)
+    if (r.ok) toast.success(r.message || 'Sample email sent to your own address.')
+    else toast.error(r.message)
+  }
+
+  if (!data) return <p className="text-slate-500">{MESSAGE.loading}</p>
+  const cur = data.current
+  const locked = cur.source === 'mandatory'
+
+  return (
+    <div className="space-y-3">
+      <p className="text-slate-600">Added after every email you send to customers and other people outside the company.</p>
+
+      {!data.sending.allowed && (
+        <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-900" role="status">
+          {data.sending.reason}
+        </p>
+      )}
+
+      <div>
+        <p className="mb-1 text-xs text-slate-600">
+          In use now: <span className="font-medium text-slate-800">{SOURCE_TEXT[cur.source]}</span>
+          {cur.template_name && ` – ${cur.template_name}`}
+          {cur.ends_at && `, ${untilText(cur.ends_at)}; then your previous signature comes back`}
+        </p>
+        <SignatureView sig={cur} empty="No signature yet. Your emails end with the message." />
+      </div>
+
+      {locked && <p className="text-xs text-slate-600">The office set this signature for everyone it applies to. You can still prepare your own signature below; it is used again when the office signature ends.</p>}
+
+      {editing ? (
+        <div className="space-y-3 border-t border-slate-100 pt-3">
+          {data.templates.length > 0 && (
+            <fieldset className="space-y-1">
+              <legend className="mb-1 font-medium">Signature to use</legend>
+              <label className="flex items-center gap-2">
+                <input type="radio" name="sig-use" checked={use === 'own'} onChange={() => setUse('own')} /> My own signature
+              </label>
+              {data.templates.map((t) => (
+                <label key={t.id} className="flex items-start gap-2">
+                  <input type="radio" name="sig-use" className="mt-1" checked={use === t.id} onChange={() => setUse(t.id)} />
+                  <span>
+                    Template: {t.name}
+                    {t.ends_at && <span className="text-xs text-slate-500"> ({untilText(t.ends_at)})</span>}
+                    {t.description && <span className="block text-xs text-slate-500">{t.description}</span>}
+                    {use === t.id && (
+                      <span className="mt-1 block">
+                        <SignatureView sig={t} />
+                      </span>
+                    )}
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Job title" htmlFor="sig-title" hint="Used for {job_title} in templates.">
+              <input id="sig-title" className={inputClass} maxLength={120} value={own.job_title} onChange={(e) => setOwn({ ...own, job_title: e.target.value })} />
+            </Field>
+            <Field label="Phone" htmlFor="sig-phone" hint="Used for {phone} in templates.">
+              <input id="sig-phone" className={inputClass} maxLength={60} value={own.phone} onChange={(e) => setOwn({ ...own, phone: e.target.value })} />
+            </Field>
+          </div>
+          {use === 'own' && <SignatureFields idPrefix="my-sig" value={own} onChange={(v) => setOwn({ ...own, ...v })} />}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={buttonClass} onClick={save} disabled={busy}>
+              {busy ? ACTION.saving : ACTION.save}
+            </button>
+            <button type="button" className={secondaryButtonClass} onClick={() => { setEditing(false); load() }} disabled={busy}>
+              {ACTION.cancel}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Can permission="settings.email_signature" level="edit">
+            <button type="button" className={buttonClass} onClick={() => setEditing(true)}>
+              {locked ? 'Prepare My Own Signature' : 'Change Signature'}
+            </button>
+          </Can>
+          <button type="button" className={secondaryButtonClass} onClick={sample} disabled={busy} title="Sends an example to your own address, as customers see it">
+            Send Me a Sample Email
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}

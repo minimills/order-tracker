@@ -33,6 +33,18 @@
 //                    attachments: [{ file_name, pdf_base64 }] })            (ce.email)
 //   sender_info – which address the caller's emails go out from (shown in every email preview)
 //   mailbox_test – send a test email through the caller's own mailbox (Settings → Email) (settings.mailbox)
+//   signature_test – a sample email to the caller's own address, exactly as customers see it
+//                 (normal email + the caller's signature)               (settings.email_signature)
+//
+// Two looks (0064): emails to people OUTSIDE the company (certificates, service
+// reports, CE declarations, freight quotes, reminders, contact emails) look
+// like a normal email from Gmail or Outlook: the message, then the sender's
+// signature (email_signature_for: own signature or a template from Admin →
+// Email Signatures), no letterhead, boxes or buttons (externalEmail()). The
+// branded layout (layout()) is only for system emails to staff
+// (notifications, digests, daily summaries, welcome emails, Admin tests).
+// Emails to outside people go out only from an address on the allowed domains
+// (Admin → Email → Sending Addresses, email_sending_check); others are refused.
 //
 // Who an email comes from: emails a person sends (reminders, certificates,
 // service reports, CE declarations, freight quotes, welcome emails) go out
@@ -65,7 +77,13 @@ export type Account = {
   saveSent: boolean; imapHost: string; imapPort: number
 }
 /** Who an email comes from (see senderFor). */
-export type Sender = { email: string | null; via: 'own' | 'office'; name: string; address: string; from: string; replyTo?: string; account?: Account; savesSent?: boolean }
+export type Sender = {
+  email: string | null; via: 'own' | 'office'; name: string; address: string; from: string; replyTo?: string; account?: Account; savesSent?: boolean
+  /** May this person send emails to people outside the company (address on an allowed domain)? */
+  allowed: boolean; blockReason?: string
+}
+/** The sender's email signature (rich text, optional logo as a data URL). */
+export type Signature = { html?: string | null; logo?: string | null; logo_position?: 'above' | 'below'; logo_height?: number; source?: string; template_name?: string | null }
 export type Deps = {
   env: Env
   makeClient: (url: string, key: string, options?: Json) => Any
@@ -90,6 +108,7 @@ const reply = (status: number, body: Json) =>
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 const MAX_ATTEMPTS = 5
 const LOGO_CID = 'logo@order-tracker'
+const SIGNATURE_LOGO_CID = 'signature-logo@order-tracker'
 
 // ---------------------------------------------------------------------------
 // The email layout: letterhead, heading, the updates, a button, footer.
@@ -211,6 +230,37 @@ export function layout(o: { company: Company; appUrl: string; heading: string; i
 
 const FOOTER = 'You receive this email because of your notification settings in the Order Tracker (Settings → Notifications).'
 
+/** The signature's logo as an inline attachment (data URL → cid:). */
+export function signatureLogoAttachment(sig?: Signature | null): Json[] {
+  const m = sig?.logo?.match(/^data:(image\/(?:png|jpeg|gif));base64,([A-Za-z0-9+/=]+)$/)
+  if (!m) return []
+  const ext = m[1] === 'image/jpeg' ? 'jpg' : m[1].slice(6)
+  return [{ filename: `logo.${ext}`, content: m[2], encoding: 'base64', contentType: m[1], cid: SIGNATURE_LOGO_CID }]
+}
+
+/**
+ * An email to someone outside the company, like one written in Gmail or
+ * Outlook: the message in a plain font, a blank line, then the sender's
+ * signature (text and logo). No letterhead, coloured boxes or buttons.
+ * Returns the HTML, the plain-text part and the logo attachment.
+ */
+export function externalEmail(o: { message: string; signature?: Signature | null }) {
+  const msg = messageParts(o.message)
+  const sig = o.signature ?? null
+  const sigParts = sig?.html && sig.html.replace(/<[^>]*>/g, '').trim() ? messageParts(sig.html) : null
+  const logoAtt = signatureLogoAttachment(sig)
+  const height = Math.min(160, Math.max(16, Number(sig?.logo_height) || 48))
+  const logo = logoAtt.length ? `<div><img src="cid:${SIGNATURE_LOGO_CID}" alt="" height="${height}" style="height:${height}px;width:auto;border:0;display:block;margin:4px 0"></div>` : ''
+  const sigHtml = sigParts || logo
+    ? `<br><div class="signature" style="color:#222222">${sig?.logo_position === 'above' ? logo : ''}${(sigParts?.html ?? '').replace(/margin:0 0 8px/g, 'margin:0')}${sig?.logo_position === 'above' ? '' : logo}</div>`
+    : ''
+  // Plain messages keep their line breaks and spacing (for example a freight quote's cargo lines).
+  const body = isHtmlMessage(o.message) ? msg.html : `<div style="white-space:pre-wrap">${esc(String(o.message ?? '').trimEnd())}</div>`
+  const html = `<!doctype html><html><body><div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.45;color:#222222">${body}${sigHtml}</div></body></html>`
+  const text = [msg.text, sigParts ? `\n-- \n${sigParts.text}` : ''].join('\n').trim()
+  return { html, text, attachments: logoAtt }
+}
+
 function logoAttachment(company: Company) {
   const m = company.logo?.match(/^data:(image\/[a-z+]+);base64,(.+)$/)
   return m ? [{ filename: 'logo.png', content: m[2], encoding: 'base64', contentType: m[1], cid: LOGO_CID }] : []
@@ -290,13 +340,17 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const tpl = (tplRow?.value as Json) ?? {}
     const officeAddress = EMAIL.test(String(tpl.from_address ?? '').trim()) ? String(tpl.from_address).trim() : smtpUser
     const clean = (n: string) => n.replace(/["<>\r\n]/g, '').trim()
-    if (!email) return { email: null, via: 'office', name: fromName, address: officeAddress, from: `"${clean(fromName)}" <${officeAddress}>` }
+    if (!email) return { email: null, via: 'office', name: fromName, address: officeAddress, from: `"${clean(fromName)}" <${officeAddress}>`, allowed: false, blockReason: 'No sender.' }
+    // Emails to people outside the company: only from an address on the allowed domains.
+    const { data: check } = await db.rpc('email_sending_check', { p_email: email })
+    const allowed = check?.allowed === true
+    const blockReason = allowed ? undefined : String(check?.reason || 'Emails to customers can only be sent from a company email address.')
     const { data: own } = await db.rpc('mailbox_for_sending', { p_email: email })
     if (own && own.password) {
       const address = String(own.from_address)
       const name = clean(String(own.from_name || address))
       return {
-        email, via: 'own', name, address, from: `"${name}" <${address}>`, savesSent: own.save_sent !== false,
+        email, via: 'own', name, address, from: `"${name}" <${address}>`, savesSent: own.save_sent !== false, allowed, blockReason,
         account: {
           host: String(own.smtp_host), port: Number(own.smtp_port || 465), secure: own.smtp_security !== 'starttls',
           user: String(own.smtp_username), pass: String(own.password), envelopeFrom: address,
@@ -306,11 +360,21 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     }
     const { data: person } = await db.from('allowed_users').select('name').eq('email', email).maybeSingle()
     const name = clean(String(person?.name || '').trim() || email)
-    return { email, via: 'office', name, address: officeAddress, from: `"${name}" <${officeAddress}>`, replyTo: email, savesSent: saveCopy }
+    return { email, via: 'office', name, address: officeAddress, from: `"${name}" <${officeAddress}>`, replyTo: email, savesSent: saveCopy, allowed, blockReason }
   }
 
+  /** The sender's signature (own, or a template from Admin → Email Signatures). */
+  const signatureOf = async (email: string | null): Promise<Signature | null> => {
+    if (!email) return null
+    const { data } = await db.rpc('email_signature_for', { p_email: email })
+    return (data as Signature | null) ?? null
+  }
+  /** A normal-looking email from this sender to someone outside the company. */
+  const externalFrom = async (sender: Sender, message: string) => externalEmail({ message, signature: await signatureOf(sender.email) })
+  const refused = (sender: Sender) => reply(403, { error: sender.blockReason ?? 'You cannot send emails to customers from the app.', code: 'sender_not_allowed' })
+
   /** Sends one email, saves the Sent copy, writes the email log. */
-  const deliver = async (o: { from?: string; replyTo?: string; to: string; cc?: string; bcc?: string; subject: string; html: string; text: string; kind: string; notificationIds?: string[]; resendOf?: string; company: Company; attachments?: Json[]; sender?: Sender }) => {
+  const deliver = async (o: { from?: string; replyTo?: string; to: string; cc?: string; bcc?: string; subject: string; html: string; text: string; kind: string; notificationIds?: string[]; resendOf?: string; company: Company; attachments?: Json[]; sender?: Sender; brand?: boolean }) => {
     let status: 'sent' | 'failed' = 'sent'
     let error: string | null = null
     let saved: boolean | null = null
@@ -318,7 +382,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     try {
       if (!account && !mailReady) throw new Error('The mailbox settings (SMTP_HOST, SMTP_USER, SMTP_PASSWORD) are not set in Supabase.')
       const { raw } = await deps.sendMail(
-        { from: o.sender?.from || o.from || from, replyTo: o.sender?.replyTo || o.replyTo || undefined, to: o.to, cc: o.cc || undefined, bcc: o.bcc || undefined, subject: o.subject, html: o.html, text: o.text, attachments: [...logoAttachment(o.company), ...(o.attachments ?? [])] },
+        { from: o.sender?.from || o.from || from, replyTo: o.sender?.replyTo || o.replyTo || undefined, to: o.to, cc: o.cc || undefined, bcc: o.bcc || undefined, subject: o.subject, html: o.html, text: o.text, attachments: [...(o.brand === false ? [] : logoAttachment(o.company)), ...(o.attachments ?? [])] },
         account,
       )
       if (account ? account.saveSent : saveCopy) {
@@ -527,7 +591,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const { data: old } = await db.from('email_log').select('*').eq('id', String(body.id ?? '')).maybeSingle()
       if (!old) return reply(404, { error: 'That email was not found in the log.' })
       const company = await loadCompany()
-      const r = await deliver({ to: old.to_email, subject: old.subject, html: old.html ?? '', text: old.body_text ?? '', kind: 'resend', resendOf: old.id, notificationIds: old.notification_ids, company })
+      const oldHtml = String(old.html ?? '')
+      // External emails (0064) have no letterhead; their signature logo comes from the original sender.
+      const extra = oldHtml.includes(`cid:${SIGNATURE_LOGO_CID}`) ? signatureLogoAttachment(await signatureOf(old.created_by && old.created_by !== 'automatic' ? String(old.created_by) : null)) : []
+      const r = await deliver({ to: old.to_email, subject: old.subject, html: oldHtml, text: old.body_text ?? '', kind: 'resend', resendOf: old.id, notificationIds: old.notification_ids, company, brand: oldHtml.includes(`cid:${LOGO_CID}`), attachments: extra })
       return r.status === 'sent' ? reply(200, { ok: true, message: `Email sent again to ${old.to_email}.` }) : reply(502, { error: `The email could not be sent: ${r.error}` })
     }
     case 'certificate_preview':
@@ -567,16 +634,17 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const list = (v: unknown) => [...new Set((Array.isArray(v) ? v : String(v ?? '').split(/[,;\s]+/)).map((e) => String(e).trim().toLowerCase()).filter(Boolean))]
       const defaultSubject = report ? 'Service Report Belfast Mini Mills – {customer_company}' : 'Commissioning Certificate Belfast Mini Mills – {customer_company}'
       const fileName = String(body.file_name || `${cert.title} - ${ref}.pdf`).replace(/[\\/:*?"<>|]+/g, '-')
-      const { html, text } = layout({
-        company, appUrl, heading: cert.title, button: false,
-        intro: `Please find attached the signed ${String(cert.title).toLowerCase()} for ${cert.order_id ? `order ${code}` : `service call ${code}`}${customer ? ` (${customer})` : ''}.`,
-        notes: [{
-          id: cert.id, kind: 'certificate', title: 'Signed',
-          body: `Technician: ${cert.tech_name ?? ''}. Customer: ${cert.customer_name ?? ''}${cert.customer_title ? `, ${cert.customer_title}` : ''}. Attachment: ${fileName}`,
-          link: null, created_at: cert.locked_at ?? now().toISOString(),
-        }],
-        link: null, footerNote: `Sent by ${company.name || 'Belfast Mini Mills'}.${company.email ? ` Questions: ${company.email}` : ''}`,
-      })
+      // A normal email from the person sending it, followed by their signature.
+      const sender = await senderFor(callerEmail)
+      const signedBy = [cert.tech_name ? `${cert.tech_name} (technician)` : '', cert.customer_name ? `${cert.customer_name}${cert.customer_title ? `, ${cert.customer_title}` : ''}` : ''].filter(Boolean).join(' and ')
+      const letter = [
+        customer ? `Hello ${customer},` : 'Hello,',
+        '',
+        `Please find attached the signed ${String(cert.title).toLowerCase()} for ${cert.order_id ? `order ${code}` : `service call ${code}`}${signedBy ? `, signed by ${signedBy}` : ''}.`,
+        '',
+        'Please keep it with your machine records.',
+      ].join('\n')
+      const { html, text, attachments: sigAtt } = await externalFrom(sender, letter)
       if (action === 'certificate_preview') {
         // To: the customer and the technician; CC: from Admin → Email Templates (the office email by default).
         const to = [...new Set([...customerEmails, tech].filter((e) => EMAIL.test(e)))]
@@ -588,8 +656,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
           !customerEmails.some((e) => EMAIL.test(e)) ? `The customer on this ${cert.order_id ? 'order' : 'service call'} has no email address. Add the recipients below.` : '',
         ].filter(Boolean)
         const subject = fill(String(tpl[report ? 'service_report_subject' : 'certificate_subject'] || defaultSubject))
-        return reply(200, { ok: true, to, cc, bcc: [], subject, html, text, warnings, file_name: fileName })
+        if (!sender.allowed) warnings.unshift(sender.blockReason!)
+        return reply(200, { ok: true, to, cc, bcc: [], subject, html, text, warnings, file_name: fileName, allowed: sender.allowed })
       }
+      if (!sender.allowed) return refused(sender)
       const to = list(body.to)
       const cc = list(body.cc)
       const bcc = list(body.bcc)
@@ -600,8 +670,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const pdf = String(body.pdf_base64 ?? '')
       if (!pdf.startsWith('JVBER') || pdf.length > 7_000_000) return reply(400, { error: 'The PDF could not be attached. Download it to check it, then try again.' })
       const r = await deliver({
-        to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject, html, text, kind: 'certificate', company, sender: await senderFor(callerEmail),
-        attachments: [{ filename: fileName, content: pdf, encoding: 'base64', contentType: 'application/pdf' }],
+        to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject, html, text, kind: 'certificate', company, sender, brand: false,
+        attachments: [...sigAtt, { filename: fileName, content: pdf, encoding: 'base64', contentType: 'application/pdf' }],
       })
       await db.from('certificate_sends').insert({
         certificate_id: cert.id, to_emails: to, cc_emails: cc, bcc_emails: bcc, subject,
@@ -643,9 +713,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const fill = (t: string) => t.replace(/\{(\w+)\}/g, (m, k) => (k in values ? values[k] : m))
       const office = (company.office_email || company.email || '').trim().toLowerCase()
       const customerEmails: string[] = ((order?.customers?.emails as string[] | null) ?? []).map((e) => e.trim().toLowerCase()).filter((e) => EMAIL.test(e))
+      const sender = await senderFor(callerEmail)
       if (action === 'ce_preview') {
         return reply(200, {
-          ok: true,
+          ok: true, allowed: sender.allowed,
           to: customerEmails,
           cc: EMAIL.test(office) ? [office] : [],
           subject: fill(String(settings.email_subject || '{title} – Belfast Mini Mills – {customer_company} – {machines}')),
@@ -654,12 +725,14 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
             String(settings.email_message || 'Please find attached the {title} for {machines_long}.'),
           ),
           warnings: [
+            sender.allowed ? '' : sender.blockReason!,
             !customerEmails.length ? 'The customer on this order has no email address. Add the recipients below.' : '',
             !EMAIL.test(office) ? 'No office email: add it in Admin → Company Details.' : '',
             decls.some((d: Any) => d.status !== 'issued') ? 'One of these declarations has been replaced by a newer version.' : '',
           ].filter(Boolean),
         })
       }
+      if (!sender.allowed) return refused(sender)
       const list = (v: unknown) => [...new Set((Array.isArray(v) ? v : String(v ?? '').split(/[,;\s]+/)).map((e) => String(e).trim().toLowerCase()).filter(Boolean))]
       const to = list(body.to)
       const cc = list(body.cc)
@@ -675,14 +748,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         return reply(400, { error: 'The PDFs could not be attached. Download them to check them, then try again.' })
       }
       if (files.reduce((n, f) => n + String(f.pdf_base64).length, 0) > 14_000_000) return reply(400, { error: 'The attachments are too large for one email. Send fewer machines at a time.' })
-      const { html, text } = layout({
-        company, appUrl, heading: values.title, button: false, message,
-        notes: decls.map((d: Any) => ({ id: d.id, kind: 'ce', title: d.number, body: `${d.data.machine.product}, model ${d.data.machine.model}, serial number ${d.data.machine.serial}`, link: null, created_at: now().toISOString() })),
-        link: null, footerNote: `Sent by ${company.name || 'Belfast Mini Mills'}.${company.email ? ` Questions: ${company.email}` : ''}`,
-      })
+      const { html, text, attachments: sigAtt } = await externalFrom(sender, message)
       const r = await deliver({
-        to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject, html, text, kind: 'ce_declaration', company, sender: await senderFor(callerEmail),
-        attachments: files.map((f) => ({ filename: String(f.file_name || 'Declaration of Conformity.pdf').replace(/[\\/:*?"<>|]+/g, '-'), content: String(f.pdf_base64), encoding: 'base64', contentType: 'application/pdf' })),
+        to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject, html, text, kind: 'ce_declaration', company, sender, brand: false,
+        attachments: [...sigAtt, ...files.map((f) => ({ filename: String(f.file_name || 'Declaration of Conformity.pdf').replace(/[\\/:*?"<>|]+/g, '-'), content: String(f.pdf_base64), encoding: 'base64', contentType: 'application/pdf' }))],
       })
       await db.from('ce_declaration_sends').insert({
         order_id: orderIds[0], declaration_ids: ids, to_emails: to, cc_emails: cc, bcc_emails: bcc, subject, combined: body.combined === true,
@@ -714,12 +783,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const orderId = body.order_id ? String(body.order_id) : null
       const company = await loadCompany()
       const sender = await senderFor(callerEmail)
-      // A plain letter: the message exactly as previewed in the app, on the letterhead.
-      const { html, text } = layout({
-        company, appUrl, heading: subject, button: false, message, notes: [], link: null,
-        footerNote: `Sent by ${sender.name}, ${company.name || 'Belfast Mini Mills'}. Reply to ${sender.replyTo || sender.address}`,
-      })
-      const r = await deliver({ to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject, html, text, kind: 'freight_quote', company, sender })
+      if (!sender.allowed) return refused(sender)
+      // A plain letter: the message exactly as previewed in the app, then the sender's signature.
+      const { html, text, attachments } = await externalFrom(sender, message)
+      const r = await deliver({ to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject, html, text, kind: 'freight_quote', company, sender, brand: false, attachments })
       await db.from('freight_quote_requests').insert({
         order_id: orderId, agent_id: body.agent_id ? String(body.agent_id) : null, agent_name: body.agent_name ? String(body.agent_name).slice(0, 80) : null,
         to_emails: to, cc_emails: cc, bcc_emails: bcc, subject, body: message, status: r.status, error: r.error, email_log_id: r.logId, sent_by: callerEmail,
@@ -755,12 +822,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const company = await loadCompany()
       // From the person's own mailbox, else the office mailbox with their name and Reply-To (senderFor).
       const sender = await senderFor(callerEmail)
+      if (!sender.allowed) return refused(sender)
       const { data: me } = await db.from('allowed_users').select('name').eq('email', callerEmail).maybeSingle()
-      const { html, text } = layout({
-        company, appUrl, heading: subject, button: false, message, notes: [], link: null,
-        footerNote: `Sent by ${sender.name}, ${company.name || 'Belfast Mini Mills'}. Questions: ${sender.replyTo || sender.address}`,
-      })
-      const r = await deliver({ sender, to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject, html, text, kind: 'reminder', company })
+      const { html, text, attachments } = await externalFrom(sender, message)
+      const r = await deliver({ sender, to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject, html, text, kind: 'reminder', company, brand: false, attachments })
       await db.from('order_reminders').insert({
         order_id: order.id, payment_id: body.payment_id ? String(body.payment_id) : null, template: String(body.template ?? 'custom').slice(0, 60),
         to_emails: to, cc_emails: cc, bcc_emails: bcc, subject, body: message, status: r.status, error: r.error, email_log_id: r.logId,
@@ -796,12 +861,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       if (!contact) return reply(404, { error: 'That contact could not be found.' })
       const company = await loadCompany()
       const sender = await senderFor(callerEmail)
+      if (!sender.allowed) return refused(sender)
       const { data: me } = await db.from('allowed_users').select('name').eq('email', callerEmail).maybeSingle()
-      const { html, text } = layout({
-        company, appUrl, heading: subject, button: false, message, notes: [], link: null,
-        footerNote: `Sent by ${sender.name}, ${company.name || 'Belfast Mini Mills'}. Reply to ${sender.replyTo || sender.address}`,
-      })
-      const r = await deliver({ sender, to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject, html, text, kind: 'contact', company })
+      const { html, text, attachments } = await externalFrom(sender, message)
+      const r = await deliver({ sender, to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject, html, text, kind: 'contact', company, brand: false, attachments })
       const { error: saveError } = await db.from('contact_emails').insert({
         contact_id: contact.id, to_emails: to, cc_emails: cc, bcc_emails: bcc, subject, body: message, from_email: sender.address,
         status: r.status, error: r.error, email_log_id: r.logId, sent_by: callerEmail, sent_by_name: (me?.name as string | null) ?? null,
@@ -836,6 +899,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         ok: true, via: sd.via, name: sd.name, address: sd.address, reply_to: sd.replyTo ?? null,
         saves_sent: sd.via === 'own' ? sd.account!.saveSent : saveCopy && mailReady,
         ready: sd.via === 'own' || mailReady,
+        allowed: sd.allowed, block_reason: sd.blockReason ?? null,
+        signature: await signatureOf(callerEmail),
       })
     }
     case 'mailbox_test': {
@@ -846,16 +911,38 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const to = String(body.to ?? callerEmail ?? '').trim().toLowerCase()
       if (!EMAIL.test(to)) return reply(400, { error: 'Enter a full email address.' })
       const company = await loadCompany()
-      const { html, text } = layout({
-        company, appUrl, heading: 'Test email', button: false,
-        intro: 'This is a test email from the Order Tracker. Your mailbox is connected: emails you send from the app (reminders, certificates, quotes and so on) now come from this address.',
-        notes: [{ id: 'test', kind: 'test', title: `Sent through ${sd.account!.host} as ${sd.address}`, body: null, link: null, created_at: now().toISOString() }],
-        link: null, footerNote: 'Sent from Settings → Email in the Order Tracker.',
-      })
-      const r = await deliver({ to, subject: 'Test email from the Order Tracker', html, text, kind: 'test', company, sender: sd })
+      const { html, text, attachments } = await externalFrom(sd, [
+        'Hello,',
+        '',
+        'This is a test email from the Order Tracker. Your mailbox is connected: emails you send from the app (reminders, certificates, quotes and so on) now come from this address and look like this one, followed by your signature.',
+        '',
+        `Sent through ${sd.account!.host} as ${sd.address}.`,
+      ].join('\n'))
+      const r = await deliver({ to, subject: 'Test email from the Order Tracker', html, text, kind: 'test', company, sender: sd, brand: false, attachments })
       return r.status === 'sent'
         ? reply(200, { ok: true, message: `Test email sent to ${to} from ${sd.address}.${r.saved === false ? ' The copy could not be saved in your Sent folder: check the incoming mail server settings.' : r.saved ? ' A copy was saved in your Sent folder.' : ''}` })
         : reply(502, { error: `The test email could not be sent. ${r.error}` })
+    }
+    case 'signature_test': {
+      // Settings → Email Signature → Send Me a Sample Email: to the caller's own
+      // address only, exactly as a customer would see an email from them.
+      if (!(await callerCan('has_perm', { p_key: 'settings.email_signature', p_level: 'view' }))) return reply(403, { error: 'You do not have permission to use email signatures.' })
+      const sd = await senderFor(callerEmail)
+      const company = await loadCompany()
+      const sample = [
+        'Hello,',
+        '',
+        'This is a sample of how your emails to customers look when you send them from the Order Tracker: a normal email, followed by your signature.',
+        '',
+        sd.allowed
+          ? `Emails to customers go out from ${sd.address}${sd.replyTo ? `, and replies come back to ${sd.replyTo}` : ''}.`
+          : `Note: you cannot send emails to customers from the app yet. ${sd.blockReason}`,
+      ].join('\n')
+      const { html, text, attachments } = await externalFrom(sd, sample)
+      const r = await deliver({ to: callerEmail!, subject: 'Sample email with your signature', html, text, kind: 'test', company, sender: sd, brand: false, attachments })
+      return r.status === 'sent'
+        ? reply(200, { ok: true, message: `Sample email sent to ${callerEmail}. Check your inbox.` })
+        : reply(502, { error: `The sample email could not be sent: ${r.error}` })
     }
     case 'push_key': {
       if (!(await callerCan('is_allowed_user', {}))) return reply(403, { error: 'Please sign in again.' })
@@ -938,7 +1025,8 @@ export function realSenders(env: Env): Omit<Deps, 'env' | 'makeClient' | 'now'> 
 
 // deno-lint-ignore no-explicit-any
 const D = (globalThis as any).Deno
-if (D?.serve) {
+// SEND_EMAIL_NO_SERVE=1: loaded by supabase/tests/send_email_test.ts, not serving.
+if (D?.serve && D.env.get('SEND_EMAIL_NO_SERVE') !== '1') {
   const env: Env = (k) => D.env.get(k)
   D.serve((req: Request) => handle(req, { env, makeClient: createClient, ...realSenders(env) }))
 }

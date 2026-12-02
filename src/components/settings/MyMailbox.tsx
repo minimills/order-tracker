@@ -139,7 +139,7 @@ export default function MyMailbox() {
         <Can permission="settings.mailbox" level="edit">
           <div className="space-y-3 rounded-md border border-slate-200 p-3">
             <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))]">
-              <Field label="Your email address" htmlFor="mb-from">
+              <Field label="Your email address" htmlFor="mb-from" hint="Your company address (for example name@minimills.net): emails to customers can only come from the company domain.">
                 <input id="mb-from" type="email" className={inputClass} value={f.from_address} onChange={set('from_address')} />
               </Field>
               <Field label="Your name (sender name)" htmlFor="mb-name">

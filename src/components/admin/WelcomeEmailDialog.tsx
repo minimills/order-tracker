@@ -62,7 +62,7 @@ export default function WelcomeEmailDialog({ user, perms, companyName, onClose }
           <Field label="Subject" htmlFor="we-subject">
             <input id="we-subject" className={inputClass} maxLength={300} value={subject} onChange={(e) => setSubject(e.target.value)} />
           </Field>
-          <SenderLine />
+          <SenderLine customer={false} />
           <Field label="Message">
             <RichTextEditor label="Message" minHeight="16rem" value={body} onChange={setBody} />
           </Field>
