@@ -1,5 +1,6 @@
 // @permission-scope admin.budgets
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import AdminPageHeader from '../../components/admin/AdminPageHeader'
 import { buttonClass, Field, inputClass, Modal, narrowInputClass, secondaryButtonClass } from '../../components/form'
@@ -177,7 +178,7 @@ export default function BudgetsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold">Subscriptions</h2>
-            <p className="text-slate-600">Software and services paid regularly. Their cost is spread over the days they run, in Canadian dollars.</p>
+            <p className="text-slate-600">Software and services paid regularly. Their cost is spread over the days they run, in Canadian dollars. Users, renewal dates, reminders and decisions are on the <Link to="/subscriptions" className="text-blue-700 underline">Subscriptions</Link> page.</p>
           </div>
           <div className="flex items-center gap-3">
             <label className="flex items-center gap-2">

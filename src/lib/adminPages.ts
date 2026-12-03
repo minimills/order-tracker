@@ -12,6 +12,7 @@ export const ADMIN_PAGES: AdminPage[] = [
   { to: '/admin/timesheets', permission: 'admin.timesheets', icon: 'timer' as const, title: 'Timesheets', text: 'Employees, people without a login, and import of the old timesheet sheets (Excel or CSV).' },
   { to: '/admin/timesheet-rules', permission: 'admin.timesheet_rules', icon: 'timer' as const, title: 'Timesheet Rules', text: 'End of shift, lunch and time without activity for “Still working?” on timers, and different times per person.' },
   { to: '/admin/budgets', permission: 'admin.budgets', icon: 'money' as const, title: 'Budgets', text: 'Yearly budgets for revenue, freight, incoming freight, subscriptions and payroll, and the list of subscriptions.' },
+  { to: '/admin/subscriptions', permission: 'admin.subscriptions', icon: 'receipt' as const, title: 'Subscriptions', text: 'Default reminder days before renewals, when they go out, and the hourly reminder job.' },
   { to: '/admin/payroll', permission: 'admin.payroll', icon: 'money' as const, title: 'Payroll Settings', text: 'Overtime threshold, banked overtime, vacation and sick day rules, statutory holiday pay, PEI minimums.' },
   { to: '/admin/machine-types', permission: 'admin.machine_types', icon: 'cog' as const, title: 'Machine Types', text: 'Names, codes and next serial numbers.' },
   { to: '/admin/machine-lifecycle', permission: 'admin.machine_lifecycle', icon: 'wrench' as const, title: 'Machine Lifecycle', text: 'Warranty lengths, refurbishment stages and checklists, “Refurbished from” on documents.' },
