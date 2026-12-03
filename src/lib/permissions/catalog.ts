@@ -40,6 +40,7 @@ export const GROUPS = [
   'Chat',
   'Automations',
   'Prototyping',
+  'Subscriptions',
   'Reports',
   'Agent',
   'Settings',
@@ -491,6 +492,19 @@ export const CATALOG: PermissionItem[] = [
     ],
   }),
 
+  ...group('Subscriptions', {
+    'Subscriptions page': [
+      { key: 'subscriptions', label: 'Subscriptions: every subscription the company pays for (name, vendor, plan, billing cycle, renewal date, account owner, users, login page, notes, decisions and history)', levels: V, page: true, db: true },
+      { key: 'subscriptions.mine', label: 'My subscriptions: only the ones the person uses or owns (login page, renewal, “Do you still use it?”), without costs', levels: V, db: true, hint: 'Give this to everyone who uses subscriptions, so reminders and questions reach them.' },
+      { key: 'subscriptions.costs', label: 'Costs: amounts, payment method label, totals per month and year, spent this year, cost per user', levels: V, db: true },
+      { key: 'subscriptions.filters', label: 'Search and filters on the Subscriptions page (status, billing cycle, only mine, archived)', levels: V },
+      { key: 'subscriptions.edit', label: 'Add, change and archive subscriptions: users, account owner, reminders and who gets them', levels: E, db: true },
+      { key: 'subscriptions.decide', label: 'Decide at renewal: Keep, Cancel Before Renewal, Not Using It (asks the users). The account owner may always decide on their own subscription.', levels: E, db: true },
+      { key: 'subscriptions.export', label: 'Export CSV of the subscriptions list (costs only with Costs)', levels: V },
+      { key: 'subscriptions.print', label: 'Print the subscriptions list or one subscription', levels: V },
+    ],
+  }),
+
   ...group('Contacts', {
     'Contacts page': [
       { key: 'contacts', label: 'Contacts: companies and people, card and list views, each contact’s page and timeline (emails, phones and addresses also need “Contact details”)', levels: V, page: true, db: true },
@@ -822,6 +836,7 @@ export const CATALOG: PermissionItem[] = [
       { key: 'admin.payroll', label: 'Payroll settings: overtime threshold, banked overtime, vacation and sick day rules, PEI minimums', levels: E, db: true },
       { key: 'admin.timesheets', label: 'Timesheets: employees without a login, import of old timesheet sheets, import layouts', levels: E, db: true },
       { key: 'admin.timesheet_rules', label: 'Timesheet rules: end of shift, lunch, time without activity and time to answer for “Still working?” on timers; different times per person; the minute job', levels: E, db: true },
+      { key: 'admin.subscriptions', label: 'Subscriptions settings: default reminder days, when reminders go out, and the hourly reminder job (also counts as “administrators” for reminders)', levels: E, db: true },
       { key: 'admin.budgets', label: 'Budgets (per year: revenue, freight, incoming freight, subscriptions, payroll) and the list of subscriptions', levels: E, db: true },
       { key: 'admin.machine_types', label: 'Machine types', levels: E, db: true },
       { key: 'admin.machine_lifecycle', label: 'Machine lifecycle: warranty lengths, refurbishment stages and checklists, “Refurbished from” on documents', levels: E, db: true },

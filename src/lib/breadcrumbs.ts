@@ -66,6 +66,7 @@ export function crumbsForPath(path: string): Crumb[] {
     timesheets: { label: 'Timesheets', to: '/timesheets' },
     automations: { label: 'Automations', to: '/automations' },
     prototyping: { label: 'Prototyping', to: '/prototyping' },
+    subscriptions: { label: 'Subscriptions', to: '/subscriptions' },
   }
   const first = section[parts[0]]
   if (!first) return []
@@ -75,6 +76,7 @@ export function crumbsForPath(path: string): Crumb[] {
     timesheets: 'Employee',
     automations: 'Automation',
     prototyping: 'Project',
+    subscriptions: 'Subscription',
     boards: 'Board',
     chat: 'Conversation',
     service: parts[1] === 'calls' ? 'Service Call' : parts[1] === 'certificates' ? 'Certificate' : 'Order',

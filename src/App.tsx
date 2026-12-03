@@ -89,6 +89,9 @@ import WeekPlanPage from './pages/WeekPlanPage'
 import CustomReportsPage from './pages/CustomReportsPage'
 import TimesheetRulesPage from './pages/admin/TimesheetRulesPage'
 import BudgetsPage from './pages/admin/BudgetsPage'
+import SubscriptionSettingsPage from './pages/admin/SubscriptionSettingsPage'
+import SubscriptionsPage from './pages/SubscriptionsPage'
+import SubscriptionPage from './pages/SubscriptionPage'
 import MachineLifecyclePage from './pages/admin/MachineLifecyclePage'
 import NotificationSettingsPage from './pages/NotificationSettingsPage'
 import StatusPage from './pages/admin/StatusPage'
@@ -225,6 +228,8 @@ export default function App() {
         <Route path="reports/build-times" element={<Page permission="reports.build_times"><BuildTimesPage /></Page>} />
         <Route path="reports/machines" element={<Page permission="reports.machines"><MachineReportsPage /></Page>} />
         <Route path="reports/custom" element={<Page permission="reports.custom"><CustomReportsPage /></Page>} />
+        <Route path="subscriptions" element={<Page anyOf={['subscriptions', 'subscriptions.mine']}><SubscriptionsPage /></Page>} />
+        <Route path="subscriptions/:id" element={<Page anyOf={['subscriptions', 'subscriptions.mine']}><SubscriptionPage /></Page>} />
         <Route path="prototyping" element={<Page permission="prototyping"><PrototypingPage /></Page>} />
         <Route path="prototyping/:id" element={<Page permission="prototyping"><PrototypeProjectPage /></Page>} />
         <Route path="plan" element={<Page permission="plan"><WeekPlanPage /></Page>} />
@@ -259,6 +264,7 @@ export default function App() {
           <Route path="payroll" element={<Page permission="admin.payroll" level="edit"><PayrollSettingsPage /></Page>} />
           <Route path="timesheet-rules" element={<Page permission="admin.timesheet_rules" level="edit"><TimesheetRulesPage /></Page>} />
           <Route path="budgets" element={<Page permission="admin.budgets" level="edit"><BudgetsPage /></Page>} />
+          <Route path="subscriptions" element={<Page permission="admin.subscriptions" level="edit"><SubscriptionSettingsPage /></Page>} />
           <Route path="timesheets" element={<Page permission="admin.timesheets" level="edit"><TimesheetsAdminPage /></Page>} />
           <Route path="dashboard-charts" element={<Page permission="admin.dashboard_charts" level="edit"><DashboardChartsPage /></Page>} />
           <Route path="dashboard-templates" element={<Page permission="admin.dashboards" level="edit"><DashboardTemplatesPage /></Page>} />
