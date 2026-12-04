@@ -408,59 +408,76 @@ html.print-preview #root {
 }
 
 /* ---------------------------------------------------------------------------
-   Scrollbars: thin, quiet and matching the theme (light, dark, glass) on
-   computers; phones and tablets (no fine pointer) keep the system scrollbar.
-   The thumb is drawn inside a wider transparent border, so it looks thin but
-   is easy to grab, and grows a little under the pointer.
+   Scrollbars (R6-1, made clearly visible in the December 2026 fix): thin,
+   rounded, in the app's colours for light, dark and glass, everywhere (pages,
+   boards, tables, chat, dialogs, the menu). The old version used a pale 6px
+   grey thumb with no track, which looked just like the Mac's own scrollbar, so
+   it seemed not to be there. Now there is a soft rounded track and a slate
+   thumb that widens under the pointer (easy to grab).
+   Shown on any device with a mouse or trackpad ((any-pointer: fine), so also
+   touchscreen laptops and tablets with a trackpad); phones (only a finger)
+   keep the system scrollbar.
    ------------------------------------------------------------------------- */
-@media (hover: hover) and (pointer: fine) {
+@media (any-pointer: fine) {
   :root {
-    --sb-thumb: rgb(100 116 139 / 0.4);
-    --sb-thumb-hover: rgb(71 85 105 / 0.75);
+    --sb-track: rgb(148 163 184 / 0.16);
+    --sb-thumb: rgb(100 116 139 / 0.62);
+    --sb-thumb-hover: rgb(51 65 85 / 0.85);
   }
   html.dark {
-    --sb-thumb: rgb(148 163 184 / 0.35);
-    --sb-thumb-hover: rgb(203 213 225 / 0.6);
+    --sb-track: rgb(148 163 184 / 0.1);
+    --sb-thumb: rgb(148 163 184 / 0.55);
+    --sb-thumb-hover: rgb(226 232 240 / 0.8);
   }
   html.glass {
-    --sb-thumb: rgb(30 41 59 / 0.3);
-    --sb-thumb-hover: rgb(30 41 59 / 0.6);
+    --sb-track: rgb(255 255 255 / 0.28);
+    --sb-thumb: rgb(30 41 59 / 0.45);
+    --sb-thumb-hover: rgb(30 41 59 / 0.75);
   }
   html.glass.dark {
-    --sb-thumb: rgb(226 232 240 / 0.3);
-    --sb-thumb-hover: rgb(241 245 249 / 0.6);
+    --sb-track: rgb(255 255 255 / 0.08);
+    --sb-thumb: rgb(226 232 240 / 0.5);
+    --sb-thumb-hover: rgb(241 245 249 / 0.8);
   }
   /* The menu is always dark. */
   .keep-dark,
   html.glass .app-sidebar {
-    --sb-thumb: rgb(203 213 225 / 0.3);
-    --sb-thumb-hover: rgb(226 232 240 / 0.6);
+    --sb-track: rgb(255 255 255 / 0.06);
+    --sb-thumb: rgb(203 213 225 / 0.45);
+    --sb-thumb-hover: rgb(226 232 240 / 0.75);
   }
   .keep-light {
-    --sb-thumb: rgb(100 116 139 / 0.4);
-    --sb-thumb-hover: rgb(71 85 105 / 0.75);
+    --sb-track: rgb(148 163 184 / 0.16);
+    --sb-thumb: rgb(100 116 139 / 0.62);
+    --sb-thumb-hover: rgb(51 65 85 / 0.85);
   }
 
-  /* Chrome, Edge, Safari */
+  /* Chrome, Edge, Safari: 12px wide; the thumb is 8px (10px under the pointer). */
   ::-webkit-scrollbar {
     width: 12px;
     height: 12px;
+    background: transparent;
   }
-  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-track {
+    background-color: var(--sb-track);
+    background-clip: padding-box;
+    border: 2px solid transparent;
+    border-radius: 9999px;
+  }
   ::-webkit-scrollbar-corner {
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
     min-height: 40px;
     min-width: 40px;
-    border: 3px solid transparent;
+    border: 2px solid transparent;
     border-radius: 9999px;
     background-clip: padding-box;
     background-color: var(--sb-thumb);
   }
   ::-webkit-scrollbar-thumb:hover,
   ::-webkit-scrollbar-thumb:active {
-    border-width: 2px;
+    border-width: 1px;
     background-color: var(--sb-thumb-hover);
   }
 
@@ -468,7 +485,22 @@ html.print-preview #root {
   @supports not selector(::-webkit-scrollbar) {
     * {
       scrollbar-width: thin;
-      scrollbar-color: var(--sb-thumb) transparent;
+      scrollbar-color: var(--sb-thumb) var(--sb-track);
     }
   }
+}
+
+/* ---------------------------------------------------------------------------
+   Card heights (December 2026 fix): cards and panels that sit side by side in
+   a grid or a row are only as tall as their own content. Grid and flex rows
+   stretch their children to the tallest one by default, which left tall empty
+   cards next to long ones. Only bordered, rounded boxes (cards, panels,
+   dropdown panels) are affected; rows that choose their own alignment
+   (items-…), boxes with a set height (h-…, min-h-…, flex-1, h-full) and
+   layout panes (board columns, the chat list) are left alone, and a card can
+   still ask to stretch with .self-stretch or data-stretch.
+   ------------------------------------------------------------------------- */
+:is(.grid, .flex:not(.flex-col)):not([class*='items-'])
+  > :is(div, section, article, aside, details, fieldset, form, li, ul).border:is(.rounded-md, .rounded-lg, .rounded-xl):not(.h-full, .flex-1, .self-stretch, .self-center, .self-end, .self-start, [data-stretch], [class^='h-'], [class*=' h-'], [class*='min-h-']) {
+  align-self: start;
 }

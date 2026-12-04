@@ -108,6 +108,13 @@ const reply = (status: number, body: Json) =>
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 const MAX_ATTEMPTS = 5
 const LOGO_CID = 'logo@order-tracker'
+/**
+ * The version of this function. The app expects the same number
+ * (SEND_EMAIL_VERSION in src/lib/sender.ts; checked by npm test): when the
+ * function in Supabase is older than the app, the app says so instead of
+ * sending emails without signatures (the cause of the December 2026 "no signature" bug).
+ */
+export const SEND_EMAIL_VERSION = '2026-12-04'
 const SIGNATURE_LOGO_CID = 'signature-logo@order-tracker'
 
 // ---------------------------------------------------------------------------
@@ -179,7 +186,7 @@ export function buttonLabel(link: string | null) {
   return 'Open the Order Tracker'
 }
 
-export function layout(o: { company: Company; appUrl: string; heading: string; intro?: string; message?: string; notes: Note[]; link: string | null; footerNote: string; button?: boolean }) {
+export function layout(o: { company: Company; appUrl: string; heading: string; intro?: string; message?: string; notes: Note[]; link: string | null; footerNote: string; button?: boolean; signature?: Signature | null }) {
   // `message` = a letter typed in the app (formatted or plain); `intro` = one plain sentence.
   const msg = o.message != null ? messageParts(o.message) : null
   const button = o.button ?? true
@@ -206,6 +213,7 @@ export function layout(o: { company: Company; appUrl: string; heading: string; i
       <h1 style="font-size:18px;margin:0 0 8px;color:#0f172a">${esc(o.heading)}</h1>
       ${o.intro ? `<p style="margin:0 0 8px;color:#334155">${esc(o.intro).replace(/\n/g, '<br>')}</p>` : ''}
       ${msg ? `<div style="color:#334155">${msg.html}</div>` : ''}
+      ${o.signature ? signatureBlock(o.signature).html : ''}
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${items}</table>
       ${button ? '' : '<!--'}<p style="margin:20px 0 4px"><a href="${esc(url)}" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:600">${esc(buttonLabel(o.link))}</a></p>${button ? '' : '-->'}
     </td></tr>
@@ -218,6 +226,7 @@ export function layout(o: { company: Company; appUrl: string; heading: string; i
     o.heading,
     o.intro ?? '',
     msg?.text ?? '',
+    o.signature && signatureBlock(o.signature).text ? `\n-- \n${signatureBlock(o.signature).text}` : '',
     '',
     ...o.notes.flatMap((n) => [`- ${n.title}${n.body ? `: ${n.body}` : ''} (${halifax(n.created_at)})`]),
     '',
@@ -244,21 +253,27 @@ export function signatureLogoAttachment(sig?: Signature | null): Json[] {
  * signature (text and logo). No letterhead, coloured boxes or buttons.
  * Returns the HTML, the plain-text part and the logo attachment.
  */
+export function signatureBlock(sig?: Signature | null): { html: string; text: string } {
+  const sigParts = sig?.html && sig.html.replace(/<[^>]*>/g, '').trim() ? messageParts(sig.html) : null
+  const hasLogo = signatureLogoAttachment(sig).length > 0
+  const height = Math.min(160, Math.max(16, Number(sig?.logo_height) || 48))
+  const logo = hasLogo ? `<div><img src="cid:${SIGNATURE_LOGO_CID}" alt="" height="${height}" style="height:${height}px;width:auto;border:0;display:block;margin:4px 0"></div>` : ''
+  if (!sigParts && !logo) return { html: '', text: '' }
+  const inner = (sigParts?.html ?? '').replace(/margin:0 0 8px/g, 'margin:0')
+  return {
+    html: `<br><div class="signature" style="color:#222222">${sig?.logo_position === 'above' ? logo : ''}${inner}${sig?.logo_position === 'above' ? '' : logo}</div>`,
+    text: sigParts?.text ?? '',
+  }
+}
+
 export function externalEmail(o: { message: string; signature?: Signature | null }) {
   const msg = messageParts(o.message)
-  const sig = o.signature ?? null
-  const sigParts = sig?.html && sig.html.replace(/<[^>]*>/g, '').trim() ? messageParts(sig.html) : null
-  const logoAtt = signatureLogoAttachment(sig)
-  const height = Math.min(160, Math.max(16, Number(sig?.logo_height) || 48))
-  const logo = logoAtt.length ? `<div><img src="cid:${SIGNATURE_LOGO_CID}" alt="" height="${height}" style="height:${height}px;width:auto;border:0;display:block;margin:4px 0"></div>` : ''
-  const sigHtml = sigParts || logo
-    ? `<br><div class="signature" style="color:#222222">${sig?.logo_position === 'above' ? logo : ''}${(sigParts?.html ?? '').replace(/margin:0 0 8px/g, 'margin:0')}${sig?.logo_position === 'above' ? '' : logo}</div>`
-    : ''
+  const sig = signatureBlock(o.signature)
   // Plain messages keep their line breaks and spacing (for example a freight quote's cargo lines).
   const body = isHtmlMessage(o.message) ? msg.html : `<div style="white-space:pre-wrap">${esc(String(o.message ?? '').trimEnd())}</div>`
-  const html = `<!doctype html><html><body><div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.45;color:#222222">${body}${sigHtml}</div></body></html>`
-  const text = [msg.text, sigParts ? `\n-- \n${sigParts.text}` : ''].join('\n').trim()
-  return { html, text, attachments: logoAtt }
+  const html = `<!doctype html><html><body><div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.45;color:#222222">${body}${sig.html}</div></body></html>`
+  const text = [msg.text, sig.text ? `\n-- \n${sig.text}` : ''].join('\n').trim()
+  return { html, text, attachments: signatureLogoAttachment(o.signature) }
 }
 
 function logoAttachment(company: Company) {
@@ -568,7 +583,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       return reply(200, {
         ok: true,
         smtp_host: Boolean(env('SMTP_HOST')), smtp_user: Boolean(smtpUser), smtp_password: Boolean(env('SMTP_PASSWORD')),
-        from_name: Boolean(env('SMTP_FROM_NAME')), save_sent: saveCopy, push: pushReady, app_url: appUrl, mailbox,
+        from_name: Boolean(env('SMTP_FROM_NAME')), save_sent: saveCopy, push: pushReady, app_url: appUrl, mailbox, version: SEND_EMAIL_VERSION,
       })
     }
     case 'test': {
@@ -622,7 +637,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const office = (company.office_email || company.email || '').trim().toLowerCase()
       const customerEmails: string[] = ((order?.customers?.emails as string[] | null) ?? []).map((e) => e.trim().toLowerCase())
       const tech = String(cert.tech_email ?? '').trim().toLowerCase()
-      const code = String(order?.order_code ?? (order?.call_number ? `S-${order.call_number}` : '') ?? cert.info?.order_number ?? '')
+      const code = String(order?.order_code ?? (order?.call_number ? `S-${order.call_number}` : '')) || String(cert.info?.order_number ?? '')
       const ref = cert.order_id ? `Order ${code}` : `Service call ${code}`
       const customer = String(order?.customers?.name ?? cert.info?.customer_name ?? '')
       const customerCompany = String(order?.customers?.company || customer)
@@ -884,11 +899,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const message = String(body.body ?? '').slice(0, 40000)
       if (!subject || !message.trim()) return reply(400, { error: 'The email needs a subject and a message.' })
       const company = await loadCompany()
+      // Sent by a person: their signature follows the message (December 2026 fix).
+      const signature = await signatureOf(callerEmail)
       const { html, text } = layout({
-        company, appUrl, heading: subject, button: true, message, notes: [], link: '/',
+        company, appUrl, heading: subject, button: true, message, notes: [], link: '/', signature,
         footerNote: `Sent by ${company.name || 'Belfast Mini Mills'}.`,
       })
-      const r = await deliver({ to, subject, html, text, kind: 'welcome', company, sender: await senderFor(callerEmail) })
+      const r = await deliver({ to, subject, html, text, kind: 'welcome', company, sender: await senderFor(callerEmail), attachments: signatureLogoAttachment(signature) })
       return r.status === 'sent' ? reply(200, { ok: true, message: `Welcome email sent to ${to}.` }) : reply(502, { error: `The welcome email could not be sent: ${r.error}` })
     }
     case 'sender_info': {
@@ -899,7 +916,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         ok: true, via: sd.via, name: sd.name, address: sd.address, reply_to: sd.replyTo ?? null,
         saves_sent: sd.via === 'own' ? sd.account!.saveSent : saveCopy && mailReady,
         ready: sd.via === 'own' || mailReady,
-        allowed: sd.allowed, block_reason: sd.blockReason ?? null,
+        allowed: sd.allowed, block_reason: sd.blockReason ?? null, version: SEND_EMAIL_VERSION,
         signature: await signatureOf(callerEmail),
       })
     }
@@ -967,7 +984,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       return ok ? reply(200, { ok: true, message: `Test notification sent to ${ok} device${ok === 1 ? '' : 's'}.` }) : reply(502, { error: 'The test notification could not be delivered. Turn notifications off and on again on this device.' })
     }
     default:
-      return reply(400, { error: 'Unknown action.' })
+      return reply(400, { error: `Unknown action “${action}”.`, version: SEND_EMAIL_VERSION })
   }
 }
 

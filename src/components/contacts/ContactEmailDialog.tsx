@@ -6,6 +6,7 @@ import { isEmptyRichText } from '../../lib/richText'
 import { ACTION } from '../../lib/wording'
 import SenderLine from '../email/SenderLine'
 import { useSender } from '../../lib/emailSignatures'
+import { customerSendProblem } from '../../lib/sender'
 import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../form'
 import RichTextEditor from '../RichTextEditor'
 
@@ -60,7 +61,7 @@ export default function ContactEmailDialog({
           <button type="button" className={secondaryButtonClass} onClick={onClose} disabled={busy}>
             {ACTION.cancel}
           </button>
-          <button type="button" className={buttonClass} onClick={send} disabled={busy || sender?.allowed === false}>
+          <button type="button" className={buttonClass} onClick={send} disabled={busy || customerSendProblem(sender) !== null}>
             {busy ? 'Sending…' : 'Send Email'}
           </button>
         </>

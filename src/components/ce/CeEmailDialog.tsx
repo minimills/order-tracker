@@ -9,6 +9,7 @@ import { Field, Modal, buttonClass, inputClass, secondaryButtonClass } from '../
 import RichTextEditor from '../RichTextEditor'
 import SenderLine from '../email/SenderLine'
 import { useSender } from '../../lib/emailSignatures'
+import { customerSendProblem } from '../../lib/sender'
 
 type Preview = { to: string[]; cc: string[]; subject: string; message: string; warnings: string[] }
 const split = (s: string) => s.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean)
@@ -78,7 +79,7 @@ export default function CeEmailDialog({ declarations, onClose, onSent }: { decla
           <button type="button" className={secondaryButtonClass} onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button type="button" className={buttonClass} onClick={send} disabled={busy || loading || sender?.allowed === false}>
+          <button type="button" className={buttonClass} onClick={send} disabled={busy || loading || customerSendProblem(sender) !== null}>
             {busy ? 'Sending…' : 'Send Email'}
           </button>
         </>

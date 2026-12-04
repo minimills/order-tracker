@@ -14,6 +14,9 @@ export async function callFunction<T = Record<string, unknown>>(name: string, bo
   if (response && typeof response.json === 'function') {
     try {
       const j = (await response.json()) as { error?: string }
+      // An "Unknown action" from send-email means the function in Supabase is older than the app.
+      if (j.error && name === 'send-email' && /^Unknown action/.test(j.error) && !(j as { version?: string }).version)
+        return { ok: false, message: 'The email function in Supabase (send-email) is older than the app and does not know this button yet. An administrator needs to update it: Supabase → Edge Functions → send-email, paste the latest code and deploy.' }
       if (j.error) return { ok: false, message: j.error }
     } catch {
       /* not JSON */

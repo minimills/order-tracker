@@ -7,6 +7,8 @@ import { ACTION } from '../../lib/wording'
 import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../form'
 import RichTextEditor from '../RichTextEditor'
 import SenderLine from '../email/SenderLine'
+import { useSender } from '../../lib/emailSignatures'
+import { senderOutdated } from '../../lib/sender'
 import { isEmptyRichText } from '../../lib/richText'
 
 /** Admin → Users → Welcome Email: preview, change and send (or send again) the welcome email. */
@@ -15,6 +17,8 @@ export default function WelcomeEmailDialog({ user, perms, companyName, onClose }
   const [body, setBody] = useState('')
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
+  // An out-of-date email function would send it without the signature.
+  const sender = useSender()
 
   useEffect(() => {
     composeWelcome(user, perms, companyName).then((m) => {
@@ -45,7 +49,7 @@ export default function WelcomeEmailDialog({ user, perms, companyName, onClose }
           <button type="button" className={secondaryButtonClass} onClick={onClose} disabled={busy}>
             {ACTION.cancel}
           </button>
-          <button type="button" className={buttonClass} onClick={send} disabled={busy || !ready}>
+          <button type="button" className={buttonClass} onClick={send} disabled={busy || !ready || senderOutdated(sender)}>
             {busy ? 'Sending…' : 'Send Welcome Email'}
           </button>
         </>

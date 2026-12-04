@@ -172,7 +172,7 @@ export default function HolidaysPage() {
         )}
       </section>
 
-      <section className="[grid-column:1/-1] rounded-lg border border-slate-200 bg-white p-5">
+      <section className="[column-span:all] rounded-lg border border-slate-200 bg-white p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-semibold">All Holidays and Closures</h2>
           <div className="flex gap-4 text-sm">

@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import SenderLine from '../components/email/SenderLine'
 import { useSender } from '../lib/emailSignatures'
+import { customerSendProblem } from '../lib/sender'
 import Can from '../components/Can'
 import { buttonClass, Field, inputClass, Section, secondaryButtonClass } from '../components/form'
 import { useBreadcrumbs } from '../lib/breadcrumbs'
@@ -477,7 +478,7 @@ export default function FreightQuotePage() {
                 {copied === 'body' ? 'Copied' : 'Copy Message'}
               </button>
               {maySend && (
-                <button type="button" className={buttonClass} onClick={send} disabled={busy || sender?.allowed === false}>
+                <button type="button" className={buttonClass} onClick={send} disabled={busy || customerSendProblem(sender) !== null}>
                   {busy ? 'Sending…' : 'Send Email'}
                 </button>
               )}
