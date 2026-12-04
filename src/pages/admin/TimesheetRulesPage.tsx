@@ -171,7 +171,7 @@ export default function TimesheetRulesPage() {
         </div>
       </section>
 
-      <section className={`${card} [grid-column:1/-1]`} data-setting="timer-people">
+      <section className={`${card} [column-span:all]`} data-setting="timer-people">
         <h2 className="text-base font-semibold">Different Times for Some People</h2>
         <p className="text-slate-600">For example someone on an early shift, or someone whose timers should never be checked. Empty boxes use the company times.</p>
         {people.length === 0 ? (

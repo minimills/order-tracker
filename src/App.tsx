@@ -1,4 +1,4 @@
-import { Route, Routes, Navigate, useLocation } from 'react-router-dom'
+import { Route, Routes, Navigate, useLocation, useParams } from 'react-router-dom'
 import Layout from './components/Layout'
 import HomeRedirect from './components/HomeRedirect'
 import Page from './components/Page'
@@ -191,8 +191,9 @@ export default function App() {
         <Route path="orders/new" element={<Page permission="orders.new" level="edit"><NewOrderPage /></Page>} />
         <Route path="orders/:id" element={<Page permission="order.page"><OrderPage /></Page>} />
         <Route path="contacts" element={<Page permission="contacts"><ContactsPage /></Page>} />
-        <Route path="contacts/new" element={<Page permission="contacts.create" level="edit"><ContactPage /></Page>} />
-        <Route path="contacts/:id" element={<Page permission="contacts"><ContactPage /></Page>} />
+        {/* Keyed: /contacts/new and /contacts/:id must not share one page instance (the "Add Person" bug, December 2026). */}
+        <Route path="contacts/new" element={<Page permission="contacts.create" level="edit"><ContactPage key="new" /></Page>} />
+        <Route path="contacts/:id" element={<Page permission="contacts"><KeyedContactPage /></Page>} />
         <Route path="machines" element={<Page permission="machines"><MachinePage /></Page>} />
         <Route path="machines/refurb/:id" element={<Page permission="refurb"><RefurbPage /></Page>} />
         <Route path="machines/:id" element={<Page permission="machines"><MachinePage /></Page>} />
@@ -290,4 +291,11 @@ export default function App() {
       </Route>
     </Routes>
   )
+}
+
+/** Each contact gets a fresh page (its form, lists and dialogs start afresh). Rendered inside <Page permission="contacts">. */
+/* @rendered-inside-can */
+function KeyedContactPage() {
+  const { id } = useParams()
+  return <ContactPage key={id} />
 }

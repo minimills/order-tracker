@@ -24,6 +24,8 @@ export default function EmailSignature() {
   const [use, setUse] = useState<string>('own')
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
+  // The result of Send Me a Sample Email, shown next to the button (a toast alone was easy to miss).
+  const [sampleState, setSampleState] = useState<{ sending: boolean; ok?: boolean; text?: string }>({ sending: false })
 
   const load = useCallback(async () => {
     if (!supabase) return
@@ -58,11 +60,12 @@ export default function EmailSignature() {
   }
 
   async function sample() {
-    setBusy(true)
+    setSampleState({ sending: true })
     const r = await callFunction('send-email', { action: 'signature_test' })
-    setBusy(false)
-    if (r.ok) toast.success(r.message || 'Sample email sent to your own address.')
-    else toast.error(r.message)
+    const text = r.ok ? r.message || 'Sample email sent to your own address. Check your inbox.' : r.message || 'The sample email could not be sent. Try again in a moment.'
+    setSampleState({ sending: false, ok: r.ok, text })
+    if (r.ok) toast.success(text)
+    else toast.error(text)
   }
 
   if (!data) return <p className="text-slate-500">{MESSAGE.loading}</p>
@@ -140,10 +143,15 @@ export default function EmailSignature() {
               {locked ? 'Prepare My Own Signature' : 'Change Signature'}
             </button>
           </Can>
-          <button type="button" className={secondaryButtonClass} onClick={sample} disabled={busy} title="Sends an example to your own address, as customers see it">
-            Send Me a Sample Email
+          <button type="button" className={secondaryButtonClass} onClick={sample} disabled={busy || sampleState.sending} title="Sends an example to your own address, as customers see it">
+            {sampleState.sending ? 'Sending…' : 'Send Me a Sample Email'}
           </button>
         </div>
+      )}
+      {sampleState.text && (
+        <p role="status" data-testid="sample-result" className={`rounded-md border p-2 ${sampleState.ok ? 'border-green-300 bg-green-50 text-green-800' : 'border-red-300 bg-red-50 text-red-800'}`}>
+          {sampleState.text}
+        </p>
       )}
     </div>
   )

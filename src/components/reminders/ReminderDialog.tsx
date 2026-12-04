@@ -13,6 +13,7 @@ import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../
 import RichTextEditor from '../RichTextEditor'
 import SenderLine from '../email/SenderLine'
 import { useSender } from '../../lib/emailSignatures'
+import { customerSendProblem } from '../../lib/sender'
 import { isEmptyRichText } from '../../lib/richText'
 
 type Data = {
@@ -154,7 +155,7 @@ export default function ReminderDialog({ orderId, paymentId, onClose }: { orderI
           <button type="button" className={secondaryButtonClass} onClick={onClose} disabled={busy}>
             {ACTION.cancel}
           </button>
-          <button type="button" className={buttonClass} onClick={send} disabled={busy || !data || !tpl || sender?.allowed === false}>
+          <button type="button" className={buttonClass} onClick={send} disabled={busy || !data || !tpl || customerSendProblem(sender) !== null}>
             {busy ? 'Sending…' : 'Send Email'}
           </button>
         </>

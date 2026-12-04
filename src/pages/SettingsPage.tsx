@@ -21,7 +21,7 @@ import { supabase } from '../lib/supabase'
 import { THEMES, type Theme } from '../lib/theme'
 
 const THEME_ICON: Record<Theme, IconName> = { light: 'sun', dark: 'moon', system: 'monitor', glass: 'glass' }
-/** A settings card. The grid places as many side by side as fit, so there are no gaps. */
+/** A settings card. The cards stack in as many columns as fit (masonry), each only as tall as its content, so there are no gaps. */
 const card = 'rounded-lg border border-slate-200 bg-white p-4 text-sm'
 
 /** Personal settings. Company-wide settings are in the Admin area. */
@@ -45,7 +45,7 @@ export default function SettingsPage() {
           <SettingsSearch />
         </div>
 
-        <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr))]">
+        <div className="columns-[21rem] gap-4 [&>*]:mb-4 [&>*]:break-inside-avoid" data-testid="settings-cards">
           <Can permission="settings.account">
             <section className={card} data-setting="account">
               <h2 className="mb-2 font-semibold">Your Account</h2>
@@ -69,7 +69,7 @@ export default function SettingsPage() {
           </Can>
 
           <Can permission="settings.mailbox">
-            <section className={`${card} [grid-column:1/-1] lg:[grid-column:auto]`} data-setting="my-email">
+            <section className={`${card}`} data-setting="my-email">
               <h2 className="mb-2 flex items-center gap-2 font-semibold">
                 <Icon name="mail" /> Email
               </h2>
@@ -78,7 +78,7 @@ export default function SettingsPage() {
           </Can>
 
           <Can permission="settings.email_signature">
-            <section className={`${card} [grid-column:1/-1] lg:[grid-column:auto]`} data-setting="email-signature">
+            <section className={`${card}`} data-setting="email-signature">
               <h2 className="mb-2 flex items-center gap-2 font-semibold">
                 <Icon name="mail" /> Email Signature
               </h2>
@@ -87,7 +87,7 @@ export default function SettingsPage() {
           </Can>
 
           <Can permission="settings.daily_summary" level="edit">
-            <section className={`${card} [grid-column:1/-1] lg:[grid-column:auto]`} data-setting="daily-summary">
+            <section className={`${card}`} data-setting="daily-summary">
               <h2 className="mb-2 flex items-center gap-2 font-semibold">
                 <Icon name="inbox" /> Daily Summary
               </h2>
@@ -96,7 +96,7 @@ export default function SettingsPage() {
           </Can>
 
           <Can permission="settings.weekly_summary" level="edit">
-            <section className={`${card} [grid-column:1/-1] lg:[grid-column:auto]`} data-setting="weekly-summary">
+            <section className={`${card}`} data-setting="weekly-summary">
               <h2 className="mb-2 flex items-center gap-2 font-semibold">
                 <Icon name="mail" /> Weekly Summary
               </h2>
@@ -211,7 +211,7 @@ export default function SettingsPage() {
           </Can>
 
           <Can permission="settings.signature">
-            <section className={`${card} [grid-column:1/-1] lg:[grid-column:auto]`} data-setting="my-signature">
+            <section className={`${card}`} data-setting="my-signature">
               <h2 className="mb-2 font-semibold">My Signature</h2>
               <MySignature />
             </section>

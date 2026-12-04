@@ -25,6 +25,7 @@ import { useStageLabels } from '../lib/stages'
 import { supabase } from '../lib/supabase'
 import { useOptionList } from '../lib/useOptionList'
 import { ACTION, confirmText } from '../lib/wording'
+import AddPersonDialog from '../components/contacts/AddPersonDialog'
 
 type Draft = {
   name: string
@@ -110,6 +111,8 @@ export default function ContactPage() {
   const [note, setNote] = useState('')
   const [noteOpen, setNoteOpen] = useState(false)
   const [dialog, setDialog] = useState<null | 'email' | 'followers'>(null)
+  // "Add Person" on a company: a pop-up form (it used to link to /contacts/new, which kept the company page open).
+  const [addingPerson, setAddingPerson] = useState(false)
   const { tags, reload: reloadTags } = useContactTags()
   const tagColour = useMemo(() => new Map(tags.map((t) => [t.value, t.colour])), [tags])
   const { options: taxRegions } = useOptionList('tax_region', draft.tax_region)
@@ -649,9 +652,9 @@ export default function ContactPage() {
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <h2 className="font-semibold">People</h2>
                   <Can permission="contacts.create" level="edit">
-                    <Link to={`/contacts/new?company=${c.id}`} className={secondaryButtonClass}>
+                    <button type="button" className={secondaryButtonClass} onClick={() => setAddingPerson(true)}>
                       Add Person
-                    </Link>
+                    </button>
                   </Can>
                 </div>
                 {people.length === 0 ? (
@@ -811,6 +814,18 @@ export default function ContactPage() {
               void load()
             }}
           />
+        )}
+        {c?.is_company && addingPerson && (
+          <Can permission="contacts.create" level="edit">
+            <AddPersonDialog
+              company={c}
+              onClose={() => setAddingPerson(false)}
+              onCreated={() => {
+                setAddingPerson(false)
+                void load()
+              }}
+            />
+          </Can>
         )}
       </div>
     </Can>

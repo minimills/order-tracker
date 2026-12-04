@@ -9,6 +9,8 @@ import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../
 import RichText from '../components/RichText'
 import RichTextEditor from '../components/RichTextEditor'
 import SenderLine from '../components/email/SenderLine'
+import { useSender } from '../lib/emailSignatures'
+import { customerSendProblem } from '../lib/sender'
 import SerialNumber from '../components/SerialNumber'
 import { useCompany } from '../lib/company'
 import { confirmAction } from '../lib/confirm'
@@ -51,6 +53,8 @@ export default function CertificatePage() {
   const navigate = useNavigate()
   const liveCompany = useCompany()
   const { can } = usePermissions()
+  // Emails go out only with the latest email function and from a company address (0064, December 2026 fix).
+  const sender = useSender()
   const [cert, setCert] = useState<Certificate | null>(null)
   useBreadcrumbs(
     cert && [
@@ -448,7 +452,7 @@ export default function CertificatePage() {
                   Cancel
                 </button>
                 <Can permission="service.certificate.email" level="edit">
-                  <button type="button" className={buttonClass} onClick={sendEmail} disabled={busy === 'send' || preview.allowed === false}>
+                  <button type="button" className={buttonClass} onClick={sendEmail} disabled={busy === 'send' || preview.allowed === false || customerSendProblem(sender) !== null}>
                     {busy === 'send' ? 'Sending…' : 'Send Email'}
                   </button>
                 </Can>
