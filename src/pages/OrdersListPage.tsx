@@ -408,7 +408,7 @@ export default function OrdersListPage() {
       if (training === 'no' && o.service?.training_needed) return false
       if (mayHideRows && !showHiddenRows && hiddenRows.includes(o.id)) return false
       if (words.length) {
-        const text = [o.order_code, o.customer_name, o.customer_company, o.customer_country, o.customer_state_province, o.serials, o.machines_list]
+        const text = [o.order_code, o.old_numbers, o.customer_name, o.customer_company, o.customer_country, o.customer_state_province, o.serials, o.machines_list]
           .join(' ')
           .toLowerCase()
         if (!words.every((w) => text.includes(w))) return false
@@ -513,7 +513,7 @@ export default function OrdersListPage() {
               type="search"
               aria-label="Search"
               className={inputClass}
-              placeholder="Search by customer, company, country, serial or order #"
+              placeholder="Search by customer, company, country, serial or order # (old numbers too)"
               value={q}
               onChange={(e) => setFilter('q', e.target.value)}
             />
