@@ -9,6 +9,7 @@ import { CURRENCIES, type Currency, type OrderSummaryRow } from '../../lib/types
 import { useOptionList } from '../../lib/useOptionList'
 import Can from '../Can'
 import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../form'
+import SearchSelect from '../SearchSelect'
 
 type Props = { order: OrderSummaryRow; onClose: () => void; onDone: () => void }
 
@@ -142,30 +143,30 @@ export default function EditOrderDialog({ order, onClose, onDone }: Props) {
         </Can>
         <Can permission="order.field.voltage" level="edit">
           <Field label="Voltage" htmlFor="ed-voltage">
-            <select id="ed-voltage" className={inputClass} value={voltage} onChange={(e) => setVoltage(e.target.value)}>
+            <SearchSelect id="ed-voltage" className={inputClass} value={voltage} onChange={(e) => setVoltage(e.target.value)}>
               {voltageOptions.options.map((o) => (
                 <option key={o}>{o}</option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
         </Can>
         <Can permission="order.field.delivery_equipment" level="edit">
           <Field label="Delivery equipment" htmlFor="ed-delivery">
-            <select id="ed-delivery" className={inputClass} value={delivery} onChange={(e) => setDelivery(e.target.value)}>
+            <SearchSelect id="ed-delivery" className={inputClass} value={delivery} onChange={(e) => setDelivery(e.target.value)}>
               {deliveryOptions.options.map((o) => (
                 <option key={o}>{o}</option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
         </Can>
         <Can permission="order.field.freight_type" level="edit">
           <Field label="Freight type" htmlFor="ed-freight">
-            <select id="ed-freight" className={inputClass} value={freight} onChange={(e) => setFreight(e.target.value)}>
+            <SearchSelect id="ed-freight" className={inputClass} value={freight} onChange={(e) => setFreight(e.target.value)}>
               <option value="">Not decided yet</option>
               {freightOptions.options.map((o) => (
                 <option key={o}>{o}</option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
         </Can>
         <Can permission="order.field.order_total" level="edit">
@@ -175,7 +176,7 @@ export default function EditOrderDialog({ order, onClose, onDone }: Props) {
         </Can>
         <Can permission="order.field.currency" level="edit">
           <Field label="Currency" htmlFor="ed-currency">
-            <select
+            <SearchSelect
               id="ed-currency"
               className={inputClass}
               value={currency}
@@ -184,7 +185,7 @@ export default function EditOrderDialog({ order, onClose, onDone }: Props) {
               {CURRENCIES.map((c) => (
                 <option key={c}>{c}</option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
         </Can>
       </div>

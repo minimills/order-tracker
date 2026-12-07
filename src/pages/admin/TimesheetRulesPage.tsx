@@ -8,6 +8,7 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { hfxTime, type TimesheetRules } from '../../lib/timers'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../../components/SearchSelect'
 
 const card = 'space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-sm'
 type PersonRule = {
@@ -230,14 +231,14 @@ export default function TimesheetRulesPage() {
         )}
         <div className="flex flex-wrap items-end gap-3 rounded-md border border-slate-200 p-3">
           <Field label="Person" className="min-w-48 flex-1">
-            <select className={`${narrowInputClass} w-full`} value={draft.user_email} onChange={(e) => setDraft({ ...draft, user_email: e.target.value })}>
+            <SearchSelect className={`${narrowInputClass} w-full`} value={draft.user_email} onChange={(e) => setDraft({ ...draft, user_email: e.target.value })}>
               <option value="">Select…</option>
               {choices.map((c) => (
                 <option key={c.email} value={c.email}>
                   {c.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
           <label className="flex items-center gap-2 pb-2">
             <input type="checkbox" checked={draft.exempt} onChange={(e) => setDraft({ ...draft, exempt: e.target.checked })} />

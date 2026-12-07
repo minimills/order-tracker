@@ -11,6 +11,7 @@ import { showDate } from '../../lib/dates'
 import { friendlyError } from '../../lib/format'
 import { serviceDates, type ServiceCallInfo } from '../../lib/service'
 import { supabase } from '../../lib/supabase'
+import SearchSelect from '../SearchSelect'
 
 type Stage = { id: string; name: string; sort_order: number }
 
@@ -79,13 +80,13 @@ export default function ServiceCallHeader({ call, onChanged }: { call: ServiceCa
         </Can>
         {stages.length > 0 && (
           <Can permission="boards.card.move" level="edit">
-            <select aria-label="Stage" className={`${narrowInputClass} w-48`} value={call.stage_id} onChange={(e) => moveTo(e.target.value)}>
+            <SearchSelect aria-label="Stage" className={`${narrowInputClass} w-48`} value={call.stage_id} onChange={(e) => moveTo(e.target.value)}>
               {stages.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Can>
         )}
         <Can permission="boards.card.open">
@@ -263,7 +264,7 @@ function ServiceCallDialog({ call, onClose, onSaved }: { call: ServiceCallInfo; 
           </div>
         )}
         <Field label="Technician" htmlFor="sc-tech">
-          <select id="sc-tech" className={inputClass} value={tech} onChange={(e) => setTech(e.target.value)}>
+          <SearchSelect id="sc-tech" className={inputClass} value={tech} onChange={(e) => setTech(e.target.value)}>
             <option value="">Not assigned</option>
             {tech && !people.some((p) => p.email === tech) && <option value={tech}>{call.technician_name ?? tech}</option>}
             {people.map((p) => (
@@ -271,7 +272,7 @@ function ServiceCallDialog({ call, onClose, onSaved }: { call: ServiceCallInfo; 
                 {p.name}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Planned start" htmlFor="sc-start">

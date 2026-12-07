@@ -12,6 +12,7 @@ import { friendlyError } from '../lib/format'
 import { loadCatalog, periodText, rangeDates, RANGES, downloadReportXlsx, type BlockDef, type RangeKind, type ReportBlock } from '../lib/reports'
 import { supabase } from '../lib/supabase'
 import { ACTION, confirmText } from '../lib/wording'
+import SearchSelect from '../components/SearchSelect'
 
 type Template = {
   id: string
@@ -257,13 +258,13 @@ export default function CustomReportsPage() {
               <Can permission="reports.custom.run">
                 <div className="flex flex-wrap items-end gap-3">
                   <Field label="Dates" htmlFor="report-range">
-                    <select id="report-range" className={`${narrowInputClass} w-48`} value={range} onChange={(e) => setRange(e.target.value as RangeKind)}>
+                    <SearchSelect id="report-range" className={`${narrowInputClass} w-48`} value={range} onChange={(e) => setRange(e.target.value as RangeKind)}>
                       {RANGES.map((r) => (
                         <option key={r.key} value={r.key}>
                           {r.label}
                         </option>
                       ))}
-                    </select>
+                    </SearchSelect>
                   </Field>
                   {range === 'custom' ? (
                     <>

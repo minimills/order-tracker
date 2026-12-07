@@ -7,6 +7,7 @@ import { usePermissions } from '../../lib/permissions'
 import { supabase } from '../../lib/supabase'
 import Can from '../Can'
 import { inputClass, narrowInputClass, secondaryButtonClass, Switch } from '../form'
+import SearchSelect from '../SearchSelect'
 
 type Settings = {
   morning_enabled: boolean
@@ -129,7 +130,7 @@ export default function DailySummary() {
               </label>
               <label className="min-w-0 flex-1">
                 <span className="mb-1 block text-slate-600">What is included</span>
-                <select
+                <SearchSelect
                   className={inputClass}
                   value={preset}
                   onChange={(e) => {
@@ -143,7 +144,7 @@ export default function DailySummary() {
                       {p.label}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </label>
             </div>
             {preset === 'custom' && (

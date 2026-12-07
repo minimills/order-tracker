@@ -9,6 +9,7 @@ import { friendlyError } from '../../lib/format'
 import { DEFAULT_SCHEDULING, type SchedulingSettings } from '../../lib/schedule'
 import { supabase } from '../../lib/supabase'
 import { loadSetting } from '../../lib/useSchedule'
+import SearchSelect from '../../components/SearchSelect'
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
@@ -79,7 +80,7 @@ export default function SchedulingPage() {
             />
           </Field>
           <Field label="Machines within one order" htmlFor="sc-parallel">
-            <select
+            <SearchSelect
               id="sc-parallel"
               className={inputClass}
               value={f.machines_in_parallel ? 'parallel' : 'sequence'}
@@ -87,7 +88,7 @@ export default function SchedulingPage() {
             >
               <option value="sequence">Built one after another</option>
               <option value="parallel">Built at the same time</option>
-            </select>
+            </SearchSelect>
           </Field>
         </div>
         <div className="flex justify-end">

@@ -22,6 +22,7 @@ import {
   type TimerPause,
 } from '../lib/timers'
 import { ACTION } from '../lib/wording'
+import SearchSelect from '../components/SearchSelect'
 
 type Person = { email: string; name: string; own: boolean }
 type TimeRow = {
@@ -209,7 +210,7 @@ export default function MyTimersPage() {
           <div className="flex flex-wrap items-center gap-2">
             {people.length > 1 && (
               <Can anyOf={['timers.team', 'timers.correct']}>
-                <select
+                <SearchSelect
                   aria-label="Whose timers"
                   className={`${narrowInputClass} w-48`}
                   value={who}
@@ -220,7 +221,7 @@ export default function MyTimersPage() {
                       {p.own ? `${p.name} (me)` : p.name}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </Can>
             )}
             <Can anyOf={['timers', 'timers.correct']}>
@@ -514,13 +515,13 @@ export default function MyTimersPage() {
               <div className="space-y-3 text-sm">
                 <p className="text-slate-600">For time that was not worked while a timer ran, for example a lunch that was not paused. Times are Halifax time.</p>
                 <Field label="Timer" htmlFor="add-timer">
-                  <select id="add-timer" className={inputClass} value={adding.timer} onChange={(e) => setAdding({ ...adding, timer: e.target.value })}>
+                  <SearchSelect id="add-timer" className={inputClass} value={adding.timer} onChange={(e) => setAdding({ ...adding, timer: e.target.value })}>
                     {timers.map((t) => (
                       <option key={`${t.card_id}:${t.item_id ?? ''}`} value={`${t.card_id}:${t.item_id ?? ''}`}>
                         {timerName(t)}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </Field>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="From" htmlFor="add-from">

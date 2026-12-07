@@ -17,6 +17,7 @@ import { todayISO } from '../lib/dates'
 import { friendlyError } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import { ACTION } from '../lib/wording'
+import SearchSelect from '../components/SearchSelect'
 
 const VIEW_KEY = 'bmm.contacts.view'
 const PAGE = 120
@@ -171,12 +172,12 @@ export default function ContactsPage() {
               value={q}
               onChange={(e) => setParam('q', e.target.value)}
             />
-            <select aria-label="Companies or people" className={narrowInputClass} value={type} onChange={(e) => setParam('type', e.target.value)}>
+            <SearchSelect aria-label="Companies or people" className={narrowInputClass} value={type} onChange={(e) => setParam('type', e.target.value)}>
               <option value="">Companies and people</option>
               <option value="company">Companies</option>
               <option value="person">People</option>
-            </select>
-            <select aria-label="Tag" className={narrowInputClass} value={tag} onChange={(e) => setParam('tag', e.target.value)}>
+            </SearchSelect>
+            <SearchSelect aria-label="Tag" className={narrowInputClass} value={tag} onChange={(e) => setParam('tag', e.target.value)}>
               <option value="">Every tag</option>
               {tags
                 .filter((t) => !t.archived || t.value === tag)
@@ -185,15 +186,15 @@ export default function ContactsPage() {
                     {t.value}
                   </option>
                 ))}
-            </select>
-            <select aria-label="Country" className={narrowInputClass} value={country} onChange={(e) => setParam('country', e.target.value)}>
+            </SearchSelect>
+            <SearchSelect aria-label="Country" className={narrowInputClass} value={country} onChange={(e) => setParam('country', e.target.value)}>
               <option value="">Every country</option>
               {countries.map((c) => (
                 <option key={c} value={c}>
                   {c}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
             <label className="flex items-center gap-1.5 text-sm">
               <input type="checkbox" checked={archived} onChange={(e) => setParam('archived', e.target.checked ? '1' : '')} />
               {ACTION.showArchived}

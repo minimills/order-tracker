@@ -20,6 +20,7 @@ import CeRegister from '../components/ce/CeRegister'
 import PrintButton from '../components/print/PrintButton'
 import { AddMachineDialog, BuyBackDialog, ChangeOwnerDialog, StartRefurbDialog, StockDialog } from '../components/machines/MachineDialogs'
 import ImportMachinesDialog from '../components/machines/ImportMachinesDialog'
+import SearchSelect from '../components/SearchSelect'
 
 type Owner = {
   customer_id: string | null
@@ -303,34 +304,34 @@ export default function MachinePage() {
               <div className="flex flex-wrap items-end gap-2 text-sm">
                 <label className="flex flex-col">
                   <span className="text-xs text-slate-600">Status</span>
-                  <select className={narrowInputClass} value={fStatus} onChange={(e) => setParam('status', e.target.value)}>
+                  <SearchSelect className={narrowInputClass} value={fStatus} onChange={(e) => setParam('status', e.target.value)}>
                     <option value="">In stock (all but sold)</option>
                     {(Object.keys(STOCK_LABEL) as StockStatus[]).map((s) => (
                       <option key={s} value={s}>
                         {STOCK_LABEL[s]}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </label>
                 <label className="flex flex-col">
                   <span className="text-xs text-slate-600">Condition</span>
-                  <select className={narrowInputClass} value={fCond} onChange={(e) => setParam('cond', e.target.value)}>
+                  <SearchSelect className={narrowInputClass} value={fCond} onChange={(e) => setParam('cond', e.target.value)}>
                     <option value="">Any</option>
                     {conditions.map((c) => (
                       <option key={c}>{c}</option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </label>
                 <label className="flex flex-col">
                   <span className="text-xs text-slate-600">Machine type</span>
-                  <select className={narrowInputClass} value={fType} onChange={(e) => setParam('type', e.target.value)}>
+                  <SearchSelect className={narrowInputClass} value={fType} onChange={(e) => setParam('type', e.target.value)}>
                     <option value="">Any</option>
                     {types.map(([tid, name]) => (
                       <option key={tid} value={tid}>
                         {name}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </label>
                 <label className="flex flex-col">
                   <span className="text-xs text-slate-600">Location</span>

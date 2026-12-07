@@ -1,5 +1,7 @@
 // @permission-scope dashboard
 /* Drawn only inside a widget frame, which checks the widget's own permission (widgetAllowed). */
+import RichText from '../RichText'
+import RichTextEditor from '../RichTextEditor'
 import { useContext, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../lib/auth'
@@ -699,14 +701,7 @@ function Note({ widget, onNote, canEdit }: { widget: Widget; onNote?: (text: str
     const t = window.setTimeout(() => onNote?.(text), 1200)
     return () => window.clearTimeout(t)
   }, [text, canEdit, widget.text, onNote])
-  if (!canEdit) return <p className="text-sm whitespace-pre-wrap">{widget.text || <span className="text-slate-500">No note yet.</span>}</p>
-  return (
-    <textarea
-      aria-label="My note"
-      className="keep-light h-full min-h-20 w-full resize-none rounded-md border border-amber-200 bg-amber-50 p-2 text-sm text-slate-900"
-      placeholder="Write a note for yourself. It saves by itself."
-      value={text}
-      onChange={(e) => setText(e.target.value)}
-    />
-  )
+  if (!canEdit) return widget.text ? <RichText value={widget.text} className="text-sm" /> : <p className="text-sm text-slate-500">No note yet.</p>
+  // The shared editor (formatting, lists, colours); older plain-text notes open as paragraphs.
+  return <RichTextEditor label="My note" value={text} onChange={setText} placeholder="Write a note for yourself. It saves by itself." minHeight="5rem" />
 }

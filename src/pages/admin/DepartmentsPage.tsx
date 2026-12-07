@@ -9,6 +9,7 @@ import type { Department } from '../../lib/types'
 import { useDepartments } from '../../lib/useDepartments'
 import { useTsPeople } from '../../lib/timesheets'
 import { confirmAction } from '../../lib/confirm'
+import SearchSelect from '../../components/SearchSelect'
 
 const small = 'rounded border border-slate-300 bg-white px-2 py-1 text-xs hover:bg-slate-50 disabled:opacity-40'
 
@@ -176,7 +177,7 @@ export default function DepartmentsPage() {
                         </button>
                       </span>
                     ))}
-                    <select
+                    <SearchSelect
                       aria-label={`Add a manager to ${d.name}`}
                       className="rounded border border-slate-300 bg-white px-2 py-1 text-xs"
                       value=""
@@ -190,7 +191,7 @@ export default function DepartmentsPage() {
                             {p.name}
                           </option>
                         ))}
-                    </select>
+                    </SearchSelect>
                   </div>
                 )}
                 <p className="w-full pl-1 text-xs text-slate-500">

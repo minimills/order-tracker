@@ -10,6 +10,7 @@ import { supabase } from '../../lib/supabase'
 import Can from '../Can'
 import { buttonClass, inputClass, secondaryButtonClass } from '../form'
 import FreightImportDialog from './FreightImportDialog'
+import SearchSelect from '../SearchSelect'
 
 type Row = Breakdown & { order_code?: string | null }
 
@@ -99,21 +100,21 @@ export default function BreakdownList() {
           </label>
           <label className="text-sm">
             <span className="mb-1 block text-slate-600">Shipping agent</span>
-            <select className={inputClass} value={agent} onChange={(e) => set('agent', e.target.value)}>
+            <SearchSelect className={inputClass} value={agent} onChange={(e) => set('agent', e.target.value)}>
               <option value="">All agents</option>
               {agents.map((a) => (
                 <option key={a}>{a}</option>
               ))}
-            </select>
+            </SearchSelect>
           </label>
           <label className="text-sm">
             <span className="mb-1 block text-slate-600">Freight type</span>
-            <select className={inputClass} value={type} onChange={(e) => set('ftype', e.target.value)}>
+            <SearchSelect className={inputClass} value={type} onChange={(e) => set('ftype', e.target.value)}>
               <option value="">All types</option>
               {FREIGHT_TYPES.map((t) => (
                 <option key={t}>{t}</option>
               ))}
-            </select>
+            </SearchSelect>
           </label>
           <label className="text-sm">
             <span className="mb-1 block text-slate-600">Shipped from</span>

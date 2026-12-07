@@ -9,6 +9,7 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { ACTION, MESSAGE } from '../../lib/wording'
 import { showNumber } from '../../lib/units'
+import SearchSelect from '../SearchSelect'
 
 type OrderChoice = { id: string; order_code: string; order_number: number }
 type MachineChoice = { id: string; serial_number: string | null; machine_type_id: string | null; needs_crate: boolean; type_name: string }
@@ -126,7 +127,7 @@ export default function NewCratePlanDialog({
       <div className="space-y-4">
         {!orderId && (
           <Field label="Order" htmlFor="plan-order" hint="Crated orders in the queue.">
-            <select
+            <SearchSelect
               id="plan-order"
               className={inputClass}
               value={order}
@@ -143,7 +144,7 @@ export default function NewCratePlanDialog({
                   Order {o.order_code}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
         )}
 
@@ -176,7 +177,7 @@ export default function NewCratePlanDialog({
 
         {typeId && (
           <Field label="Start from" htmlFor="plan-start" hint="The newest plan or template for this machine type is chosen first.">
-            <select id="plan-start" className={inputClass} value={start} onChange={(e) => setStart(e.target.value)}>
+            <SearchSelect id="plan-start" className={inputClass} value={start} onChange={(e) => setStart(e.target.value)}>
               {starts === null && <option value="">{MESSAGE.loading}</option>}
               {(starts ?? []).map((s) => (
                 <option key={`${s.kind}:${s.id}`} value={`${s.kind}:${s.id}`}>
@@ -187,7 +188,7 @@ export default function NewCratePlanDialog({
                 </option>
               ))}
               <option value="">Empty plan</option>
-            </select>
+            </SearchSelect>
           </Field>
         )}
       </div>

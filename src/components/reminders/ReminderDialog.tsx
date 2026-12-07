@@ -15,6 +15,7 @@ import SenderLine from '../email/SenderLine'
 import { useSender } from '../../lib/emailSignatures'
 import { customerSendProblem } from '../../lib/sender'
 import { isEmptyRichText } from '../../lib/richText'
+import SearchSelect from '../SearchSelect'
 
 type Data = {
   order_id: string
@@ -169,24 +170,24 @@ export default function ReminderDialog({ orderId, paymentId, onClose }: { orderI
         <div className="space-y-3 text-sm">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Template" htmlFor="rm-template" hint="Choosing a template writes the email again.">
-              <select id="rm-template" className={inputClass} value={template} onChange={(e) => setTemplate(e.target.value)}>
+              <SearchSelect id="rm-template" className={inputClass} value={template} onChange={(e) => setTemplate(e.target.value)}>
                 {REMINDER_KEYS.filter((k) => tpl.reminders[k]).map((k) => (
                   <option key={k} value={k}>
                     {tpl.reminders[k].name}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </Field>
             {data.payments.length > 0 && (
               <Field label="Payment" htmlFor="rm-payment">
-                <select id="rm-payment" className={inputClass} value={data.payment_id ?? ''} onChange={(e) => setPayment(e.target.value || null)}>
+                <SearchSelect id="rm-payment" className={inputClass} value={data.payment_id ?? ''} onChange={(e) => setPayment(e.target.value || null)}>
                   {data.payments.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.payment_type} · {formatMoney(Number(p.remaining), data.currency)}
                       {p.due_date ? ` · due ${showDate(p.due_date)}` : ''}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </Field>
             )}
           </div>

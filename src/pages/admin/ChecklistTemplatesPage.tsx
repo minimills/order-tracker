@@ -8,6 +8,7 @@ import { fetchAll } from '../../lib/fetchAll'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { askText } from '../../lib/confirm'
+import SearchSelect from '../../components/SearchSelect'
 
 const GENERAL = 'general'
 
@@ -163,7 +164,7 @@ export default function ChecklistTemplatesPage() {
       </AdminPageHeader>
 
       <div className="grid gap-2 md:grid-cols-[18rem_1fr_auto]">
-        <select aria-label="Which list" className={inputClass} value={list} onChange={(e) => setList(e.target.value)}>
+        <SearchSelect aria-label="Which list" className={inputClass} value={list} onChange={(e) => setList(e.target.value)}>
           <option value={GENERAL}>General – every machine ({countFor(null)})</option>
           <optgroup label="Extra items for one machine type">
             {types.map((t) => (
@@ -172,7 +173,7 @@ export default function ChecklistTemplatesPage() {
               </option>
             ))}
           </optgroup>
-        </select>
+        </SearchSelect>
         <input
           type="search"
           aria-label="Search items"

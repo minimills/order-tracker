@@ -13,7 +13,7 @@ import SerialNumber from '../components/SerialNumber'
 import { buttonClass, Field, inputClass, narrowInputClass, secondaryButtonClass } from '../components/form'
 import { ContactAvatar } from './ContactsPage'
 import { useBreadcrumbs } from '../lib/breadcrumbs'
-import { askText, confirmAction } from '../lib/confirm'
+import { confirmAction } from '../lib/confirm'
 import { ADDRESS_KINDS, addressLine, type Address, type AddressKind, type Phone } from '../lib/contactRules'
 import { loadContact, loadContacts, loadLinks, loadPeople, loadTimeline, saveContact, tagStyle, useContactTags, type Contact, type Links, type TimelineEvent } from '../lib/contacts'
 import { countryFlag } from '../lib/country'
@@ -26,6 +26,7 @@ import { supabase } from '../lib/supabase'
 import { useOptionList } from '../lib/useOptionList'
 import { ACTION, confirmText } from '../lib/wording'
 import AddPersonDialog from '../components/contacts/AddPersonDialog'
+import SearchSelect from '../components/SearchSelect'
 
 type Draft = {
   name: string
@@ -115,8 +116,8 @@ export default function ContactPage() {
   const [addingPerson, setAddingPerson] = useState(false)
   const { tags, reload: reloadTags } = useContactTags()
   const tagColour = useMemo(() => new Map(tags.map((t) => [t.value, t.colour])), [tags])
-  const { options: taxRegions } = useOptionList('tax_region', draft.tax_region)
-  const { options: languages } = useOptionList('contact_language', draft.language)
+  const { options: taxRegions, create: createTaxRegion } = useOptionList('tax_region', draft.tax_region)
+  const { options: languages, create: createLanguage } = useOptionList('contact_language', draft.language)
   const canEdit = can('contacts.edit', 'edit')
   const canContact = can('customer.contact', 'edit')
 
@@ -202,14 +203,28 @@ export default function ContactPage() {
     else void load()
   }
 
-  async function newTag() {
+  /** "Create “…”" in the tag box: a new tag (Admin → Dropdown Lists → Contact tags). */
+  async function createTag(name: string) {
     if (!supabase) return
-    const name = await askText('Name of the new tag', { label: 'Tag', confirmLabel: 'Create Tag' })
-    if (!name) return
     const { data, error } = await supabase.rpc('add_contact_tag', { p_name: name })
-    if (error) return toast.error(friendlyError(error))
+    if (error) {
+      toast.error(friendlyError(error))
+      return
+    }
     reloadTags()
-    if (!draft.tags.includes(data as string)) set('tags', [...draft.tags, data as string])
+    return data as string
+  }
+
+  /** "Create “…”" in the company box: a new company contact with that name. */
+  async function createCompany(name: string) {
+    const r = await saveContact({ is_company: true, name, country: draft.country || null, state_province: draft.state_province || null })
+    if (r.error || !r.id) {
+      toast.error(r.error ?? 'The company could not be created.')
+      return
+    }
+    setCompanies((list) => [...list, { id: r.id, name, is_company: true } as Contact].sort((a, b) => a.name.localeCompare(b.name)))
+    toast.success(`Company ${name} created.`)
+    return r.id
   }
 
   async function archive(on: boolean) {
@@ -402,14 +417,20 @@ export default function ContactPage() {
                       />
                       {!draft.is_company && (
                         <div className="grid gap-2 sm:grid-cols-2">
-                          <select aria-label="Company" className={inputClass} value={draft.parent_id} onChange={(e) => set('parent_id', e.target.value)}>
+                          <SearchSelect
+                            aria-label="Company"
+                            className={inputClass}
+                            value={draft.parent_id}
+                            onChange={(e) => set('parent_id', e.target.value)}
+                            onCreate={can('contacts.create', 'edit') ? createCompany : undefined}
+                          >
                             <option value="">No company</option>
                             {companies.map((co) => (
                               <option key={co.id} value={co.id}>
                                 {co.name}
                               </option>
                             ))}
-                          </select>
+                          </SearchSelect>
                           <input aria-label="Job title" className={inputClass} placeholder="Job title" value={draft.job_title} onChange={(e) => set('job_title', e.target.value)} />
                         </div>
                       )}
@@ -443,11 +464,12 @@ export default function ContactPage() {
                     ))}
                     {editing && (isNew || canEdit) && (
                       <Can anyOf={['contacts.edit', 'contacts.create']} level="edit">
-                        <select
+                        <SearchSelect
                           aria-label="Add a tag"
                           className={`${narrowInputClass} py-0.5 text-xs`}
                           value=""
-                          onChange={(e) => e.target.value && set('tags', [...draft.tags, e.target.value])}
+                          onChange={(e) => e.target.value && !draft.tags.includes(e.target.value) && set('tags', [...draft.tags, e.target.value])}
+                          onCreate={can('contacts.tags.create', 'edit') ? createTag : undefined}
                         >
                           <option value="">Add a tag…</option>
                           {tags
@@ -457,12 +479,7 @@ export default function ContactPage() {
                                 {t.value}
                               </option>
                             ))}
-                        </select>
-                        <Can permission="contacts.tags.create" level="edit">
-                          <button type="button" className="text-xs underline" onClick={newTag}>
-                            New Tag
-                          </button>
-                        </Can>
+                        </SearchSelect>
                       </Can>
                     )}
                   </div>
@@ -592,24 +609,24 @@ export default function ContactPage() {
                         <input id="ct-state" className={inputClass} value={draft.state_province} onChange={(e) => set('state_province', e.target.value)} />
                       </Field>
                       <Field label="Tax region" htmlFor="ct-tax">
-                        <select id="ct-tax" className={inputClass} value={draft.tax_region} onChange={(e) => set('tax_region', e.target.value)}>
+                        <SearchSelect id="ct-tax" className={inputClass} value={draft.tax_region} onChange={(e) => set('tax_region', e.target.value)} onCreate={createTaxRegion}>
                           <option value="">Not set</option>
                           {taxRegions.map((t) => (
                             <option key={t} value={t}>
                               {t}
                             </option>
                           ))}
-                        </select>
+                        </SearchSelect>
                       </Field>
                       <Field label="Preferred language" htmlFor="ct-lang">
-                        <select id="ct-lang" className={inputClass} value={draft.language} onChange={(e) => set('language', e.target.value)}>
+                        <SearchSelect id="ct-lang" className={inputClass} value={draft.language} onChange={(e) => set('language', e.target.value)} onCreate={createLanguage}>
                           <option value="">Not set</option>
                           {languages.map((t) => (
                             <option key={t} value={t}>
                               {t}
                             </option>
                           ))}
-                        </select>
+                        </SearchSelect>
                       </Field>
                     </div>
                     </Can>

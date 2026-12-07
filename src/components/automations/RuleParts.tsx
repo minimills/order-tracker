@@ -23,6 +23,7 @@ import {
   type TriggerDef,
 } from '../../lib/automations'
 import { stageLabel } from '../../lib/stages'
+import SearchSelect from '../SearchSelect'
 
 type Opt = { value: string; label: string }
 
@@ -69,14 +70,14 @@ export function TriggerSettings({ def, rule, choices, onChange, disabled }: { de
           <label htmlFor="tr-stage" className="mb-1 block text-sm font-medium text-slate-700">
             {def.key === 'service_call_status' ? 'New status' : 'To the stage'}
           </label>
-          <select id="tr-stage" className={`${narrowInputClass} min-w-48`} value={(cfg.stage_name as string) ?? ''} onChange={(e) => set('stage_name', e.target.value)} disabled={disabled}>
+          <SearchSelect id="tr-stage" className={`${narrowInputClass} min-w-48`} value={(cfg.stage_name as string) ?? ''} onChange={(e) => set('stage_name', e.target.value)} disabled={disabled}>
             <option value="">Any stage</option>
             {stageNames(choices, def.key === 'service_call_status' ? choices.boards.filter((b) => b.purpose === 'service').map((b) => b.id) : boards).map((s) => (
               <option key={s} value={s}>
                 {s}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </div>
       )}
       {conf.includes('label') && (
@@ -84,14 +85,14 @@ export function TriggerSettings({ def, rule, choices, onChange, disabled }: { de
           <label htmlFor="tr-label" className="mb-1 block text-sm font-medium text-slate-700">
             The label
           </label>
-          <select id="tr-label" className={`${narrowInputClass} min-w-48`} value={(cfg.label as string) ?? ''} onChange={(e) => set('label', e.target.value)} disabled={disabled}>
+          <SearchSelect id="tr-label" className={`${narrowInputClass} min-w-48`} value={(cfg.label as string) ?? ''} onChange={(e) => set('label', e.target.value)} disabled={disabled}>
             <option value="">Any label</option>
             {labelNames(choices, boards).map((s) => (
               <option key={s} value={s}>
                 {s}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </div>
       )}
       {conf.includes('days') && (
@@ -117,14 +118,14 @@ export function TriggerSettings({ def, rule, choices, onChange, disabled }: { de
           <label htmlFor="tr-ostage" className="mb-1 block text-sm font-medium text-slate-700">
             To the stage
           </label>
-          <select id="tr-ostage" className={`${narrowInputClass} min-w-48`} value={(cfg.stage as string) ?? ''} onChange={(e) => set('stage', e.target.value)} disabled={disabled}>
+          <SearchSelect id="tr-ostage" className={`${narrowInputClass} min-w-48`} value={(cfg.stage as string) ?? ''} onChange={(e) => set('stage', e.target.value)} disabled={disabled}>
             <option value="">Any stage</option>
             {choices.order_stages.map((s) => (
               <option key={s} value={s}>
                 {stageLabel(s)}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </div>
       )}
       {conf.includes('schedule') && (
@@ -133,11 +134,11 @@ export function TriggerSettings({ def, rule, choices, onChange, disabled }: { de
             <label htmlFor="tr-freq" className="mb-1 block text-sm font-medium text-slate-700">
               How often
             </label>
-            <select id="tr-freq" className={`${narrowInputClass} w-48`} value={(cfg.frequency as string) ?? 'daily'} onChange={(e) => set('frequency', e.target.value)} disabled={disabled}>
+            <SearchSelect id="tr-freq" className={`${narrowInputClass} w-48`} value={(cfg.frequency as string) ?? 'daily'} onChange={(e) => set('frequency', e.target.value)} disabled={disabled}>
               <option value="daily">Every day</option>
               <option value="weekdays">Every weekday (Monday to Friday)</option>
               <option value="weekly">On chosen days of the week</option>
-            </select>
+            </SearchSelect>
           </div>
           <div>
             <label htmlFor="tr-time" className="mb-1 block text-sm font-medium text-slate-700">
@@ -201,13 +202,13 @@ export function ConditionRow({
   const field = fields.find((f) => f.key === cond.field)
   if (!def) return <p className="text-sm text-red-700">This condition is not available to you. Remove it.</p>
   const opSelect = (ops: string[]) => (
-    <select aria-label="How" className={`${narrowInputClass} w-44`} value={cond.op ?? ops[0]} onChange={(e) => onChange({ ...cond, op: e.target.value })} disabled={disabled}>
+    <SearchSelect aria-label="How" className={`${narrowInputClass} w-44`} value={cond.op ?? ops[0]} onChange={(e) => onChange({ ...cond, op: e.target.value })} disabled={disabled}>
       {ops.map((o) => (
         <option key={o} value={o}>
           {OPS[o] ?? o}
         </option>
       ))}
-    </select>
+    </SearchSelect>
   )
   let body: ReactNode = null
   switch (def.input) {
@@ -222,10 +223,10 @@ export function ConditionRow({
       break
     case 'yes_no':
       body = (
-        <select aria-label="Is it" className={`${narrowInputClass} w-28`} value={cond.value === false ? 'no' : 'yes'} onChange={(e) => onChange({ ...cond, value: e.target.value === 'yes' })} disabled={disabled}>
+        <SearchSelect aria-label="Is it" className={`${narrowInputClass} w-28`} value={cond.value === false ? 'no' : 'yes'} onChange={(e) => onChange({ ...cond, value: e.target.value === 'yes' })} disabled={disabled}>
           <option value="yes">Yes</option>
           <option value="no">No</option>
-        </select>
+        </SearchSelect>
       )
       break
     case 'labels':
@@ -288,14 +289,14 @@ export function ConditionRow({
       const ops = (def.ops ?? []).filter((o) => (field?.type === 'text' ? o !== 'gt' && o !== 'lt' : o !== 'contains'))
       body = (
         <>
-          <select aria-label="Field" className={`${narrowInputClass} w-48`} value={cond.field ?? ''} onChange={(e) => onChange({ ...cond, field: e.target.value })} disabled={disabled}>
+          <SearchSelect aria-label="Field" className={`${narrowInputClass} w-48`} value={cond.field ?? ''} onChange={(e) => onChange({ ...cond, field: e.target.value })} disabled={disabled}>
             <option value="">Choose a field…</option>
             {fields.map((f) => (
               <option key={f.key} value={f.key}>
                 {f.label}
               </option>
             ))}
-          </select>
+          </SearchSelect>
           {opSelect(ops.length ? ops : ['equals'])}
           {cond.op !== 'is_empty' && cond.op !== 'is_not_empty' && (
             <input
@@ -340,22 +341,22 @@ export function TargetsEditor({ value, onChange, choices, subject, disabled }: {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        <select aria-label="Who" className={`${narrowInputClass} w-60`} value={kind} onChange={(e) => setKind(e.target.value)} disabled={disabled}>
+        <SearchSelect aria-label="Who" className={`${narrowInputClass} w-60`} value={kind} onChange={(e) => setKind(e.target.value)} disabled={disabled}>
           {kinds.map((k) => (
             <option key={k.value} value={k.value}>
               {k.label}
             </option>
           ))}
-        </select>
+        </SearchSelect>
         {['user', 'group', 'department'].includes(kind) ? (
-          <select aria-label="Which" className={`${narrowInputClass} min-w-48 flex-1`} value="" onChange={(e) => e.target.value && add({ type: kind, target: e.target.value })} disabled={disabled}>
+          <SearchSelect aria-label="Which" className={`${narrowInputClass} min-w-48 flex-1`} value="" onChange={(e) => e.target.value && add({ type: kind, target: e.target.value })} disabled={disabled}>
             <option value="">Select…</option>
             {list.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         ) : (
           <button type="button" className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50" onClick={() => add({ type: kind })} disabled={disabled}>
             Add
@@ -417,26 +418,26 @@ export function ActionRow({
   )
   const boardPicker = field(
     'Board',
-    <select id={`${id}-board`} className={`${narrowInputClass} min-w-48`} value={action.board_id ?? ''} onChange={(e) => set({ board_id: e.target.value, stage_id: undefined, stage_name: undefined })} disabled={disabled}>
+    <SearchSelect id={`${id}-board`} className={`${narrowInputClass} min-w-48`} value={action.board_id ?? ''} onChange={(e) => set({ board_id: e.target.value, stage_id: undefined, stage_name: undefined })} disabled={disabled}>
       <option value="">Choose a board…</option>
       {editable.map((b) => (
         <option key={b.id} value={b.id}>
           {b.name}
         </option>
       ))}
-    </select>,
+    </SearchSelect>,
     'board',
   )
   const stageOnTarget = field(
     'Stage',
-    <select id={`${id}-stage`} className={`${narrowInputClass} min-w-40`} value={action.stage_id ?? ''} onChange={(e) => set({ stage_id: e.target.value, stage_name: target?.stages.find((s) => s.id === e.target.value)?.name })} disabled={disabled || !target}>
+    <SearchSelect id={`${id}-stage`} className={`${narrowInputClass} min-w-40`} value={action.stage_id ?? ''} onChange={(e) => set({ stage_id: e.target.value, stage_name: target?.stages.find((s) => s.id === e.target.value)?.name })} disabled={disabled || !target}>
       <option value="">First stage</option>
       {(target?.stages ?? []).map((s) => (
         <option key={s.id} value={s.id}>
           {s.name}
         </option>
       ))}
-    </select>,
+    </SearchSelect>,
     'stage',
   )
   const text = (label: string, key: 'title' | 'message' | 'body' | 'description' | 'notes', grow = true, area = false) =>
@@ -462,7 +463,7 @@ export function ActionRow({
     case 'move_card':
       body = field(
         'To the stage',
-        <select
+        <SearchSelect
           id={`${id}-stage`}
           className={`${narrowInputClass} min-w-48`}
           value={action.stage === 'next' ? '__next' : (action.stage_name ?? '')}
@@ -476,7 +477,7 @@ export function ActionRow({
               {s}
             </option>
           ))}
-        </select>,
+        </SearchSelect>,
         'stage',
       )
       break
@@ -513,7 +514,7 @@ export function ActionRow({
     case 'unassign':
       body = field(
         'Person',
-        <select id={`${id}-person`} className={`${narrowInputClass} min-w-48`} value={action.person ?? ''} onChange={(e) => set({ person: e.target.value })} disabled={disabled}>
+        <SearchSelect id={`${id}-person`} className={`${narrowInputClass} min-w-48`} value={action.person ?? ''} onChange={(e) => set({ person: e.target.value })} disabled={disabled}>
           <option value="">Choose a person…</option>
           <option value="actor">The person who made the change</option>
           <option value="owner">Me (the owner)</option>
@@ -523,7 +524,7 @@ export function ActionRow({
               {p.name}
             </option>
           ))}
-        </select>,
+        </SearchSelect>,
         'person',
       )
       break
@@ -532,10 +533,10 @@ export function ActionRow({
         <>
           {field(
             'Due date',
-            <select id={`${id}-clear`} className={`${narrowInputClass} w-56`} value={action.clear ? 'clear' : 'days'} onChange={(e) => set({ clear: e.target.value === 'clear' })} disabled={disabled}>
+            <SearchSelect id={`${id}-clear`} className={`${narrowInputClass} w-56`} value={action.clear ? 'clear' : 'days'} onChange={(e) => set({ clear: e.target.value === 'clear' })} disabled={disabled}>
               <option value="days">A number of days from today</option>
               <option value="clear">No due date (clear it)</option>
-            </select>,
+            </SearchSelect>,
             'clear',
           )}
           {!action.clear && days('Days from today', 'days', '3')}
@@ -577,14 +578,14 @@ export function ActionRow({
     case 'change_order_stage':
       body = field(
         'New stage',
-        <select id={`${id}-ostage`} className={`${narrowInputClass} min-w-48`} value={action.stage ?? ''} onChange={(e) => set({ stage: e.target.value })} disabled={disabled}>
+        <SearchSelect id={`${id}-ostage`} className={`${narrowInputClass} min-w-48`} value={action.stage ?? ''} onChange={(e) => set({ stage: e.target.value })} disabled={disabled}>
           <option value="">Choose a stage…</option>
           {choices.order_stages.map((s) => (
             <option key={s} value={s}>
               {stageLabel(s)}
             </option>
           ))}
-        </select>,
+        </SearchSelect>,
         'ostage',
       )
       break
@@ -593,13 +594,13 @@ export function ActionRow({
         <>
           {field(
             'Send as',
-            <select id={`${id}-channel`} className={`${narrowInputClass} w-60`} value={action.channel ?? 'app'} onChange={(e) => set({ channel: e.target.value as Action['channel'] })} disabled={disabled}>
+            <SearchSelect id={`${id}-channel`} className={`${narrowInputClass} w-60`} value={action.channel ?? 'app'} onChange={(e) => set({ channel: e.target.value as Action['channel'] })} disabled={disabled}>
               {CHANNELS.map((c) => (
                 <option key={c.value} value={c.value}>
                   {c.label}
                 </option>
               ))}
-            </select>,
+            </SearchSelect>,
             'channel',
           )}
           <div className="w-full">
@@ -619,18 +620,18 @@ export function ActionRow({
           {text('Notice text', 'body', true, true)}
           {field(
             'Priority',
-            <select id={`${id}-priority`} className={`${narrowInputClass} w-36`} value={action.priority ?? 'normal'} onChange={(e) => set({ priority: e.target.value as Action['priority'] })} disabled={disabled}>
+            <SearchSelect id={`${id}-priority`} className={`${narrowInputClass} w-36`} value={action.priority ?? 'normal'} onChange={(e) => set({ priority: e.target.value as Action['priority'] })} disabled={disabled}>
               <option value="normal">Normal</option>
               <option value="important">Important</option>
-            </select>,
+            </SearchSelect>,
             'priority',
           )}
           {field(
             'For',
-            <select id={`${id}-audience`} className={`${narrowInputClass} w-56`} value={action.audience ?? (choices.can_post_everyone ? 'everyone' : 'departments')} onChange={(e) => set({ audience: e.target.value as Action['audience'] })} disabled={disabled}>
+            <SearchSelect id={`${id}-audience`} className={`${narrowInputClass} w-56`} value={action.audience ?? (choices.can_post_everyone ? 'everyone' : 'departments')} onChange={(e) => set({ audience: e.target.value as Action['audience'] })} disabled={disabled}>
               {choices.can_post_everyone && <option value="everyone">Everyone</option>}
               <option value="departments">Chosen departments</option>
-            </select>,
+            </SearchSelect>,
             'audience',
           )}
           {days('Show for days (optional)', 'show_days')}
@@ -653,7 +654,7 @@ export function ActionRow({
         <>
           {field(
             'Whose calendar',
-            <select id={`${id}-tech`} className={`${narrowInputClass} min-w-48`} value={action.tech ?? 'owner'} onChange={(e) => set({ tech: e.target.value })} disabled={disabled}>
+            <SearchSelect id={`${id}-tech`} className={`${narrowInputClass} min-w-48`} value={action.tech ?? 'owner'} onChange={(e) => set({ tech: e.target.value })} disabled={disabled}>
               <option value="owner">Mine</option>
               {choices.can_calendar_others && subject === 'time_off' && <option value="person">The person who is off</option>}
               {choices.can_calendar_others && <option value="technician">The order’s technician</option>}
@@ -663,27 +664,27 @@ export function ActionRow({
                     {p.name}
                   </option>
                 ))}
-            </select>,
+            </SearchSelect>,
             'tech',
           )}
           {field(
             'When',
-            <select id={`${id}-when`} className={`${narrowInputClass} w-60`} value={action.when ?? 'days'} onChange={(e) => set({ when: e.target.value as Action['when'] })} disabled={disabled}>
+            <SearchSelect id={`${id}-when`} className={`${narrowInputClass} w-60`} value={action.when ?? 'days'} onChange={(e) => set({ when: e.target.value as Action['when'] })} disabled={disabled}>
               <option value="days">A number of days from today</option>
               {subject !== 'none' && <option value="subject">The dates of what started it</option>}
-            </select>,
+            </SearchSelect>,
             'when',
           )}
           {(action.when ?? 'days') === 'days' && days('Days from today', 'days', '0')}
           {(action.when ?? 'days') === 'days' && days('Number of days', 'length', '1')}
           {field(
             'Kind',
-            <select id={`${id}-kind`} className={`${narrowInputClass} w-44`} value={action.kind ?? 'other'} onChange={(e) => set({ kind: e.target.value as Action['kind'] })} disabled={disabled}>
+            <SearchSelect id={`${id}-kind`} className={`${narrowInputClass} w-44`} value={action.kind ?? 'other'} onChange={(e) => set({ kind: e.target.value as Action['kind'] })} disabled={disabled}>
               <option value="other">Appointment</option>
               {choices.can_service && <option value="onsite">On-site day</option>}
               {choices.can_service && <option value="travel">Travel day</option>}
               {choices.can_service && <option value="training">Training</option>}
-            </select>,
+            </SearchSelect>,
             'kind',
           )}
           {text('Title', 'title')}

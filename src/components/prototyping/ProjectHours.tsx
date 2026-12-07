@@ -22,6 +22,7 @@ import { usePermissions } from '../../lib/permissions'
 import { hoursText, LEVEL, loadHours, sumHours, totalsBy, type HoursRow, type MyProject, type Project, type TeamMember } from '../../lib/prototyping'
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../SearchSelect'
 
 export default function ProjectHours({ project, level, team, tasks }: { project: Project; level: number; team: TeamMember[]; tasks: MyProject['tasks'] }) {
   const { session } = useAuth()
@@ -82,14 +83,14 @@ export default function ProjectHours({ project, level, team, tasks }: { project:
         {seesTeam && (
           <Can permission="prototyping.team_hours">
             <Field label="Person" htmlFor="ph-person">
-              <select id="ph-person" className={narrowInputClass} value={person} onChange={(e) => set('hperson', e.target.value || null)}>
+              <SearchSelect id="ph-person" className={narrowInputClass} value={person} onChange={(e) => set('hperson', e.target.value || null)}>
                 <option value="">Everyone</option>
                 {team.map((m) => (
                   <option key={m.user_email} value={m.user_email}>
                     {m.name}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </Field>
           </Can>
         )}

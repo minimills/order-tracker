@@ -62,7 +62,12 @@ export function snapshot(source: Element): HTMLElement {
       return
     }
     const value =
-      orig instanceof HTMLSelectElement ? (orig.selectedOptions[0]?.textContent ?? '') : (orig as HTMLInputElement | HTMLTextAreaElement).value
+      orig instanceof HTMLSelectElement
+        ? (orig.selectedOptions[0]?.textContent ?? '')
+        : orig.getAttribute('role') === 'combobox' && !(orig as HTMLInputElement).value
+          ? // A type-to-search dropdown (SearchSelect) on its empty choice shows that choice as the placeholder.
+            ((orig as HTMLInputElement).placeholder ?? '')
+          : (orig as HTMLInputElement | HTMLTextAreaElement).value
     if (!value.trim()) {
       el.remove()
       return

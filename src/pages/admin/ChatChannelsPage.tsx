@@ -7,6 +7,7 @@ import { chatTime, type Person } from '../../lib/chat'
 import { askText, confirmAction } from '../../lib/confirm'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
+import SearchSelect from '../../components/SearchSelect'
 
 type Channel = {
   id: string
@@ -182,7 +183,7 @@ export default function ChatChannelsPage() {
                   </p>
                 )}
                 <div className="flex gap-2">
-                  <select aria-label="Add a member" className={inputClass} value={adding} onChange={(e) => setAdding(e.target.value)}>
+                  <SearchSelect aria-label="Add a member" className={inputClass} value={adding} onChange={(e) => setAdding(e.target.value)}>
                     <option value="">Add a person…</option>
                     {people
                       .filter((p) => !members.some((m) => m.email === p.email && !m.removed))
@@ -191,7 +192,7 @@ export default function ChatChannelsPage() {
                           {p.name}
                         </option>
                       ))}
-                  </select>
+                  </SearchSelect>
                   <button
                     type="button"
                     className={secondaryButtonClass}

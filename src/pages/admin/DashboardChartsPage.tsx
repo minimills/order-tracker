@@ -8,6 +8,7 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { HEALTH_DEFAULTS, HEALTH_DIRECTIONS, healthFor, healthValueText, healthWidgets, healthWords, type Health } from '../../lib/widgets'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../../components/SearchSelect'
 
 const GAUGES = CHARTS.filter((c) => c.types.includes('gauge_targets'))
 const blank: Target = { good: 'low', green: 0, amber: 0, max: 100 }
@@ -88,10 +89,10 @@ export default function DashboardChartsPage() {
                     {t ? (
                       <>
                         <td className="px-3 py-2">
-                          <select aria-label={`Good direction for ${c.title}`} className={`${inputClass} min-w-28`} value={t.good} onChange={(e) => set(c.key, { good: e.target.value as 'low' | 'high' })}>
+                          <SearchSelect aria-label={`Good direction for ${c.title}`} className={`${inputClass} min-w-28`} value={t.good} onChange={(e) => set(c.key, { good: e.target.value as 'low' | 'high' })}>
                             <option value="low">Low</option>
                             <option value="high">High</option>
-                          </select>
+                          </SearchSelect>
                         </td>
                         {(['green', 'amber', 'max'] as const).map((k) => (
                           <td key={k} className="px-3 py-2">
@@ -144,13 +145,13 @@ export default function DashboardChartsPage() {
                       <span className="block text-xs text-slate-500">{healthValueText(w.key)}</span>
                     </td>
                     <td className="px-3 py-2">
-                      <select aria-label={`Direction for ${w.title}`} className={`${inputClass} min-w-44`} value={h.direction} onChange={(e) => setHealth(w.key, { ...h, direction: e.target.value as Health['direction'] })}>
+                      <SearchSelect aria-label={`Direction for ${w.title}`} className={`${inputClass} min-w-44`} value={h.direction} onChange={(e) => setHealth(w.key, { ...h, direction: e.target.value as Health['direction'] })}>
                         {HEALTH_DIRECTIONS.map((d) => (
                           <option key={d.value} value={d.value}>
                             {d.label}
                           </option>
                         ))}
-                      </select>
+                      </SearchSelect>
                     </td>
                     {(['good', 'bad'] as const).map((k) => (
                       <td key={k} className="px-3 py-2">

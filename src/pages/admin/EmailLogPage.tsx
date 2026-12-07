@@ -10,6 +10,7 @@ import { callFunction } from '../../lib/edgeFunction'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import PrintButton from '../../components/print/PrintButton'
+import SearchSelect from '../../components/SearchSelect'
 
 type LogRow = {
   id: string
@@ -73,11 +74,11 @@ export default function EmailLogPage() {
       >Every email the Order Tracker has sent, newest first.</AdminPageHeader>
       <div className="flex flex-wrap gap-2">
         <input aria-label="Search" className={`${narrowInputClass} w-72`} placeholder="Search by recipient or subject" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select aria-label="Status" className={`${narrowInputClass} w-40`} value={status} onChange={(e) => setStatus(e.target.value)}>
+        <SearchSelect aria-label="Status" className={`${narrowInputClass} w-40`} value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All statuses</option>
           <option value="sent">Sent</option>
           <option value="failed">Failed</option>
-        </select>
+        </SearchSelect>
       </div>
       <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
         <table className="min-w-full text-sm">

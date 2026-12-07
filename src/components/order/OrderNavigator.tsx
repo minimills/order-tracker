@@ -6,6 +6,7 @@ import { stageLabel, useStageLabels } from '../../lib/stages'
 import { supabase } from '../../lib/supabase'
 import { STAGES } from '../../lib/types'
 import { narrowInputClass } from '../form'
+import SearchSelect from '../SearchSelect'
 
 const small = 'rounded-md border border-slate-300 bg-white px-2.5 py-1 text-sm hover:bg-slate-50 disabled:opacity-40'
 
@@ -68,7 +69,7 @@ export default function OrderNavigator({ orderId }: { orderId: string }) {
       <button type="button" className={small} disabled={!next} title={next ? text(next) : undefined} onClick={() => go(next)} aria-label="Next order">
         Next →
       </button>
-      <select
+      <SearchSelect
         aria-label="Go to an order"
         className={`${narrowInputClass} w-64 max-w-full py-1`}
         value=""
@@ -87,7 +88,7 @@ export default function OrderNavigator({ orderId }: { orderId: string }) {
             </optgroup>
           ) : null
         })}
-      </select>
+      </SearchSelect>
     </div>
   )
 }

@@ -9,6 +9,7 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { useDepartments } from '../../lib/useDepartments'
 import { loadSetting } from '../../lib/useSchedule'
+import SearchSelect from '../../components/SearchSelect'
 
 type TemplateStage = { id: string; name: string; step: string; department_id: string | null; sort_order: number; archived: boolean }
 type Settings = { office_department_id: string | null; colour: string; share_level: 'view' | 'edit' | 'manage' }
@@ -128,7 +129,7 @@ export default function ProductionPage() {
             return (
               <li key={s.id} className={`grid gap-2 px-4 py-3 text-sm xl:grid-cols-[1fr_14rem_16rem_auto] xl:items-center ${s.archived ? 'bg-slate-50 text-slate-400' : ''}`}>
                 <span className="font-medium">{s.name}</span>
-                <select
+                <SearchSelect
                   aria-label={`Department for ${s.name}`}
                   className={inputClass}
                   value={s.department_id ?? ''}
@@ -141,14 +142,14 @@ export default function ProductionPage() {
                       {d.name}
                     </option>
                   ))}
-                </select>
-                <select aria-label={`What ${s.name} means`} className={inputClass} value={s.step} disabled={s.archived} onChange={(e) => update(s, { step: e.target.value })}>
+                </SearchSelect>
+                <SearchSelect aria-label={`What ${s.name} means`} className={inputClass} value={s.step} disabled={s.archived} onChange={(e) => update(s, { step: e.target.value })}>
                   {STAGE_STEPS.map((x) => (
                     <option key={x.step} value={x.step}>
                       {x.label}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
                 {s.archived ? (
                   <button type="button" className="justify-self-start text-xs underline" onClick={() => update(s, { archived: false })}>
                     Restore
@@ -197,7 +198,7 @@ export default function ProductionPage() {
       <section className="space-y-4 rounded-lg border border-slate-200 bg-white p-4">
         <h2 className="font-semibold">Board Settings</h2>
         <Field label="Office department" htmlFor="prod-office" hint="Can manage every production board and is notified when a deadline is missed.">
-          <select
+          <SearchSelect
             id="prod-office"
             className={inputClass}
             value={settings.office_department_id ?? ''}
@@ -209,14 +210,14 @@ export default function ProductionPage() {
                 {d.name}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         <Field label="What the stage departments may do on the board" htmlFor="prod-level">
-          <select id="prod-level" className={inputClass} value={settings.share_level} onChange={(e) => setSettings({ ...settings, share_level: e.target.value as Settings['share_level'] })}>
+          <SearchSelect id="prod-level" className={inputClass} value={settings.share_level} onChange={(e) => setSettings({ ...settings, share_level: e.target.value as Settings['share_level'] })}>
             <option value="view">View only</option>
             <option value="edit">Edit cards (move, Start / Finish, mark items complete)</option>
             <option value="manage">Manage (also settings and sharing)</option>
-          </select>
+          </SearchSelect>
         </Field>
         <Field label="Board colour" htmlFor="prod-colour">
           <ColourPicker colours={COLOURS} value={settings.colour} onChange={(colour) => setSettings({ ...settings, colour })} label="Board colour" />

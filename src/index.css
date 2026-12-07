@@ -13,7 +13,35 @@ body {
   @apply bg-slate-50 text-slate-900 antialiased;
 }
 
+/* The type-to-search dropdown (components/SearchSelect): a text box with a ▾ at the right. */
+.search-select {
+  padding-right: 1.75rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%2364748b'%3E%3Cpath d='M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.5rem center;
+  background-size: 1rem 1rem;
+  text-overflow: ellipsis;
+}
+.search-select:not(:disabled) {
+  cursor: pointer;
+}
+.search-select:focus {
+  cursor: text;
+}
+@media print {
+  .search-select {
+    background-image: none;
+  }
+}
+
 /* Notes with formatting (RichText / RichTextEditor). */
+.rich-text mark {
+  border-radius: 0.15em;
+  padding: 0 0.05em;
+}
+html.dark .rich-text mark {
+  color: #0f172a;
+}
 .rich-text h2 {
   font-size: 1.15rem;
   font-weight: 700;

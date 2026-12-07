@@ -6,6 +6,7 @@ import { Modal, buttonClass, inputClass, secondaryButtonClass } from '../form'
 import { ACTION_STATUS, testAutomation, testSubjects, type Rule, type TestResult } from '../../lib/automations'
 import { friendlyError } from '../../lib/format'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../SearchSelect'
 
 const TONE: Record<string, string> = { ok: 'text-green-800', skipped: 'text-amber-800', failed: 'text-red-700' }
 
@@ -84,13 +85,13 @@ export default function TestDialog({ automation, rule, onClose }: { automation?:
           <label htmlFor="test-subject" className="mb-1 block text-sm font-medium text-slate-700">
             Test it on
           </label>
-          <select id="test-subject" className={inputClass} value={subject} onChange={(e) => setSubject(e.target.value)}>
+          <SearchSelect id="test-subject" className={inputClass} value={subject} onChange={(e) => setSubject(e.target.value)}>
             {subjects.map((s) => (
               <option key={s.id ?? 'now'} value={s.id ?? ''}>
                 {s.title}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </div>
       )}
       {subjects && subjects.length === 0 && <p className="mt-3 text-sm text-slate-500">There is nothing yet that this automation could be tested on.</p>}

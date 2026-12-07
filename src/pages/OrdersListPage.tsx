@@ -17,6 +17,7 @@ import { serviceDates, useServiceInfo, type ServiceInfo } from '../lib/service'
 import { useOptionList } from '../lib/useOptionList'
 import SerialNumber from '../components/SerialNumber'
 import PrintButton from '../components/print/PrintButton'
+import SearchSelect from '../components/SearchSelect'
 
 type Value = string | number | null
 /** An order, with its on-site training plan when a service column is shown. */
@@ -518,7 +519,7 @@ export default function OrdersListPage() {
             />
           </Can>
           <Can permission="orders.list.filter.stage">
-            <select aria-label="Stage" className={inputClass} value={stage} onChange={(e) => setFilter('stage', e.target.value)}>
+            <SearchSelect aria-label="Stage" className={inputClass} value={stage} onChange={(e) => setFilter('stage', e.target.value)}>
               <option value="open">Open orders</option>
               <option value="all">All stages</option>
               {STAGES.map((s) => (
@@ -526,27 +527,27 @@ export default function OrdersListPage() {
                   {stageLabel(s)}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Can>
           <Can permission="orders.list.filter.voltage">
-            <select aria-label="Voltage" className={inputClass} value={voltage} onChange={(e) => setFilter('voltage', e.target.value)}>
+            <SearchSelect aria-label="Voltage" className={inputClass} value={voltage} onChange={(e) => setFilter('voltage', e.target.value)}>
               <option value="">Any voltage</option>
               {voltageChoices.map((v) => (
                 <option key={v} value={v}>
                   {v}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Can>
           <Can permission="orders.list.filter.payment">
-            <select aria-label="Payment" className={inputClass} value={payment} onChange={(e) => setFilter('payment', e.target.value)}>
+            <SearchSelect aria-label="Payment" className={inputClass} value={payment} onChange={(e) => setFilter('payment', e.target.value)}>
               <option value="">Any payment status</option>
               {PAYMENT_STATUSES.map((s) => (
                 <option key={s} value={s}>
                   {s}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Can>
           <Can anyOf={MORE_KEYS}>
             <button type="button" className={`${secondaryButtonClass} whitespace-nowrap`} onClick={() => setMore(!more)} aria-expanded={more}>
@@ -592,24 +593,24 @@ export default function OrdersListPage() {
               <Can permission="orders.list.filter.currency">
                 <fieldset>
                   <legend className="mb-1 font-medium">Currency</legend>
-                  <select aria-label="Currency" className={inputClass} value={currency} onChange={(e) => setFilter('currency', e.target.value)}>
+                  <SearchSelect aria-label="Currency" className={inputClass} value={currency} onChange={(e) => setFilter('currency', e.target.value)}>
                     <option value="">Any currency</option>
                     {currencies.map((c) => (
                       <option key={c} value={c}>
                         {c}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </fieldset>
               </Can>
               <Can permission="orders.list.filter.training">
                 <fieldset>
                   <legend className="mb-1 font-medium">On-site training</legend>
-                  <select aria-label="On-site training" className={inputClass} value={training} onChange={(e) => setFilter('training', e.target.value)}>
+                  <SearchSelect aria-label="On-site training" className={inputClass} value={training} onChange={(e) => setFilter('training', e.target.value)}>
                     <option value="">Any</option>
                     <option value="yes">Training needed</option>
                     <option value="no">No training</option>
-                  </select>
+                  </SearchSelect>
                 </fieldset>
               </Can>
               <Can permission="orders.list.filter.checkboxes">

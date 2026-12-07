@@ -31,6 +31,7 @@ import { friendlyError } from '../lib/format'
 import { useStageLabels } from '../lib/stages'
 import { ACTION } from '../lib/wording'
 import { Badges } from './AutomationsPage'
+import SearchSelect from '../components/SearchSelect'
 
 /** /automations/new (optionally ?template=&board=) and /automations/:id (?tab=log). */
 export default function AutomationEditorPage() {
@@ -256,7 +257,7 @@ export default function AutomationEditorPage() {
                 <label htmlFor="au-scope" className="mb-1 block text-sm font-medium text-slate-700">
                   Who sees it
                 </label>
-                <select
+                <SearchSelect
                   id="au-scope"
                   className={`${narrowInputClass} w-full max-w-xl`}
                   value={rule.scope === 'board' ? (rule.board_id ?? '') : ''}
@@ -269,7 +270,7 @@ export default function AutomationEditorPage() {
                       Board automation: everyone on {b.name} (runs only for cards on this board)
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </div>
             )}
           </Section>
@@ -278,7 +279,7 @@ export default function AutomationEditorPage() {
             <label htmlFor="au-trigger" className="mb-1 block text-sm font-medium text-slate-700">
               What starts it
             </label>
-            <select
+            <SearchSelect
               id="au-trigger"
               className={`${narrowInputClass} w-full max-w-xl`}
               value={rule.trigger_key}
@@ -297,7 +298,7 @@ export default function AutomationEditorPage() {
                     ))}
                 </optgroup>
               ))}
-            </select>
+            </SearchSelect>
             {rule.trigger_key && !trigger && <p className="mt-1 text-sm text-red-700">The owner no longer has access to what starts this automation.</p>}
             {trigger && <TriggerSettings def={trigger} rule={rule} choices={choices} onChange={(c) => change({ trigger_config: c })} disabled={readOnly} />}
             {trigger?.timed && <p className="mt-2 text-xs text-slate-500">Checked every minute. Each card or payment starts it once for each due date.</p>}
@@ -307,10 +308,10 @@ export default function AutomationEditorPage() {
             title="If (optional)"
             aside={
               rule.conditions.length > 1 && (
-                <select aria-label="Match" className={`${narrowInputClass} w-56`} value={rule.match} onChange={(e) => change({ match: e.target.value as Rule['match'] })} disabled={readOnly}>
+                <SearchSelect aria-label="Match" className={`${narrowInputClass} w-56`} value={rule.match} onChange={(e) => change({ match: e.target.value as Rule['match'] })} disabled={readOnly}>
                   <option value="all">All conditions are true</option>
                   <option value="any">Any one condition is true</option>
-                </select>
+                </SearchSelect>
               )
             }
           >
@@ -328,7 +329,7 @@ export default function AutomationEditorPage() {
               ))}
             </ul>
             {!readOnly && trigger && (
-              <select
+              <SearchSelect
                 aria-label="Add a condition"
                 className={`${narrowInputClass} mt-3 w-full max-w-md`}
                 value=""
@@ -340,7 +341,7 @@ export default function AutomationEditorPage() {
                     {c.label}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             )}
           </Section>
 
@@ -368,7 +369,7 @@ export default function AutomationEditorPage() {
               ))}
             </ol>
             {!readOnly && trigger && rule.actions.length < cat.settings.max_actions_per_rule && (
-              <select aria-label="Add an action" className={`${narrowInputClass} mt-3 w-full max-w-md`} value="" onChange={(e) => e.target.value && change({ actions: [...rule.actions, { type: e.target.value }] })}>
+              <SearchSelect aria-label="Add an action" className={`${narrowInputClass} mt-3 w-full max-w-md`} value="" onChange={(e) => e.target.value && change({ actions: [...rule.actions, { type: e.target.value }] })}>
                 <option value="">+ Add an action…</option>
                 {actionGroups.map((g) => (
                   <optgroup key={g} label={g}>
@@ -381,7 +382,7 @@ export default function AutomationEditorPage() {
                       ))}
                   </optgroup>
                 ))}
-              </select>
+              </SearchSelect>
             )}
             <p className="mt-3 text-xs text-slate-500">
               Text can include {cat.placeholders.map((p) => `{${p}}`).join(' ')}. They are filled in when the automation runs, for example “Order {'{order_number}'} – {'{customer}'}”.

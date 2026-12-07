@@ -15,6 +15,7 @@ import { usePermissions } from '../lib/permissions'
 import { supabase } from '../lib/supabase'
 import { useOptionList } from '../lib/useOptionList'
 import { ACTION } from '../lib/wording'
+import SearchSelect from '../components/SearchSelect'
 
 type Job = {
   id: string
@@ -83,7 +84,7 @@ export default function RefurbPage() {
   const [labour, setLabour] = useState<Labour[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const conditions = useOptionList('machine_condition').options
+  const { options: conditions, create: createCondition } = useOptionList('machine_condition')
   const [note, setNote] = useState({ stage_id: '', work_date: todayISO(), note: '' })
   const [part, setPart] = useState({ part: '', quantity: '1', unit_cost: '', old_part: 'scrapped', stage_name: '' })
   const [cost, setCost] = useState({ description: '', supplier: '', amount: '', cost_date: todayISO() })
@@ -261,17 +262,17 @@ export default function RefurbPage() {
               <div key={w} className="space-y-1">
                 <label className="flex items-center gap-2">
                   <span className="w-16">{w === 'before' ? 'Before' : 'After'}</span>
-                  <select
+                  <SearchSelect
                     className={`${narrowInputClass} flex-1`}
                     disabled={!open || !can('refurb', 'edit')}
                     value={cond[`condition_${w}`]}
                     onChange={(e) => setCond({ ...cond, [`condition_${w}`]: e.target.value })}
-                  >
+                   onCreate={createCondition}>
                     <option value="">Not recorded</option>
                     {conditions.map((c) => (
                       <option key={c}>{c}</option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </label>
                 <textarea
                   aria-label={`Condition notes ${w}`}
@@ -344,14 +345,14 @@ export default function RefurbPage() {
           {open && (
             <Can permission="refurb" level="edit">
               <div className="mt-3 grid gap-2 sm:grid-cols-[12rem_10rem_1fr_auto]" data-print="hide">
-                <select aria-label="Stage" className={narrowInputClass} value={note.stage_id} onChange={(e) => setNote({ ...note, stage_id: e.target.value })}>
+                <SearchSelect aria-label="Stage" className={narrowInputClass} value={note.stage_id} onChange={(e) => setNote({ ...note, stage_id: e.target.value })}>
                   <option value="">General</option>
                   {info.stages.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
                 <input aria-label="Date" type="date" className={narrowInputClass} value={note.work_date} onChange={(e) => setNote({ ...note, work_date: e.target.value })} />
                 <input aria-label="What was done" className={narrowInputClass} placeholder="What was done" value={note.note} onChange={(e) => setNote({ ...note, note: e.target.value })} />
                 <button
@@ -424,19 +425,19 @@ export default function RefurbPage() {
                 <Can permission="refurb.costs">
                   <input aria-label="Unit cost (CAD)" inputMode="decimal" placeholder="Unit cost" className={`${narrowInputClass} w-28`} value={part.unit_cost} onChange={(e) => setPart({ ...part, unit_cost: e.target.value })} />
                 </Can>
-                <select aria-label="Old part" className={narrowInputClass} value={part.old_part} onChange={(e) => setPart({ ...part, old_part: e.target.value })}>
+                <SearchSelect aria-label="Old part" className={narrowInputClass} value={part.old_part} onChange={(e) => setPart({ ...part, old_part: e.target.value })}>
                   {Object.entries(OLD_PART_LABEL).map(([k, v]) => (
                     <option key={k} value={k}>
                       {v}
                     </option>
                   ))}
-                </select>
-                <select aria-label="Stage" className={narrowInputClass} value={part.stage_name} onChange={(e) => setPart({ ...part, stage_name: e.target.value })}>
+                </SearchSelect>
+                <SearchSelect aria-label="Stage" className={narrowInputClass} value={part.stage_name} onChange={(e) => setPart({ ...part, stage_name: e.target.value })}>
                   <option value="">Stage</option>
                   {info.stages.map((s) => (
                     <option key={s.id}>{s.name}</option>
                   ))}
-                </select>
+                </SearchSelect>
                 <button
                   type="button"
                   className={buttonClass}

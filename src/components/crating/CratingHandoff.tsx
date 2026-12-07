@@ -8,6 +8,7 @@ import { inputClass, Section } from '../form'
 import { activityTime } from '../../lib/activity'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
+import SearchSelect from '../SearchSelect'
 
 type Status = {
   crating: boolean
@@ -72,7 +73,7 @@ export default function CratingHandoff({ orderId, version }: { orderId: string; 
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-slate-600">Crated by</span>
           <Can permission="crating.assign" level="edit" fallback={<span className="font-medium">{s.assignee_name ?? 'Nobody assigned'}</span>}>
-            <select aria-label="Person who crates this order" className={`${inputClass} w-56`} value={s.assignee ?? ''} onChange={(e) => assign(e.target.value)}>
+            <SearchSelect aria-label="Person who crates this order" className={`${inputClass} w-56`} value={s.assignee ?? ''} onChange={(e) => assign(e.target.value)}>
               <option value="">Nobody assigned</option>
               {s.assignee && !people.some((p) => p.email === s.assignee) && <option value={s.assignee}>{s.assignee_name ?? s.assignee}</option>}
               {people.map((p) => (
@@ -80,7 +81,7 @@ export default function CratingHandoff({ orderId, version }: { orderId: string; 
                   {p.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Can>
         </div>
 

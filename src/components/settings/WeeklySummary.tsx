@@ -5,6 +5,7 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import Can from '../Can'
 import { narrowInputClass, secondaryButtonClass, Switch } from '../form'
+import SearchSelect from '../SearchSelect'
 
 type Block = { key: string; title: string; description: string; allowed: boolean }
 type Data = {
@@ -88,13 +89,13 @@ export default function WeeklySummary() {
           <div className="flex flex-wrap items-end gap-3">
             <label>
               <span className="mb-1 block text-slate-600">Day</span>
-              <select className={`${narrowInputClass} w-36`} value={s.weekday} onChange={(e) => save({ weekday: Number(e.target.value) })}>
+              <SearchSelect className={`${narrowInputClass} w-36`} value={s.weekday} onChange={(e) => save({ weekday: Number(e.target.value) })}>
                 {DAYS.map((x, i) => (
                   <option key={x} value={i + 1}>
                     {x}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </label>
             <label>
               <span className="mb-1 block text-slate-600">Time (Halifax)</span>

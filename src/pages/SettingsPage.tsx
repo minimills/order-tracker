@@ -19,6 +19,7 @@ import { startPageChoices } from '../lib/permissions/nav'
 import { usePreferences } from '../lib/preferences'
 import { supabase } from '../lib/supabase'
 import { THEMES, type Theme } from '../lib/theme'
+import SearchSelect from '../components/SearchSelect'
 
 const THEME_ICON: Record<Theme, IconName> = { light: 'sun', dark: 'moon', system: 'monitor', glass: 'glass' }
 /** A settings card. The cards stack in as many columns as fit (masonry), each only as tall as its content, so there are no gaps. */
@@ -168,7 +169,7 @@ export default function SettingsPage() {
             <section className={card} data-setting="start-page">
               <h2 className="mb-2 font-semibold">Start Page</h2>
               <p className="mb-2 text-slate-600">The page that opens after you sign in.</p>
-              <select
+              <SearchSelect
                 aria-label="Start page"
                 className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
                 value={startPage ?? ''}
@@ -180,7 +181,7 @@ export default function SettingsPage() {
                     {p.label}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </section>
           </Can>
 

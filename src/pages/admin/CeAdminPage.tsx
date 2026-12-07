@@ -11,6 +11,7 @@ import { useCompany } from '../../lib/company'
 import { showDate, todayISO } from '../../lib/dates'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
+import SearchSelect from '../../components/SearchSelect'
 
 type Template = { id: string; key: 'ce_ec' | 'ce_eu'; name: string; title: string; part1: string; part2: string }
 
@@ -211,7 +212,7 @@ export default function CeAdminPage() {
               <RichTextEditor key={`${t.key}-2-${version}`} label="Closing words" value={t.part2} onChange={(part2) => update({ part2 })} />
             </div>
             <div className="flex flex-wrap justify-end gap-2">
-              <select
+              <SearchSelect
                 aria-label="Machine to preview with"
                 className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm"
                 value={previewMachine}
@@ -223,7 +224,7 @@ export default function CeAdminPage() {
                     {m.machine_type} {m.serial_number}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
               <button type="button" className={secondaryButtonClass} disabled={!previewMachine} onClick={() => preview(kind)}>
                 Preview for This Machine
               </button>

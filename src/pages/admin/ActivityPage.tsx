@@ -10,6 +10,7 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import Can from '../../components/Can'
 import PrintButton from '../../components/print/PrintButton'
+import SearchSelect from '../../components/SearchSelect'
 
 type Entry = ActivityEntry & { order_id: string | null }
 
@@ -152,7 +153,7 @@ export default function ActivityPage() {
         }}
       >
         <Field label="Person" htmlFor="ac-person">
-          <select id="ac-person" className={inputClass} value={person} onChange={(e) => setPerson(e.target.value)}>
+          <SearchSelect id="ac-person" className={inputClass} value={person} onChange={(e) => setPerson(e.target.value)}>
             <option value="">Everyone</option>
             {people.map((p) => (
               <option key={p} value={p}>
@@ -160,29 +161,29 @@ export default function ActivityPage() {
               </option>
             ))}
             <option value="__auto">Automatic / database</option>
-          </select>
+          </SearchSelect>
         </Field>
         <Field label="Order #" htmlFor="ac-order">
           <input id="ac-order" className={inputClass} placeholder="for example 76" value={orderCode} onChange={(e) => setOrderCode(e.target.value)} />
         </Field>
         <Field label="Area" htmlFor="ac-area">
-          <select id="ac-area" className={inputClass} value={area} onChange={(e) => setArea(e.target.value)}>
+          <SearchSelect id="ac-area" className={inputClass} value={area} onChange={(e) => setArea(e.target.value)}>
             {AREAS.map((a) => (
               <option key={a.value} value={a.value}>
                 {a.label}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         <Field label="Department" htmlFor="ac-dept">
-          <select id="ac-dept" className={inputClass} value={department} onChange={(e) => setDepartment(e.target.value)}>
+          <SearchSelect id="ac-dept" className={inputClass} value={department} onChange={(e) => setDepartment(e.target.value)}>
             <option value="">All departments</option>
             {departmentNames.map((n) => (
               <option key={n} value={n}>
                 {n}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         <Field label="From" htmlFor="ac-from">
           <input id="ac-from" type="date" className={inputClass} value={from} onChange={(e) => setFrom(e.target.value)} />

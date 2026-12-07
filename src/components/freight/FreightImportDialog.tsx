@@ -7,6 +7,7 @@ import { readImport, type ImportRow } from '../../lib/freight'
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
 import { buttonClass, Modal, secondaryButtonClass } from '../form'
+import SearchSelect from '../SearchSelect'
 
 type OrderRef = { id: string; order_code: string; invoice_number: string | null; quote_number: string | null; customer_name: string | null }
 const same = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -132,7 +133,7 @@ export default function FreightImportDialog({ onClose, onDone }: { onClose: () =
                       <td className="px-2 py-1">{r.carrier || '—'}</td>
                       <td className="px-2 py-1 text-right whitespace-nowrap tabular-nums">{formatMoney(Number(r.invoiceTotal) || 0, 'CAD')}</td>
                       <td className="px-2 py-1">
-                        <select
+                        <SearchSelect
                           aria-label={`Order for ${r.customerName || 'record'} ${r.invoiceNumber || ''}`}
                           className="w-44 rounded border border-slate-300 bg-white px-1 py-0.5"
                           value={r.order_id ?? ''}
@@ -144,7 +145,7 @@ export default function FreightImportDialog({ onClose, onDone }: { onClose: () =
                               {o.order_code} · {o.customer_name ?? ''}
                             </option>
                           ))}
-                        </select>
+                        </SearchSelect>
                       </td>
                     </tr>
                   ))}

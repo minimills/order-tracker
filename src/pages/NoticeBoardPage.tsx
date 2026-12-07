@@ -30,6 +30,7 @@ import { usePermissions } from '../lib/permissions'
 import { supabase } from '../lib/supabase'
 import { useOptionList } from '../lib/useOptionList'
 import PrintButton from '../components/print/PrintButton'
+import SearchSelect from '../components/SearchSelect'
 
 const EMPTY: BoardData = { notices: [], audience: [], reads: [], reactions: [], comments: [] }
 
@@ -276,22 +277,22 @@ export default function NoticeBoardPage() {
                       onChange={(e) => set({ q: e.target.value || null })}
                     />
                   </label>
-                  <select aria-label="Category" className={`${narrowInputClass} w-40`} value={cat} onChange={(e) => set({ cat: e.target.value || null })}>
+                  <SearchSelect aria-label="Category" className={`${narrowInputClass} w-40`} value={cat} onChange={(e) => set({ cat: e.target.value || null })}>
                     <option value="">All categories</option>
                     {categories.options.map((c) => (
                       <option key={c} value={c}>
                         {c}
                       </option>
                     ))}
-                  </select>
-                  <select aria-label="Priority" className={`${narrowInputClass} w-36`} value={pri} onChange={(e) => set({ pri: e.target.value || null })}>
+                  </SearchSelect>
+                  <SearchSelect aria-label="Priority" className={`${narrowInputClass} w-36`} value={pri} onChange={(e) => set({ pri: e.target.value || null })}>
                     <option value="">All priorities</option>
                     {(Object.keys(PRIORITY) as Priority[]).map((p) => (
                       <option key={p} value={p}>
                         {PRIORITY[p].label}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                   <label className="flex items-center gap-1.5 text-sm">
                     <input type="checkbox" className="h-4 w-4" checked={mine} onChange={(e) => set({ mydept: e.target.checked ? '1' : null })} />
                     For my department

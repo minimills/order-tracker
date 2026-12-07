@@ -5,6 +5,7 @@ import { formatMoney } from '../../../lib/format'
 import { NOT_A_MACHINE, type DraftMachine, type DraftOrder, type Msg } from '../../../lib/sheetImport/types'
 import type { CheckedOrder, ImportType } from '../../../lib/sheetImport/validate'
 import Icon from '../../Icon'
+import SearchSelect from '../../SearchSelect'
 
 const CREATE = '__create'
 
@@ -97,37 +98,37 @@ export default function OrderPreview({ checked: c, types, options, onOrder, onMa
           {field('actual', 'Actual ship', 'date')}
           <label className="flex flex-col text-xs text-slate-600">
             Voltage
-            <select className={`${small} w-28`} value={c.voltage ?? ''} onChange={(e) => onOrder({ voltage: e.target.value })}>
+            <SearchSelect className={`${small} w-28`} value={c.voltage ?? ''} onChange={(e) => onOrder({ voltage: e.target.value })}>
               {!c.voltage && <option value="">(keep)</option>}
               {options.voltage.map((o) => (
                 <option key={o}>{o}</option>
               ))}
-            </select>
+            </SearchSelect>
           </label>
           <label className="flex flex-col text-xs text-slate-600">
             Delivery
-            <select className={`${small} w-36`} value={d.delivery} onChange={(e) => onOrder({ delivery: e.target.value })}>
+            <SearchSelect className={`${small} w-36`} value={d.delivery} onChange={(e) => onOrder({ delivery: e.target.value })}>
               <option value="">From notes ({c.delivery ?? '—'})</option>
               {options.delivery_equipment.map((o) => (
                 <option key={o}>{o}</option>
               ))}
-            </select>
+            </SearchSelect>
           </label>
           <label className="flex flex-col text-xs text-slate-600">
             Freight
-            <select className={`${small} w-36`} value={d.freight} onChange={(e) => onOrder({ freight: e.target.value })}>
+            <SearchSelect className={`${small} w-36`} value={d.freight} onChange={(e) => onOrder({ freight: e.target.value })}>
               <option value="">From notes ({c.freight ?? '—'})</option>
               {options.freight_type.map((o) => (
                 <option key={o}>{o}</option>
               ))}
-            </select>
+            </SearchSelect>
           </label>
           <label className="flex flex-col text-xs text-slate-600">
             Currency
-            <select className={`${small} w-20`} value={d.currency || 'CAD'} onChange={(e) => onOrder({ currency: e.target.value })}>
+            <SearchSelect className={`${small} w-20`} value={d.currency || 'CAD'} onChange={(e) => onOrder({ currency: e.target.value })}>
               <option>CAD</option>
               <option>USD</option>
-            </select>
+            </SearchSelect>
           </label>
           {field('notes', 'Notes', 'text', 'w-72')}
           {field('total', 'Order total', 'text', 'w-28')}
@@ -176,7 +177,7 @@ export default function OrderPreview({ checked: c, types, options, onOrder, onMa
                     <td className="py-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="min-w-28">{dm.name}</span>
-                        <select
+                        <SearchSelect
                           aria-label={`Machine type for row ${dm.row}`}
                           className={`${small} max-w-52`}
                           value={selectValue}
@@ -194,7 +195,7 @@ export default function OrderPreview({ checked: c, types, options, onOrder, onMa
                           ))}
                           <option value={NOT_A_MACHINE}>Not a machine (add to order notes)</option>
                           <option value={CREATE}>+ Create a new machine type…</option>
-                        </select>
+                        </SearchSelect>
                         {m.suggestion && (
                           <button type="button" className="text-xs text-blue-700 underline" onClick={() => onUseForAll(dm.name, m.suggestion!.id)}>
                             Use {m.suggestion.name} for every “{dm.name}”

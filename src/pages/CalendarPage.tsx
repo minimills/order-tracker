@@ -20,6 +20,7 @@ import { usePermissions } from '../lib/permissions'
 import { CALENDAR_KINDS, type CalendarKind, type CalendarRow } from '../lib/service'
 import { supabase } from '../lib/supabase'
 import PrintButton from '../components/print/PrintButton'
+import SearchSelect from '../components/SearchSelect'
 
 type View = 'day' | 'week' | 'month'
 type Drag = {
@@ -561,14 +562,14 @@ export default function CalendarPage() {
             </div>
           </Can>
           <Can permission="service.calendar.all" fallback={<span className="text-sm text-slate-600">Your calendar</span>}>
-            <select aria-label="Whose calendar" className={`${narrowInputClass} w-full sm:w-56`} value={tech} onChange={(e) => set({ tech: e.target.value })}>
+            <SearchSelect aria-label="Whose calendar" className={`${narrowInputClass} w-full sm:w-56`} value={tech} onChange={(e) => set({ tech: e.target.value })}>
               <option value="">Everyone</option>
               {people.map((pp) => (
                 <option key={pp.email} value={pp.email}>
                   {pp.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Can>
         </div>
 

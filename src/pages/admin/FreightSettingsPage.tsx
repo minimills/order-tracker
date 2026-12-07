@@ -7,6 +7,7 @@ import { friendlyError } from '../../lib/format'
 import { loadAgents, loadFreightSettings, type FreightAgent, type FreightSettings } from '../../lib/freight'
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../../components/SearchSelect'
 
 const card = 'space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-sm'
 const n = (v: string) => (v.trim() === '' || Number.isNaN(Number(v)) ? 0 : Number(v))
@@ -139,7 +140,7 @@ export default function FreightSettingsPage() {
             freight quote request for that order. Only people allowed the freight quote request are listed.
           </p>
           <Field label="Person" htmlFor="fr-contact">
-            <select id="fr-contact" className={inputClass} value={s.shipping_contact ?? ''} onChange={(e) => setS({ ...s, shipping_contact: e.target.value || null })}>
+            <SearchSelect id="fr-contact" className={inputClass} value={s.shipping_contact ?? ''} onChange={(e) => setS({ ...s, shipping_contact: e.target.value || null })}>
               <option value="">Nobody (no message is sent)</option>
               {s.shipping_contact && !contacts.some((c) => c.email === s.shipping_contact) && <option value={s.shipping_contact}>{s.shipping_contact}</option>}
               {contacts.map((c) => (
@@ -147,7 +148,7 @@ export default function FreightSettingsPage() {
                   {c.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
         </section>
 

@@ -11,6 +11,7 @@ import { friendlyError } from '../lib/format'
 import { addDays } from '../lib/schedule'
 import { supabase } from '../lib/supabase'
 import PrintButton from '../components/print/PrintButton'
+import SearchSelect from '../components/SearchSelect'
 
 type StepRow = {
   id: string
@@ -194,21 +195,21 @@ export default function BuildTimesPage() {
           </div>
           <Can permission="reports.build_times.filters">
             <div className="flex flex-wrap gap-2">
-              <select aria-label="Machine type" className={`${narrowInputClass} w-52`} value={typeFilter} onChange={(e) => set('type', e.target.value)}>
+              <SearchSelect aria-label="Machine type" className={`${narrowInputClass} w-52`} value={typeFilter} onChange={(e) => set('type', e.target.value)}>
                 <option value="">All machine types</option>
                 {types.map(([id, name]) => (
                   <option key={id} value={id}>
                     {name}
                   </option>
                 ))}
-              </select>
-              <select aria-label="Period" className={`${narrowInputClass} w-44`} value={period} onChange={(e) => set('months', e.target.value)}>
+              </SearchSelect>
+              <SearchSelect aria-label="Period" className={`${narrowInputClass} w-44`} value={period} onChange={(e) => set('months', e.target.value)}>
                 {PERIODS.map((p) => (
                   <option key={p.value} value={p.value}>
                     {p.label}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </div>
           </Can>
         </div>

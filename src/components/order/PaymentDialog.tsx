@@ -9,6 +9,7 @@ import { useOptionList } from '../../lib/useOptionList'
 import Can from '../Can'
 import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../form'
 import { confirmAction } from '../../lib/confirm'
+import SearchSelect from '../SearchSelect'
 
 type Props = {
   order: OrderSummaryRow
@@ -102,11 +103,11 @@ export default function PaymentDialog({ order, payment, existingTypes, onClose, 
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Payment type" htmlFor="pay-type">
-          <select id="pay-type" className={inputClass} value={chosenType} onChange={(e) => setType(e.target.value)}>
+          <SearchSelect id="pay-type" className={inputClass} value={chosenType} onChange={(e) => setType(e.target.value)}>
             {choices.map((t) => (
               <option key={t}>{t}</option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         {isBalance ? (
           <Field label="Amount" hint="Order total − down payment, calculated automatically.">
@@ -128,7 +129,7 @@ export default function PaymentDialog({ order, payment, existingTypes, onClose, 
           >
             <div className="flex gap-2">
               <input id="pay-amount" inputMode="decimal" className={inputClass} value={amount} onChange={(e) => setAmount(e.target.value)} />
-              <select
+              <SearchSelect
                 aria-label="Amount as"
                 className={`${inputClass} w-24`}
                 value={amountMode}
@@ -136,7 +137,7 @@ export default function PaymentDialog({ order, payment, existingTypes, onClose, 
               >
                 <option value="amount">{order.currency}</option>
                 {order.order_total !== null && <option value="percent">%</option>}
-              </select>
+              </SearchSelect>
             </div>
           </Field>
         )}

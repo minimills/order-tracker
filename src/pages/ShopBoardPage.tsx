@@ -19,6 +19,7 @@ import { supabase } from '../lib/supabase'
 import type { OrderSummaryRow } from '../lib/types'
 import SerialNumber from '../components/SerialNumber'
 import Icon from '../components/Icon'
+import SearchSelect from '../components/SearchSelect'
 
 type Machine = {
   id: string
@@ -216,14 +217,14 @@ export default function ShopBoardPage() {
             </label>
             <label className="text-xs text-slate-600">
               Stage
-              <select className={`${field} block`} value={fStage} onChange={(e) => setFilter('stage', e.target.value)}>
+              <SearchSelect className={`${field} block`} value={fStage} onChange={(e) => setFilter('stage', e.target.value)}>
                 <option value="">All stages in the queue</option>
                 {BOARD_STAGES.map((st) => (
                   <option key={st} value={st}>
                     {label(st)}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </label>
             <label className="text-xs text-slate-600">
               Orders
@@ -244,12 +245,12 @@ export default function ShopBoardPage() {
             </label>
             <label className="text-xs text-slate-600">
               Machine type
-              <select className={`${field} block`} value={fType} onChange={(e) => setFilter('type', e.target.value)}>
+              <SearchSelect className={`${field} block`} value={fType} onChange={(e) => setFilter('type', e.target.value)}>
                 <option value="">All machine types</option>
                 {typeNames.map((t) => (
                   <option key={t}>{t}</option>
                 ))}
-              </select>
+              </SearchSelect>
             </label>
             <label className="flex items-center gap-1.5 pb-2 text-sm">
               <input type="checkbox" className="h-4 w-4" checked={fPassed} onChange={(e) => setFilter('passed', e.target.checked ? '1' : '')} />

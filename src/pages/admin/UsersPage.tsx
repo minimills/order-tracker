@@ -22,6 +22,7 @@ import { adminUsers } from '../../lib/adminUsers'
 import Can from '../../components/Can'
 import EmployeeDialog from '../../components/timesheets/EmployeeDialog'
 import { useEmployees } from '../../lib/timesheets'
+import SearchSelect from '../../components/SearchSelect'
 
 type User = { email: string; name: string | null; role: Role; created_at: string }
 
@@ -279,10 +280,10 @@ export default function UsersPage() {
           </Field>
           {isAdmin ? (
             <Field label="Role" htmlFor="new-role">
-              <select id="new-role" className={inputClass} value={role} onChange={(e) => setRole(e.target.value as Role)}>
+              <SearchSelect id="new-role" className={inputClass} value={role} onChange={(e) => setRole(e.target.value as Role)}>
                 <option value="staff">User</option>
                 <option value="admin">Admin</option>
-              </select>
+              </SearchSelect>
             </Field>
           ) : (
             <span />
@@ -302,7 +303,7 @@ export default function UsersPage() {
         {isAdmin && role === 'staff' && (
           <div className="mt-3 max-w-md">
             <Field label="Start with" htmlFor="new-start" hint="No permissions are allowed unless you choose a starting point. You can adjust them afterwards.">
-              <select id="new-start" className={inputClass} value={startWith} onChange={(e) => setStartWith(e.target.value)}>
+              <SearchSelect id="new-start" className={inputClass} value={startWith} onChange={(e) => setStartWith(e.target.value)}>
                 <option value="">No access granted</option>
                 <optgroup label="Department presets">
                   {activeDepartments.map((d) => (
@@ -330,20 +331,20 @@ export default function UsersPage() {
                       </option>
                     ))}
                 </optgroup>
-              </select>
+              </SearchSelect>
             </Field>
           </div>
         )}
         <div className="mt-3 max-w-md">
           <Field label="Start page" htmlFor="new-start-page" hint="The page they see after signing in (if they are allowed to open it).">
-            <select id="new-start-page" className={inputClass} value={newStartPage} onChange={(e) => setNewStartPage(e.target.value)}>
+            <SearchSelect id="new-start-page" className={inputClass} value={newStartPage} onChange={(e) => setNewStartPage(e.target.value)}>
               <option value="">Automatic (first page they may open)</option>
               {startPageChoices(() => true).map((p) => (
                 <option key={p.to} value={p.to}>
                   {p.label}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
         </div>
         {error && <p className="mt-2 text-sm font-medium text-red-600">{error}</p>}
@@ -357,7 +358,7 @@ export default function UsersPage() {
         <h2 className="font-semibold">
           People <span className="text-sm font-normal text-slate-500">({shownUsers.length})</span>
         </h2>
-        <select aria-label="Filter by department" className={selectClass} value={filter} onChange={(e) => setFilter(e.target.value)}>
+        <SearchSelect aria-label="Filter by department" className={selectClass} value={filter} onChange={(e) => setFilter(e.target.value)}>
           <option value="">All departments</option>
           {activeDepartments.map((d) => (
             <option key={d.id} value={d.id}>
@@ -365,7 +366,7 @@ export default function UsersPage() {
             </option>
           ))}
           <option value={NO_DEPARTMENT}>No department</option>
-        </select>
+        </SearchSelect>
       </div>
 
       <div className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
@@ -414,7 +415,7 @@ export default function UsersPage() {
             {u.role === 'admin' && <span className="text-xs text-slate-500">Full access</span>}
             <label className="flex items-center gap-1 text-xs text-slate-600">
               Start page
-              <select
+              <SearchSelect
                 aria-label={`Start page for ${u.email}`}
                 className={selectClass}
                 value={startPages[u.email] ?? ''}
@@ -432,10 +433,10 @@ export default function UsersPage() {
                     {p.label}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </label>
             {isAdmin ? (
-              <select
+              <SearchSelect
                 aria-label={`Role for ${u.email}`}
                 className={selectClass}
                 value={u.role}
@@ -443,7 +444,7 @@ export default function UsersPage() {
               >
                 <option value="staff">User</option>
                 <option value="admin">Admin</option>
-              </select>
+              </SearchSelect>
             ) : (
               <span className="text-xs text-slate-600">{u.role === 'admin' ? 'Admin' : 'User'}</span>
             )}

@@ -6,6 +6,7 @@ import Can from '../Can'
 import SerialNumber from '../SerialNumber'
 import { inputClass, narrowInputClass } from '../form'
 import Icon from '../Icon'
+import SearchSelect from '../SearchSelect'
 
 type Kind = 'order' | 'customer' | 'machine' | 'text'
 type Hit = { id: string; text: string; serial?: string | null }
@@ -107,7 +108,7 @@ export default function LinkPicker({ card, editable, busy, onSave }: { card: Car
         <Can permission="boards.card.link" level="edit">
           <div className="space-y-1">
             <div className="flex gap-1">
-              <select
+              <SearchSelect
                 aria-label="Link to"
                 className={`${narrowInputClass} w-28 py-1`}
                 value={kind}
@@ -121,7 +122,7 @@ export default function LinkPicker({ card, editable, busy, onSave }: { card: Car
                 <option value="customer">Customer</option>
                 <option value="machine">Machine</option>
                 <option value="text">Free text</option>
-              </select>
+              </SearchSelect>
               {kind === 'text' ? (
                 <input
                   aria-label="Link text"
