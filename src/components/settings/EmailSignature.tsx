@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import Can from '../Can'
 import SignatureFields from '../email/SignatureFields'
 import SignatureView from '../email/SignatureView'
-import { buttonClass, Field, inputClass, secondaryButtonClass } from '../form'
+import { buttonClass, secondaryButtonClass } from '../form'
 import { callFunction } from '../../lib/edgeFunction'
 import { SOURCE_TEXT, untilText, type MySignature, type SignatureLook } from '../../lib/emailSignatures'
 import { friendlyError } from '../../lib/format'
@@ -118,14 +118,9 @@ export default function EmailSignature() {
               ))}
             </fieldset>
           )}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Job title" htmlFor="sig-title" hint="Used for {job_title} in templates.">
-              <input id="sig-title" className={inputClass} maxLength={120} value={own.job_title} onChange={(e) => setOwn({ ...own, job_title: e.target.value })} />
-            </Field>
-            <Field label="Phone" htmlFor="sig-phone" hint="Used for {phone} in templates.">
-              <input id="sig-phone" className={inputClass} maxLength={60} value={own.phone} onChange={(e) => setOwn({ ...own, phone: e.target.value })} />
-            </Field>
-          </div>
+          <p className="text-xs text-slate-600">
+            Your name, job title, department, phones and photo in a signature come from <strong>My Profile</strong> (at the top of Settings).
+          </p>
           {use === 'own' && <SignatureFields idPrefix="my-sig" value={own} onChange={(v) => setOwn({ ...own, ...v })} />}
           <div className="flex flex-wrap gap-2">
             <button type="button" className={buttonClass} onClick={save} disabled={busy}>

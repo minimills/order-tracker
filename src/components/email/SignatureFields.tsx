@@ -5,13 +5,16 @@ import { toast } from 'sonner'
 import RichTextEditor from '../RichTextEditor'
 import { narrowInputClass, secondaryButtonClass } from '../form'
 import { useCompany } from '../../lib/company'
-import { shrinkLogo, SIGNATURE_PLACEHOLDERS, type SignatureLook } from '../../lib/emailSignatures'
+import { shrinkLogo, type SignatureLook } from '../../lib/emailSignatures'
+import { SIGNATURE_CHIPS, usePlaceholderTargets } from '../../lib/placeholders'
+import PlaceholderChips from './PlaceholderChips'
 import SearchSelect from '../SearchSelect'
 
 /** The parts of a signature: text (rich text), logo (upload, company logo, remove), where the logo goes and its height. */
 export default function SignatureFields({ value, onChange, idPrefix }: { value: SignatureLook; onChange: (v: SignatureLook) => void; idPrefix: string }) {
   const file = useRef<HTMLInputElement>(null)
   const company = useCompany()
+  const targets = usePlaceholderTargets()
   const companyLogo = company?.logo && /^data:image\/(png|jpeg|gif);base64,/.test(company.logo) ? company.logo : null
 
   async function pick(f: File | undefined) {
@@ -27,10 +30,22 @@ export default function SignatureFields({ value, onChange, idPrefix }: { value: 
     <div className="space-y-3">
       <div>
         <span className="mb-1 block text-sm font-medium text-slate-700">Signature text</span>
-        <RichTextEditor value={value.html} onChange={(html) => onChange({ ...value, html })} label="Signature text" minHeight="6rem" placeholder="Your name, title, phone, company and website" />
-        <p className="mt-1 text-xs text-slate-500">
-          You can use {SIGNATURE_PLACEHOLDERS.map(([k]) => k).join(' ')}: they are filled in for each person.
-        </p>
+        <RichTextEditor
+          value={value.html}
+          onChange={(html) => onChange({ ...value, html })}
+          onReady={targets.editor('text')}
+          label="Signature text"
+          minHeight="6rem"
+          placeholder="Your name, title, phone, company and website"
+        />
+        <div className="mt-2">
+          <PlaceholderChips
+            groups={SIGNATURE_CHIPS}
+            targets={targets}
+            fallback="text"
+            note="Select a placeholder to add it where the cursor is. It is filled in with each person’s profile (Settings → My Profile) when an email is sent; {profile_photo} becomes their round photo."
+          />
+        </div>
       </div>
       <div>
         <span className="mb-1 block text-sm font-medium text-slate-700">Logo (optional)</span>

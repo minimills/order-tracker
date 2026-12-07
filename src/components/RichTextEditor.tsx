@@ -24,6 +24,8 @@ export type EditorApi = {
   replaceBeforeCursor: (remove: number, text: string) => void
   setContent: (html: string) => void
   focus: () => void
+  /** Types `text` where the cursor is (or was before the editor lost the focus), for example a placeholder chip. */
+  insertText: (text: string) => void
 }
 
 const Impl = lazy(loadRichTextEditor)

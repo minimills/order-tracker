@@ -52,9 +52,9 @@ export function loadFileSettings(fresh = false): Promise<FileSettings> {
 // ---------------------------------------------------------------------------
 // Photos: shrink in the browser
 // ---------------------------------------------------------------------------
-type Decoded = { source: CanvasImageSource; width: number; height: number; close: () => void }
+export type Decoded = { source: CanvasImageSource; width: number; height: number; close: () => void }
 
-async function decodeImage(file: Blob): Promise<Decoded | null> {
+export async function decodeImage(file: Blob): Promise<Decoded | null> {
   try {
     // imageOrientation: photos taken sideways on a phone come out the right way up.
     const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })

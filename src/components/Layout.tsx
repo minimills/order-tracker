@@ -10,6 +10,8 @@ import { useStageLabels } from '../lib/stages'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { ACTION } from '../lib/wording'
 import Breadcrumbs from './Breadcrumbs'
+import Avatar from './Avatar'
+import { usePerson } from '../lib/people'
 import Icon from './Icon'
 import NotificationsBell from './NotificationsBell'
 import AlertsBell from './alerts/AlertsBell'
@@ -49,6 +51,8 @@ export default function Layout() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [tip, setTip] = useState<{ text: string; top: number; left: number } | null>(null)
   const { session, role, signOut } = useAuth()
+  const me = usePerson(session?.user.email)
+  const myName = me?.name ?? session?.user.email ?? ''
   const { can, canAny } = usePermissions()
   const { sidebarCollapsed: collapsed, setLook, menuOpen: savedOpen } = usePreferences()
   // Loads the stage names an admin may have renamed (Admin → Stage names).
@@ -239,13 +243,35 @@ export default function Layout() {
         {session && (
           <div className={`border-t border-slate-800 py-4 text-sm ${collapsed ? 'flex justify-center px-2' : 'px-5'}`}>
             {collapsed ? (
+              <div className="flex flex-col items-center gap-2">
+              {can('settings.profile') ? (
+                <Link to="/settings?find=my-profile" className="rounded-full" aria-label={`My Profile (${myName})`} {...tipProps(`My Profile (${myName})`)}>
+                  <Avatar email={session.user.email} size="md" className="ring-2 ring-slate-700" />
+                </Link>
+              ) : (
+                <Avatar email={session.user.email} size="md" className="ring-2 ring-slate-700" />
+              )}
               <button type="button" onClick={signOut} className="rounded-md p-2 text-slate-300 hover:bg-slate-800 hover:text-white" aria-label={ACTION.signOut} {...tipProps(`${ACTION.signOut} (${session.user.email})`)}>
                 <Icon name="signOut" className="h-5 w-5" />
               </button>
+              </div>
             ) : (
               <>
-                <div className="truncate text-slate-400" title={session.user.email}>
-                  {session.user.email}
+                <div className="flex items-center gap-3">
+                  {can('settings.profile') ? (
+                    <Link to="/settings?find=my-profile" className="shrink-0 rounded-full" aria-label="My Profile" title="My Profile">
+                      <Avatar email={session.user.email} size="md" className="ring-2 ring-slate-700" />
+                    </Link>
+                  ) : (
+                    <Avatar email={session.user.email} size="md" className="ring-2 ring-slate-700" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="truncate font-medium text-slate-200">{myName}</div>
+                    {me?.job_title && <div className="truncate text-xs text-slate-400">{me.job_title}</div>}
+                    <div className="truncate text-xs text-slate-400" title={session.user.email}>
+                      {session.user.email}
+                    </div>
+                  </div>
                 </div>
                 {role && <div className="text-xs text-slate-500">{role === 'admin' ? 'Admin (full access)' : 'User'}</div>}
                 <button type="button" onClick={signOut} className="mt-2 text-slate-300 underline hover:text-white">

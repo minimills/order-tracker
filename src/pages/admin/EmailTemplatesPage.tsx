@@ -8,8 +8,14 @@ import { EMAIL_TEMPLATE_DEFAULTS, loadEmailTemplates, REMINDER_KEYS, REMINDER_PL
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
+import PlaceholderChips from '../../components/email/PlaceholderChips'
+import { chipsFrom, senderChips, usePlaceholderTargets } from '../../lib/placeholders'
 
-const PLACEHOLDERS = '{customer_company} (the customer’s company, or their name when there is none), {customer_name}, {order_number}, {title}, {company_name}'
+const PLACEHOLDERS = '{customer_company}, {customer_name}, {order_number}, {title}, {company_name}'
+const REMINDER_CHIPS = [{ title: 'Order and customer', items: chipsFrom(REMINDER_PLACEHOLDERS) }, senderChips()]
+// {name} and {email} in the welcome email are the new person's.
+const WELCOME_CHIPS = [{ title: 'The new user', items: chipsFrom(WELCOME_PLACEHOLDERS, { portal_url: 'Address of the app', features: 'Pages they may use' }) }, senderChips(['email', 'company_name'])]
+const DOC_CHIPS = [{ title: 'Subject', items: chipsFrom(PLACEHOLDERS) }]
 const card = 'space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-sm'
 
 const DOCS: { key: 'certificate' | 'service_report'; title: string; text: string }[] = [
@@ -27,6 +33,7 @@ export default function EmailTemplatesPage() {
   const [saved, setSaved] = useState('')
   const [open, setOpen] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const targets = usePlaceholderTargets()
 
   useEffect(() => {
     loadEmailTemplates().then((v) => {
@@ -73,7 +80,7 @@ export default function EmailTemplatesPage() {
           <div>
             <h2 className="text-base font-semibold">Customer Reminders</h2>
             <p className="text-slate-600">
-              Used by “Send Reminder” on an order and on the Payments page. Placeholders: {REMINDER_PLACEHOLDERS}.
+              Used by “Send Reminder” on an order and on the Payments page. Open a reminder to see the placeholders it may use.
             </p>
           </div>
           {REMINDER_KEYS.filter((k) => t.reminders[k]).map((k) => (
@@ -90,11 +97,28 @@ export default function EmailTemplatesPage() {
                     <input id={`et-r-${k}-name`} className={inputClass} maxLength={60} value={t.reminders[k].name} onChange={(e) => setReminder(k, { name: e.target.value })} />
                   </Field>
                   <Field label="Subject" htmlFor={`et-r-${k}-subject`}>
-                    <input id={`et-r-${k}-subject`} className={inputClass} maxLength={300} value={t.reminders[k].subject} onChange={(e) => setReminder(k, { subject: e.target.value })} />
+                    <input
+                      id={`et-r-${k}-subject`}
+                      ref={targets.input(`r-${k}-subject`)}
+                      {...targets.track(`r-${k}-subject`)}
+                      className={inputClass}
+                      maxLength={300}
+                      value={t.reminders[k].subject}
+                      onChange={(e) => setReminder(k, { subject: e.target.value })}
+                    />
                   </Field>
                   <Field label="Message">
-                    <RichTextEditor label={`${t.reminders[k].name} message`} minHeight="10rem" value={t.reminders[k].body} onChange={(body) => setReminder(k, { body })} />
+                    <div {...targets.track(`r-${k}-body`)}>
+                      <RichTextEditor
+                        label={`${t.reminders[k].name} message`}
+                        minHeight="10rem"
+                        value={t.reminders[k].body}
+                        onChange={(body) => setReminder(k, { body })}
+                        onReady={targets.editor(`r-${k}-body`)}
+                      />
+                    </div>
                   </Field>
+                  <PlaceholderChips groups={REMINDER_CHIPS} targets={targets} fallback={`r-${k}-body`} />
                 </div>
               )}
             </div>
@@ -105,16 +129,33 @@ export default function EmailTemplatesPage() {
           <div>
             <h2 className="text-base font-semibold">Welcome Email for New Users</h2>
             <p className="text-slate-600">
-              Sent when a user is added in Admin → Users, and with “Welcome Email” there (with a preview). Placeholders: {WELCOME_PLACEHOLDERS}. {'{features}'} becomes the list of
-              pages that person is allowed to use.
+              Sent when a user is added in Admin → Users, and with “Welcome Email” there (with a preview). {'{features}'} becomes the list of pages that person is allowed to
+              use.
             </p>
           </div>
           <Field label="Subject" htmlFor="et-welcome-subject">
-            <input id="et-welcome-subject" className={inputClass} maxLength={300} value={t.welcome.subject} onChange={(e) => setT({ ...t, welcome: { ...t.welcome, subject: e.target.value } })} />
+            <input
+              id="et-welcome-subject"
+              ref={targets.input('welcome-subject')}
+              {...targets.track('welcome-subject')}
+              className={inputClass}
+              maxLength={300}
+              value={t.welcome.subject}
+              onChange={(e) => setT({ ...t, welcome: { ...t.welcome, subject: e.target.value } })}
+            />
           </Field>
           <Field label="Message">
-            <RichTextEditor label="Welcome message" minHeight="14rem" value={t.welcome.body} onChange={(body) => setT((x) => (x ? { ...x, welcome: { ...x.welcome, body } } : x))} />
+            <div {...targets.track('welcome-body')}>
+              <RichTextEditor
+                label="Welcome message"
+                minHeight="14rem"
+                value={t.welcome.body}
+                onChange={(body) => setT((x) => (x ? { ...x, welcome: { ...x.welcome, body } } : x))}
+                onReady={targets.editor('welcome-body')}
+              />
+            </div>
           </Field>
+          <PlaceholderChips groups={WELCOME_CHIPS} targets={targets} fallback="welcome-body" />
         </section>
 
         {DOCS.map((d) => (
@@ -123,9 +164,10 @@ export default function EmailTemplatesPage() {
               <h2 className="text-base font-semibold">{d.title}</h2>
               <p className="text-slate-600">{d.text}</p>
             </div>
-            <Field label="Subject" htmlFor={`et-${d.key}-subject`} hint={`Placeholders: ${PLACEHOLDERS}.`}>
-              <input id={`et-${d.key}-subject`} className={inputClass} maxLength={300} value={t[`${d.key}_subject`]} onChange={(e) => setT({ ...t, [`${d.key}_subject`]: e.target.value })} />
+            <Field label="Subject" htmlFor={`et-${d.key}-subject`} hint="{customer_company} is the customer’s company, or their name when there is none.">
+              <input id={`et-${d.key}-subject`} ref={targets.input(`${d.key}-subject`)} {...targets.track(`${d.key}-subject`)} className={inputClass} maxLength={300} value={t[`${d.key}_subject`]} onChange={(e) => setT({ ...t, [`${d.key}_subject`]: e.target.value })} />
             </Field>
+            <PlaceholderChips groups={DOC_CHIPS} targets={targets} fallback={`${d.key}-subject`} note="Select a placeholder to add it to the subject." />
             <Field label="Default CC" htmlFor={`et-${d.key}-cc`} hint="Separate several addresses with commas. {office_email} = the office email from Admin → Company Details. Leave empty for no CC.">
               <input id={`et-${d.key}-cc`} className={inputClass} value={t[`${d.key}_cc`]} onChange={(e) => setT({ ...t, [`${d.key}_cc`]: e.target.value })} />
             </Field>

@@ -23,6 +23,8 @@ import Can from '../../components/Can'
 import EmployeeDialog from '../../components/timesheets/EmployeeDialog'
 import { useEmployees } from '../../lib/timesheets'
 import SearchSelect from '../../components/SearchSelect'
+import Avatar from '../../components/Avatar'
+import ProfileForm from '../../components/profile/ProfileForm'
 
 type User = { email: string; name: string | null; role: Role; created_at: string }
 
@@ -43,6 +45,7 @@ export default function UsersPage() {
   const [removing, setRemoving] = useState<User | null>(null)
   const [welcoming, setWelcoming] = useState<User | null>(null)
   const [employeeFor, setEmployeeFor] = useState<User | null>(null)
+  const [profileFor, setProfileFor] = useState<User | null>(null)
   const { employees, reload: reloadEmployees } = useEmployees(true)
   const company = useCompany()
   const { departments, reload: reloadDepartments } = useDepartments()
@@ -374,6 +377,7 @@ export default function UsersPage() {
         {shownUsers.length === 0 && !loading && <p className="p-4 text-sm text-slate-500">No users in this department.</p>}
         {shownUsers.map((u) => (
           <div key={u.email} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+            <Avatar email={u.email} name={u.name} size="md" />
             <div className="min-w-0 flex-1">
               <div className="font-medium break-all">
                 {u.email}
@@ -451,6 +455,9 @@ export default function UsersPage() {
             <button type="button" className="text-sm text-blue-700 underline disabled:opacity-50" disabled={busyEmail === u.email} onClick={() => resend(u)}>
               {busyEmail === u.email ? 'Sending…' : 'Resend Login Code'}
             </button>
+            <button type="button" className="text-sm text-blue-700 underline" onClick={() => setProfileFor(u)}>
+              Profile
+            </button>
             <button type="button" className="text-sm text-blue-700 underline" onClick={() => setWelcoming(u)}>
               Welcome Email
             </button>
@@ -469,6 +476,29 @@ export default function UsersPage() {
         ))}
       </div>
 
+      {profileFor && (
+        <Modal
+          title={`Profile of ${profileFor.name || profileFor.email}`}
+          onClose={() => {
+            setProfileFor(null)
+            load()
+          }}
+          footer={
+            <button
+              type="button"
+              className={secondaryButtonClass}
+              onClick={() => {
+                setProfileFor(null)
+                load()
+              }}
+            >
+              Close
+            </button>
+          }
+        >
+          <ProfileForm email={profileFor.email} canEdit />
+        </Modal>
+      )}
       {employeeFor && (
         <EmployeeDialog
           employee={employees.find((e) => e.user_email === employeeFor.email) ?? null}

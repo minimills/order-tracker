@@ -43,7 +43,19 @@ for (const a of ['certificate_send', 'ce_send', 'freight_quote_send', 'reminder_
   const body = a === 'certificate_send' ? action('certificate_preview') + action('certificate_send') : a === 'ce_send' ? action('ce_preview') + action('ce_send') : action(a)
   ok(body.includes('externalFrom(') && /attachments/.test(body), `${a}: message + the sender's signature (and its logo)`)
 }
-ok(/signature = await signatureOf\(callerEmail\)[\s\S]*layout\(\{[^}]*signature[\s\S]*signatureLogoAttachment\(signature\)/.test(action('welcome_send')), 'welcome_send: the admin\'s signature follows the message')
+ok(/signature = await signatureOf\(callerEmail\)[\s\S]*layout\(\{[^}]*signature[\s\S]*signatureAttachments\(signature, html\)/.test(action('welcome_send')), 'welcome_send: the admin\'s signature (logo and photo) follows the message')
+
+// Person placeholders (0068): filled when the email is sent, the photo as an inline picture.
+const ext = fn.slice(fn.indexOf('export function externalEmail'), fn.indexOf('export function externalEmail') + 1200)
+ok(ext.includes('personalize(o.message, o.signature)') && ext.includes('placePhoto(') && ext.includes('signatureAttachments('), 'customer emails: {first_name} … and {profile_photo} filled from the sender\'s profile')
+for (const k of ['first_name', 'last_name', 'full_name', 'job_title', 'department', 'email', 'work_phone', 'mobile', 'company_name']) {
+  ok(fn.includes(`'${k}'`) && /PERSON_KEYS = \[[^\]]*'/.test(fn) && fn.match(/PERSON_KEYS = \[([^\]]*)\]/)[1].includes(`'${k}'`), `send-email fills {${k}}`)
+}
+ok(/return placePhoto\(html, text, o\.signature\)/.test(fn), 'staff emails with a signature (welcome) get the photo too')
+const mig = read('supabase/migrations/0068_my_profile.sql')
+for (const k of ['first_name', 'last_name', 'full_name', 'job_title', 'department', 'email', 'work_phone', 'mobile', 'profile_photo', 'company_name']) {
+  ok(new RegExp(`'${k}',`).test(mig.slice(mig.indexOf('function public.profile_placeholders'))), `signatures fill {${k}} (profile_placeholders)`)
+}
 
 // Previews in the app.
 const dialogs = {

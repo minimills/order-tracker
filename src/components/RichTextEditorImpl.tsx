@@ -91,6 +91,9 @@ export default function RichTextEditorImpl({ value, onChange, onBlur, disabled =
       },
       setContent: (html) => editor.commands.setContent(cleanRichText(html)),
       focus: () => editor.commands.focus('end'),
+      insertText: (text) => {
+        editor.chain().focus().insertContent(text).run()
+      },
     })
   }, [editor, onReady])
 

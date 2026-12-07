@@ -11,6 +11,7 @@ import { usePermissions } from '../../lib/permissions'
 import { friendlyError } from '../../lib/format'
 import { ACTION } from '../../lib/wording'
 import { supabase } from '../../lib/supabase'
+import Avatar from '../Avatar'
 
 type Hit = { id: string; conversation_id: string; conversation_name: string | null; author_name: string | null; body_text: string; created_at: string }
 const ORDER: ConversationKind[] = ['direct', 'group', 'department', 'user_group', 'channel']
@@ -490,6 +491,7 @@ function ConversationItem({
           }}
           className={`relative flex items-center gap-2 bg-white px-3 py-2 text-sm ${dragging ? '' : 'transition-transform duration-150'} ${active ? 'bg-slate-100' : 'hover:bg-slate-50'} ${r.archived ? 'opacity-60' : ''}`}
         >
+          {r.kind === 'direct' && r.other_email && <Avatar email={r.other_email} name={r.name} size="md" />}
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
               <Can permission="chat.presence">{r.other_email && <StatusDot status={presence.get(r.other_email)} />}</Can>

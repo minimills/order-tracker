@@ -83,7 +83,18 @@ export type Sender = {
   allowed: boolean; blockReason?: string
 }
 /** The sender's email signature (rich text, optional logo as a data URL). */
-export type Signature = { html?: string | null; logo?: string | null; logo_position?: 'above' | 'below'; logo_height?: number; source?: string; template_name?: string | null }
+export type Signature = {
+  html?: string | null
+  logo?: string | null
+  logo_position?: 'above' | 'below'
+  logo_height?: number
+  source?: string
+  template_name?: string | null
+  /** The sender's round profile photo (small JPEG data URL, migration 0068). */
+  photo?: string | null
+  /** The sender's placeholder values (first_name, last_name, full_name, job_title, department, email, work_phone, mobile, company_name …). */
+  profile?: Record<string, string> | null
+}
 export type Deps = {
   env: Env
   makeClient: (url: string, key: string, options?: Json) => Any
@@ -114,8 +125,13 @@ const LOGO_CID = 'logo@order-tracker'
  * function in Supabase is older than the app, the app says so instead of
  * sending emails without signatures (the cause of the December 2026 "no signature" bug).
  */
-export const SEND_EMAIL_VERSION = '2026-12-07'
+export const SEND_EMAIL_VERSION = '2026-12-08'
 const SIGNATURE_LOGO_CID = 'signature-logo@order-tracker'
+const PROFILE_PHOTO_CID = 'profile-photo@order-tracker'
+/** Where {profile_photo} was in a signature or message (0068); becomes the sender's round photo. */
+export const PHOTO_TOKEN = '[[profile_photo]]'
+/** Placeholders about the person sending, filled when the email is sent (0068). */
+export const PERSON_KEYS = ['first_name', 'last_name', 'full_name', 'job_title', 'department', 'email', 'work_phone', 'mobile', 'company_name']
 
 // ---------------------------------------------------------------------------
 // The email layout: letterhead, heading, the updates, a button, footer.
@@ -197,7 +213,8 @@ export function buttonLabel(link: string | null) {
 
 export function layout(o: { company: Company; appUrl: string; heading: string; intro?: string; message?: string; notes: Note[]; link: string | null; footerNote: string; button?: boolean; signature?: Signature | null }) {
   // `message` = a letter typed in the app (formatted or plain); `intro` = one plain sentence.
-  const msg = o.message != null ? messageParts(o.message) : null
+  // A letter from a person (the welcome email): their placeholders are filled; {email} there is the new person's.
+  const msg = o.message != null ? messageParts(o.signature ? personalize(o.message, o.signature, ['email']) : o.message) : null
   const button = o.button ?? true
   const c = o.company
   const name = c.name || 'Belfast Mini Mills'
@@ -243,10 +260,51 @@ export function layout(o: { company: Company; appUrl: string; heading: string; i
     '',
     o.footerNote,
   ].join('\n')
-  return { html, text }
+  return placePhoto(html, text, o.signature)
 }
 
 const FOOTER = 'You receive this email because of your notification settings in the Order Tracker (Settings → Notifications).'
+
+/**
+ * Fills the person placeholders still in a message with the sender's values
+ * (0068): {first_name} {last_name} {full_name} {job_title} {department}
+ * {email} {work_phone} {mobile} {company_name}, and {profile_photo} with the
+ * photo marker. Values are escaped in formatted messages. Keys in `skip` stay
+ * as written (the welcome email's {email} is the new person's).
+ */
+export function personalize(message: string, sig?: Signature | null, skip: string[] = []): string {
+  const profile = sig?.profile
+  if (!profile) return message
+  const html = isHtmlMessage(message)
+  return String(message ?? '').replace(/\{(\w+)\}/g, (m, k: string) => {
+    if (skip.includes(k)) return m
+    if (k === 'profile_photo') return sig?.photo ? PHOTO_TOKEN : ''
+    if (!PERSON_KEYS.includes(k) || !(k in profile)) return m
+    return html ? esc(profile[k]) : String(profile[k] ?? '')
+  })
+}
+
+/** The round photo where the marker is (HTML), or nothing when there is no photo; the text part loses the marker. */
+export function placePhoto(html: string, text: string, sig?: Signature | null): { html: string; text: string; used: boolean } {
+  const has = !!photoAttachment(sig).length
+  const img = has
+    ? `<img src="cid:${PROFILE_PHOTO_CID}" alt="" width="64" height="64" style="width:64px;height:64px;border-radius:50%;border:0;display:inline-block;margin:4px 0">`
+    : ''
+  const used = has && html.includes(PHOTO_TOKEN)
+  return { html: html.split(PHOTO_TOKEN).join(img), text: text.split(PHOTO_TOKEN).join('').replace(/\n{3,}/g, '\n\n'), used }
+}
+
+/** The sender's profile photo as an inline attachment. */
+export function photoAttachment(sig?: Signature | null): Json[] {
+  const m = sig?.photo?.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/)
+  if (!m) return []
+  return [{ filename: `photo.${m[1] === 'image/jpeg' ? 'jpg' : m[1].slice(6)}`, content: m[2], encoding: 'base64', contentType: m[1], cid: PROFILE_PHOTO_CID }]
+}
+
+/** Every inline picture an email with this signature needs (logo, and the photo when the HTML shows it). */
+export function signatureAttachments(sig: Signature | null | undefined, html: string): Json[] {
+  return [...signatureLogoAttachment(sig), ...(html.includes(`cid:${PROFILE_PHOTO_CID}`) ? photoAttachment(sig) : [])]
+}
 
 /** The signature's logo as an inline attachment (data URL → cid:). */
 export function signatureLogoAttachment(sig?: Signature | null): Json[] {
@@ -276,13 +334,17 @@ export function signatureBlock(sig?: Signature | null): { html: string; text: st
 }
 
 export function externalEmail(o: { message: string; signature?: Signature | null }) {
-  const msg = messageParts(o.message)
+  const message = personalize(o.message, o.signature)
+  const msg = messageParts(message)
   const sig = signatureBlock(o.signature)
   // Plain messages keep their line breaks and spacing (for example a freight quote's cargo lines).
-  const body = isHtmlMessage(o.message) ? msg.html : `<div style="white-space:pre-wrap">${esc(String(o.message ?? '').trimEnd())}</div>`
-  const html = `<!doctype html><html><body><div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.45;color:#222222">${body}${sig.html}</div></body></html>`
-  const text = [msg.text, sig.text ? `\n-- \n${sig.text}` : ''].join('\n').trim()
-  return { html, text, attachments: signatureLogoAttachment(o.signature) }
+  const body = isHtmlMessage(message) ? msg.html : `<div style="white-space:pre-wrap">${esc(String(message ?? '').trimEnd())}</div>`
+  const placed = placePhoto(
+    `<!doctype html><html><body><div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.45;color:#222222">${body}${sig.html}</div></body></html>`,
+    [msg.text, sig.text ? `\n-- \n${sig.text}` : ''].join('\n').trim(),
+    o.signature,
+  )
+  return { html: placed.html, text: placed.text.trim(), attachments: signatureAttachments(o.signature, placed.html) }
 }
 
 function logoAttachment(company: Company) {
@@ -617,7 +679,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const company = await loadCompany()
       const oldHtml = String(old.html ?? '')
       // External emails (0064) have no letterhead; their signature logo comes from the original sender.
-      const extra = oldHtml.includes(`cid:${SIGNATURE_LOGO_CID}`) ? signatureLogoAttachment(await signatureOf(old.created_by && old.created_by !== 'automatic' ? String(old.created_by) : null)) : []
+      const extra =
+        oldHtml.includes(`cid:${SIGNATURE_LOGO_CID}`) || oldHtml.includes(`cid:${PROFILE_PHOTO_CID}`)
+          ? signatureAttachments(await signatureOf(old.created_by && old.created_by !== 'automatic' ? String(old.created_by) : null), oldHtml)
+          : []
       const r = await deliver({ to: old.to_email, subject: old.subject, html: oldHtml, text: old.body_text ?? '', kind: 'resend', resendOf: old.id, notificationIds: old.notification_ids, company, brand: oldHtml.includes(`cid:${LOGO_CID}`), attachments: extra })
       return r.status === 'sent' ? reply(200, { ok: true, message: `Email sent again to ${old.to_email}.` }) : reply(502, { error: `The email could not be sent: ${r.error}` })
     }
@@ -734,6 +799,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         sender_name: String(me?.name ?? callerEmail ?? ''),
         company_name: String(company.name || 'Belfast Mini Mills'),
       }
+      // The sender's own placeholders ({first_name}, {job_title} …, 0068); the declaration's values win.
+      // {profile_photo} stays as written in the preview and becomes the photo when sent.
+      const mySig = await signatureOf(callerEmail)
+      for (const k of PERSON_KEYS) if (!(k in values) && mySig?.profile && k in mySig.profile) values[k] = String(mySig.profile[k] ?? '')
       const fill = (t: string) => t.replace(/\{(\w+)\}/g, (m, k) => (k in values ? values[k] : m))
       const office = (company.office_email || company.email || '').trim().toLowerCase()
       const customerEmails: string[] = ((order?.customers?.emails as string[] | null) ?? []).map((e) => e.trim().toLowerCase()).filter((e) => EMAIL.test(e))
@@ -914,7 +983,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         company, appUrl, heading: subject, button: true, message, notes: [], link: '/', signature,
         footerNote: `Sent by ${company.name || 'Belfast Mini Mills'}.`,
       })
-      const r = await deliver({ to, subject, html, text, kind: 'welcome', company, sender: await senderFor(callerEmail), attachments: signatureLogoAttachment(signature) })
+      const r = await deliver({ to, subject, html, text, kind: 'welcome', company, sender: await senderFor(callerEmail), attachments: signatureAttachments(signature, html) })
       return r.status === 'sent' ? reply(200, { ok: true, message: `Welcome email sent to ${to}.` }) : reply(502, { error: `The welcome email could not be sent: ${r.error}` })
     }
     case 'sender_info': {
