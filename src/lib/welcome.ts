@@ -1,5 +1,6 @@
 import { callFunction } from './edgeFunction'
 import { fillTemplate, fillTemplateHtml, loadEmailTemplates } from './emailTemplates'
+import { mySenderValues } from './placeholders'
 import { allowedBy, type Perms } from './permissions'
 import { NAV_ITEMS } from './permissions/nav'
 import { supabase } from './supabase'
@@ -22,7 +23,9 @@ export function welcomeFeatures(role: 'admin' | 'staff', perms: Perms) {
 export async function composeWelcome(user: WelcomeUser, perms: Perms, companyName: string) {
   const tpl = await loadEmailTemplates()
   const { data: sender } = supabase ? await supabase.rpc('current_user_name') : { data: '' }
+  // The sender's profile ({first_name}, {job_title} …); {name} and {email} stay the new person's.
   const values = {
+    ...(await mySenderValues()),
     name: user.name?.trim() || user.email,
     email: user.email,
     portal_url: PORTAL_URL,

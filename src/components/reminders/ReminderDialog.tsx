@@ -16,6 +16,7 @@ import { useSender } from '../../lib/emailSignatures'
 import { customerSendProblem } from '../../lib/sender'
 import { isEmptyRichText } from '../../lib/richText'
 import SearchSelect from '../SearchSelect'
+import { mySenderValues } from '../../lib/placeholders'
 
 type Data = {
   order_id: string
@@ -70,6 +71,11 @@ export default function ReminderDialog({ orderId, paymentId, onClose }: { orderI
   const [busy, setBusy] = useState(false)
   // Emails to customers only from a company address (0064).
   const sender = useSender()
+  // My profile values for {first_name}, {job_title}, {work_phone} … (0068).
+  const [mine, setMine] = useState<Record<string, string>>({})
+  useEffect(() => {
+    void mySenderValues().then(setMine)
+  }, [])
 
   useEffect(() => {
     if (!supabase) return
@@ -100,6 +106,7 @@ export default function ReminderDialog({ orderId, paymentId, onClose }: { orderI
     const money = (n: number | null) => (n == null ? '' : formatMoney(Number(n), data.currency))
     const date = (d: string | null) => (d ? showDate(d, 'MMMM d, yyyy') : 'to be confirmed')
     return {
+      ...mine,
       customer_name: data.customer_name ?? '',
       customer_company: data.customer_company || data.customer_name || '',
       order_number: data.order_number,
@@ -116,7 +123,7 @@ export default function ReminderDialog({ orderId, paymentId, onClose }: { orderI
       sender_name: me,
       company_name: company.name || 'Belfast Mini Mills',
     } as Record<string, string>
-  }, [data, me, company.name])
+  }, [data, me, company.name, mine])
 
   // Write the email again when the template, the payment or the order details change.
   useEffect(() => {

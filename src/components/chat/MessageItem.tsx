@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Can from '../Can'
 import { clockTime, linkHref, loadPreview, messageHtml, REACTIONS, type ChatLink, type ChatMessage, type Preview, type Reaction } from '../../lib/chat'
+import Avatar from '../Avatar'
 
 /** Small previews under a message for the orders, machines, boards and cards it mentions. */
 /* @rendered-inside-can */
@@ -98,7 +99,8 @@ export default function MessageItem({
       onClick={() => setOpen((o) => !o)}
     >
       {showHeader && (
-        <div className="flex items-baseline gap-2 pt-1">
+        <div className="flex items-center gap-2 pt-1">
+          <Avatar email={m.author_email} name={m.author_name} size="sm" />
           <span className="text-sm font-semibold">{m.author_name ?? 'Someone'}</span>
           <span className="text-[0.6875rem] text-slate-400">{clockTime(m.created_at)}</span>
         </div>

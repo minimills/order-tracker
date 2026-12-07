@@ -12,6 +12,7 @@ import WeeklySummary from '../components/settings/WeeklySummary'
 import MySignature from '../components/settings/MySignature'
 import MyMailbox from '../components/settings/MyMailbox'
 import EmailSignature from '../components/settings/EmailSignature'
+import ProfileForm from '../components/profile/ProfileForm'
 import { useAuth } from '../lib/auth'
 import { usePermissions } from '../lib/permissions'
 import { ADMIN_KEYS } from '../lib/permissions/catalog'
@@ -47,6 +48,15 @@ export default function SettingsPage() {
         </div>
 
         <div className="columns-[21rem] gap-4 [&>*]:mb-4 [&>*]:break-inside-avoid" data-testid="settings-cards">
+          <Can permission="settings.profile">
+            <section className={card} data-setting="my-profile">
+              <h2 className="mb-3 flex items-center gap-2 font-semibold">
+                <Icon name="user" /> My Profile
+              </h2>
+              <ProfileForm email={null} canEdit={can('settings.profile', 'edit')} />
+            </section>
+          </Can>
+
           <Can permission="settings.account">
             <section className={card} data-setting="account">
               <h2 className="mb-2 font-semibold">Your Account</h2>

@@ -12,7 +12,6 @@ import {
   dueWords,
   eventText,
   formatDuration,
-  initials,
   LABEL_COLOURS,
   openPause,
   pausesOf,
@@ -50,6 +49,7 @@ import ServiceCallPanel from './ServiceCallPanel'
 import { askText, confirmAction } from '../../lib/confirm'
 import Icon from '../Icon'
 import SearchSelect from '../SearchSelect'
+import Avatar from '../Avatar'
 
 type Props = { cardId: string; data: BoardData; level: BoardLevel; onClose: () => void; onChanged: () => void; onOpenCard?: (id: string) => void }
 
@@ -720,7 +720,10 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
                 {comments.map((c) => (
                   <li key={c.id} className="rounded-md bg-slate-50 p-2 text-sm">
                     <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-slate-500">
-                      <span className="font-medium text-slate-700">{c.author_name}</span>
+                      <span className="flex items-center gap-1.5 font-medium text-slate-700">
+                        <Avatar email={c.author_email} name={c.author_name} size="xs" />
+                        {c.author_name}
+                      </span>
                       <span>
                         {activityTime.format(new Date(c.created_at))}
                         {c.edited_at && ' (edited)'}
@@ -809,7 +812,7 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
               <ul className="space-y-1">
                 {cardPeople.map((email) => (
                   <li key={email} className="flex items-center gap-2 text-sm">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-700 text-[0.625rem] font-semibold text-white">{initials(nameOf(email))}</span>
+                    <Avatar email={email} name={nameOf(email)} size="sm" />
                     <span className="flex-1 truncate">{nameOf(email)}</span>
                     <Can permission="boards.card.assignees" level="edit">
                       {mayEdit && (

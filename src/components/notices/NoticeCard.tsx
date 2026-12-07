@@ -26,6 +26,7 @@ import ReactionChip from './ReactionChip'
 import Icon from '../Icon'
 import RichText from '../RichText'
 import { narrowInputClass } from '../form'
+import Avatar from '../Avatar'
 
 type Props = {
   notice: Notice
@@ -175,6 +176,7 @@ export default function NoticeCard(props: Props) {
 
       <div className="mt-3 space-y-0.5 border-t border-black/10 pt-2 text-xs text-slate-600">
         <div>
+          <Avatar email={n.author_email} name={n.author_name ?? 'Former user'} size="xs" className="mr-1 align-[-0.3em]" />
           Posted by {n.author_name ?? 'someone who has left'} · {showDay(n.created_at)}
           {n.edited_at && (
             <span title={`Updated ${showDateTime(n.edited_at)}${n.edited_by ? ` by ${n.edited_by}` : ''}`}> · Updated {showDay(n.edited_at)}</span>
@@ -294,6 +296,7 @@ export default function NoticeCard(props: Props) {
             {comments.map((c) => (
               <div key={c.id} className="group">
                 <div className="text-xs text-slate-500">
+                  <Avatar email={c.author_email} name={c.author_name ?? 'Former user'} size="xs" className="mr-1 align-[-0.3em]" />
                   <span className="font-medium text-slate-700">{c.author_name ?? 'Former user'}</span> · {showDateTime(c.created_at)}
                   {(c.author_email === me || canManage) && (
                     <button type="button" className="ml-2 text-red-700 underline" onClick={() => deleteComment(c.id)}>

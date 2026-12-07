@@ -7,7 +7,6 @@ import {
   DUE_TONE,
   dueState,
   dueWords,
-  initials,
   openPause,
   progress,
   textOn,
@@ -25,6 +24,7 @@ import Can from '../Can'
 import Icon from '../Icon'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
+import Avatar from '../Avatar'
 
 type Props = {
   card: Card
@@ -266,13 +266,7 @@ export default function CardTile(p: Props) {
         {p.people.length > 0 && (
           <div className="mt-2 flex justify-end -space-x-1.5">
             {p.people.map((x) => (
-              <span
-                key={x.email}
-                title={x.name}
-                className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-700 text-[0.625rem] font-semibold text-white ring-2 ring-white"
-              >
-                {initials(x.name)}
-              </span>
+              <Avatar key={x.email} email={x.email} name={x.name} size="sm" className="ring-2 ring-white" />
             ))}
           </div>
         )}
