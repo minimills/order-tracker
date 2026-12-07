@@ -25,6 +25,7 @@ import MoveCopyDialog from '../components/boards/MoveCopyDialog'
 import ReopenBoardDialog from '../components/boards/ReopenBoardDialog'
 import { boardNumberText, type Stage } from '../lib/boards'
 import { showDate } from '../lib/dates'
+import SearchSelect from '../components/SearchSelect'
 
 type Drop = { stageId: string; cardId: string | null; place: 'before' | 'after' }
 type Dialog = 'share' | 'notify' | 'settings' | 'template' | 'reopen' | null
@@ -367,7 +368,7 @@ export default function BoardPage() {
           <div className="flex flex-wrap gap-2">
             <input aria-label="Search cards" className={`${inputClass} max-w-xs`} placeholder="Search cards" value={q} onChange={(e) => setQ(e.target.value)} />
             <Can permission="boards.card.labels">
-              <select aria-label="Label" className={`${narrowInputClass} w-44`} value={labelFilter} onChange={(e) => setLabelFilter(e.target.value)}>
+              <SearchSelect aria-label="Label" className={`${narrowInputClass} w-44`} value={labelFilter} onChange={(e) => setLabelFilter(e.target.value)}>
                 <option value="">All Labels</option>
                 {data.labels
                   .filter((l) => !l.archived)
@@ -376,10 +377,10 @@ export default function BoardPage() {
                       {l.name}
                     </option>
                   ))}
-              </select>
+              </SearchSelect>
             </Can>
             <Can permission="boards.card.assignees">
-              <select aria-label="Person" className={`${narrowInputClass} w-48`} value={personFilter} onChange={(e) => setPersonFilter(e.target.value)}>
+              <SearchSelect aria-label="Person" className={`${narrowInputClass} w-48`} value={personFilter} onChange={(e) => setPersonFilter(e.target.value)}>
                 <option value="">Everyone</option>
                 <option value="me">My Cards</option>
                 {data.people.map((p) => (
@@ -387,7 +388,7 @@ export default function BoardPage() {
                     {p.name}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </Can>
           </div>
         </Can>

@@ -10,6 +10,7 @@ import { chatTime, KIND_LABEL, linkHref, NOTIFY_LABEL, type ChatLink, type Conve
 import { activityTime } from '../../lib/activity'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
+import SearchSelect from '../SearchSelect'
 
 /** Details of a conversation: who is in it, my notifications for it, and (group chats) rename / add / leave. */
 export default function ConversationInfo({
@@ -109,7 +110,7 @@ export default function ConversationInfo({
         <label htmlFor="ci-notify" className="mb-1 block font-medium">
           Notifications for this conversation
         </label>
-        <select
+        <SearchSelect
           id="ci-notify"
           className={inputClass}
           value={row.notify}
@@ -122,7 +123,7 @@ export default function ConversationInfo({
               {NOTIFY_LABEL[k]}
             </option>
           ))}
-        </select>
+        </SearchSelect>
         <p className="mt-1 text-xs text-slate-500">Quiet hours (no phone notifications at night) are in Settings → Notifications.</p>
       </div>
 
@@ -205,14 +206,14 @@ export default function ConversationInfo({
         <Can permission="chat.groups" level="edit">
           <div className="space-y-2 border-t border-slate-200 pt-3">
             <div className="flex gap-2">
-              <select aria-label="Add a person" className={inputClass} value={adding} onChange={(e) => setAdding(e.target.value)}>
+              <SearchSelect aria-label="Add a person" className={inputClass} value={adding} onChange={(e) => setAdding(e.target.value)}>
                 <option value="">Add a person…</option>
                 {candidates.map((p) => (
                   <option key={p.email} value={p.email}>
                     {p.name}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
               <button
                 type="button"
                 className={secondaryButtonClass}

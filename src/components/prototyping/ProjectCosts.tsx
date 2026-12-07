@@ -19,6 +19,7 @@ import { supabase } from '../../lib/supabase'
 import { useOptionList } from '../../lib/useOptionList'
 import { useRecordFiles } from '../../lib/files'
 import { ACTION, confirmText } from '../../lib/wording'
+import SearchSelect from '../SearchSelect'
 
 const COLUMNS =
   'id, project_id, purchased_on, item, supplier, quantity, unit, unit_cost, cost, currency, exchange_rate, cost_cad, category, card_id, notes, created_by_name, created_at, updated_by_name, archived'
@@ -193,7 +194,7 @@ export default function ProjectCosts({ project, level, tasks }: { project: Proje
 }
 
 function CostDialog({ project, row, tasks, onClose, onSaved }: { project: Project; row: Material | null; tasks: MyProject['tasks']; onClose: () => void; onSaved: (id: string) => void }) {
-  const { options: categories } = useOptionList('proto_cost_category', row?.category)
+  const { options: categories, create: createCategory } = useOptionList('proto_cost_category', row?.category)
   const [f, setF] = useState({
     purchased_on: row?.purchased_on ?? todayISO(),
     item: row?.item ?? '',
@@ -279,10 +280,10 @@ function CostDialog({ project, row, tasks, onClose, onSaved }: { project: Projec
           <input id="pc-cost" type="number" min="0" step="0.01" className={inputClass} value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value })} />
         </Field>
         <Field label="Currency" htmlFor="pc-currency">
-          <select id="pc-currency" className={inputClass} value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value as 'CAD' | 'USD' })}>
+          <SearchSelect id="pc-currency" className={inputClass} value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value as 'CAD' | 'USD' })}>
             <option value="CAD">CAD</option>
             <option value="USD">USD</option>
-          </select>
+          </SearchSelect>
         </Field>
         {f.currency === 'USD' && (
           <Field label="Exchange rate (USD to CAD)" htmlFor="pc-rate" hint="The rate on the day of the purchase, or the rate on the card statement.">
@@ -290,17 +291,17 @@ function CostDialog({ project, row, tasks, onClose, onSaved }: { project: Projec
           </Field>
         )}
         <Field label="Category" htmlFor="pc-category">
-          <select id="pc-category" className={inputClass} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
+          <SearchSelect id="pc-category" className={inputClass} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} onCreate={createCategory}>
             <option value="">No category</option>
             {categories.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         <Field label="Task" htmlFor="pc-task" hint="Optional: the board task it was bought for.">
-          <select id="pc-task" className={inputClass} value={f.card_id} onChange={(e) => setF({ ...f, card_id: e.target.value })}>
+          <SearchSelect id="pc-task" className={inputClass} value={f.card_id} onChange={(e) => setF({ ...f, card_id: e.target.value })}>
             <option value="">No task</option>
             {taskOptions(tasks)
               .filter((o) => o.value.startsWith('card:'))
@@ -309,7 +310,7 @@ function CostDialog({ project, row, tasks, onClose, onSaved }: { project: Projec
                   {o.label}
                 </option>
               ))}
-          </select>
+          </SearchSelect>
         </Field>
         <Field label="Notes" htmlFor="pc-notes" className="sm:col-span-2">
           <textarea id="pc-notes" rows={2} maxLength={2000} className={inputClass} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />

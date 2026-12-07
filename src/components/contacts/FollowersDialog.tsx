@@ -7,6 +7,7 @@ import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
 import Can from '../Can'
 import { Modal, narrowInputClass, secondaryButtonClass } from '../form'
+import SearchSelect from '../SearchSelect'
 
 /** Who follows a contact; add or remove teammates (each new follower is told). */
 export default function FollowersDialog({ contactId, contactName, onClose }: { contactId: string; contactName: string; onClose: () => void }) {
@@ -71,7 +72,7 @@ export default function FollowersDialog({ contactId, contactName, onClose }: { c
       )}
       <Can permission="contacts.followers" level="edit">
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <select aria-label="Teammate to add" className={`${narrowInputClass} min-w-0 flex-1`} value={pick} onChange={(e) => setPick(e.target.value)}>
+          <SearchSelect aria-label="Teammate to add" className={`${narrowInputClass} min-w-0 flex-1`} value={pick} onChange={(e) => setPick(e.target.value)}>
             <option value="">Choose a teammate…</option>
             {choices
               .filter((c) => !following.has(c.email))
@@ -80,7 +81,7 @@ export default function FollowersDialog({ contactId, contactName, onClose }: { c
                   {c.name}
                 </option>
               ))}
-          </select>
+          </SearchSelect>
           <button type="button" className={secondaryButtonClass} disabled={!pick || busy} onClick={() => change([pick], [])}>
             Add Follower
           </button>

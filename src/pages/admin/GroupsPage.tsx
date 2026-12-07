@@ -7,6 +7,7 @@ import type { Group, Person } from '../../lib/boards'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { confirmAction } from '../../lib/confirm'
+import SearchSelect from '../../components/SearchSelect'
 
 type Member = { group_id: string; user_email: string }
 
@@ -123,7 +124,7 @@ export default function GroupsPage() {
                   {mine.length === 0 && <li className="text-sm text-slate-500">Nobody yet.</li>}
                 </ul>
                 {!g.archived && (
-                  <select
+                  <SearchSelect
                     aria-label={`Add a person to ${g.name}`}
                     className={`${inputClass} mt-2 max-w-xs py-1`}
                     value=""
@@ -138,7 +139,7 @@ export default function GroupsPage() {
                           {p.name} ({p.email})
                         </option>
                       ))}
-                  </select>
+                  </SearchSelect>
                 )}
               </li>
             )

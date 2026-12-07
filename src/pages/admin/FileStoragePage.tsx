@@ -11,6 +11,7 @@ import { loadFileSettings } from '../../lib/files'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../../components/SearchSelect'
 
 type R2Status = { configured: boolean; reachable: boolean; error?: string; bucket?: string }
 type Row = {
@@ -282,10 +283,10 @@ export default function FileStoragePage() {
       <section className="rounded-lg border border-slate-200 bg-white text-sm" data-setting="files-archived" aria-label="Files">
         <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-3">
           <h2 className="font-semibold">{show === 'archived' ? 'Archived Files' : 'Largest Files'}</h2>
-          <select aria-label="Which files" className={`${narrowInputClass} py-1`} value={show} onChange={(e) => setShow(e.target.value as 'archived' | 'largest')}>
+          <SearchSelect aria-label="Which files" className={`${narrowInputClass} py-1`} value={show} onChange={(e) => setShow(e.target.value as 'archived' | 'largest')}>
             <option value="archived">Archived files</option>
             <option value="largest">Largest files</option>
-          </select>
+          </SearchSelect>
           <input aria-label="Search by name or person" className={`${inputClass} max-w-xs py-1`} placeholder="Search by name or person" value={q} onChange={(e) => setQ(e.target.value)} />
           {show === 'archived' && selected.size > 0 && (
             <button type="button" className={`${secondaryButtonClass} ml-auto text-red-700`} onClick={() => setDeleting(true)} disabled={!ready}>

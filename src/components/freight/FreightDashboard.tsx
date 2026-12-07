@@ -11,6 +11,7 @@ import { supabase } from '../../lib/supabase'
 import Can from '../Can'
 import { inputClass, narrowInputClass } from '../form'
 import CompareChart, { type ComparePoint } from './CompareChart'
+import SearchSelect from '../SearchSelect'
 
 type Crate = Pick<CrateRow, 'id' | 'crated_on' | 'plywood_sheets' | 'build_hours'>
 type Totals = { sheets: number; crates: number; hours: number }
@@ -134,21 +135,21 @@ export default function FreightDashboard() {
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-sm">
             <span className="mb-1 block text-slate-600">Period</span>
-            <select className={`${narrowInputClass} w-44`} value={mode} onChange={(e) => set({ period: e.target.value === 'range' ? 'range' : '' })}>
+            <SearchSelect className={`${narrowInputClass} w-44`} value={mode} onChange={(e) => set({ period: e.target.value === 'range' ? 'range' : '' })}>
               <option value="year">A whole year</option>
               <option value="range">Custom dates</option>
-            </select>
+            </SearchSelect>
           </label>
           {mode === 'year' ? (
             <label className="text-sm">
               <span className="mb-1 block text-slate-600">Year</span>
-              <select className={`${narrowInputClass} w-28`} value={year} onChange={(e) => set({ year: Number(e.target.value) === thisYear ? '' : e.target.value })}>
+              <SearchSelect className={`${narrowInputClass} w-28`} value={year} onChange={(e) => set({ year: Number(e.target.value) === thisYear ? '' : e.target.value })}>
                 {years.map((y) => (
                   <option key={y} value={y}>
                     {y}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </label>
           ) : (
             <>

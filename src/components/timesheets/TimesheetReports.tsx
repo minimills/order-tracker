@@ -11,6 +11,7 @@ import { supabase } from '../../lib/supabase'
 import { loadBalances, loadWeekRows, showHours, useEmployees, type Balances, type WeekRow } from '../../lib/timesheets'
 import { useDepartments } from '../../lib/useDepartments'
 import WeeklyPayroll from './WeeklyPayroll'
+import SearchSelect from '../SearchSelect'
 
 const VIEWS = [
   { key: 'week', label: 'Weekly Payroll' },
@@ -196,25 +197,25 @@ export default function TimesheetReports() {
             <div className="flex flex-wrap items-end gap-2 text-sm">
               <label className="flex flex-col">
                 <span className="text-xs text-slate-600">Department</span>
-                <select className={narrowInputClass} value={deptFilter} onChange={(e) => set('dept', e.target.value)}>
+                <SearchSelect className={narrowInputClass} value={deptFilter} onChange={(e) => set('dept', e.target.value)}>
                   <option value="">All</option>
                   {departments.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </label>
               <label className="flex flex-col">
                 <span className="text-xs text-slate-600">Employee</span>
-                <select className={narrowInputClass} value={empFilter} onChange={(e) => set('employee', e.target.value)}>
+                <SearchSelect className={narrowInputClass} value={empFilter} onChange={(e) => set('employee', e.target.value)}>
                   <option value="">All</option>
                   {employees.map((e) => (
                     <option key={e.id} value={e.id}>
                       {e.name}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </label>
               {view !== 'week' && (
                 <>
@@ -237,11 +238,11 @@ export default function TimesheetReports() {
                   {view === 'hours' && (
                     <label className="flex flex-col">
                       <span className="text-xs text-slate-600">Group by</span>
-                      <select className={narrowInputClass} value={by} onChange={(e) => set('by', e.target.value === 'month' ? '' : e.target.value)}>
+                      <SearchSelect className={narrowInputClass} value={by} onChange={(e) => set('by', e.target.value === 'month' ? '' : e.target.value)}>
                         <option value="week">Week</option>
                         <option value="month">Month</option>
                         <option value="year">Year</option>
-                      </select>
+                      </SearchSelect>
                     </label>
                   )}
                   <Can permission="timesheets.reports.export">

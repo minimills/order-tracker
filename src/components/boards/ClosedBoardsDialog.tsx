@@ -8,6 +8,7 @@ import { ACTION } from '../../lib/wording'
 import Can from '../Can'
 import { inputClass, Modal, narrowInputClass, secondaryButtonClass } from '../form'
 import ReopenBoardDialog from './ReopenBoardDialog'
+import SearchSelect from '../SearchSelect'
 
 /**
  * "Closed Boards": every closed board the person can open (production boards
@@ -62,16 +63,16 @@ export default function ClosedBoardsDialog({ onClose, onChanged }: { onClose: ()
       <div className="space-y-3 text-sm">
         <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))]">
           <input aria-label="Search closed boards" className={inputClass} placeholder="Search name or board number" value={q} onChange={(e) => setQ(e.target.value)} />
-          <select aria-label="Kind of board" className={narrowInputClass} value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+          <SearchSelect aria-label="Kind of board" className={narrowInputClass} value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
             <option value="all">All boards</option>
             <option value="production">Orders (production boards)</option>
             <option value="other">Other boards</option>
-          </select>
-          <select aria-label="Why it was closed" className={narrowInputClass} value={reason} onChange={(e) => setReason(e.target.value as typeof reason)}>
+          </SearchSelect>
+          <SearchSelect aria-label="Why it was closed" className={narrowInputClass} value={reason} onChange={(e) => setReason(e.target.value as typeof reason)}>
             <option value="all">Closed for any reason</option>
             <option value="shipped">Order shipped</option>
             <option value="manual">Closed by hand</option>
-          </select>
+          </SearchSelect>
           <input type="date" aria-label="Closed from" className={narrowInputClass} value={from} onChange={(e) => setFrom(e.target.value)} />
           <input type="date" aria-label="Closed until" className={narrowInputClass} value={to} onChange={(e) => setTo(e.target.value)} />
         </div>

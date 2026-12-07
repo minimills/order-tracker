@@ -10,6 +10,7 @@ import { addDays, STEP_LABEL, STEPS, type StepKey } from '../lib/schedule'
 import { supabase } from '../lib/supabase'
 import { BOARD_STAGES, type OrderSummaryRow } from '../lib/types'
 import PrintButton from '../components/print/PrintButton'
+import SearchSelect from '../components/SearchSelect'
 
 type Dept = StepKey | 'shipping'
 const DEPTS: Dept[] = [...STEPS.map((s) => s.key), 'shipping']
@@ -107,7 +108,7 @@ export default function DepartmentDelaysPage() {
             </p>
           </div>
           <Can permission="reports.department_delays.period">
-            <select
+            <SearchSelect
               aria-label="Period"
               className={`${inputClass} w-44`}
               value={period}
@@ -121,7 +122,7 @@ export default function DepartmentDelaysPage() {
                   {p.label}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Can>
         </div>
 

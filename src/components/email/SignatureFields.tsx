@@ -6,6 +6,7 @@ import RichTextEditor from '../RichTextEditor'
 import { narrowInputClass, secondaryButtonClass } from '../form'
 import { useCompany } from '../../lib/company'
 import { shrinkLogo, SIGNATURE_PLACEHOLDERS, type SignatureLook } from '../../lib/emailSignatures'
+import SearchSelect from '../SearchSelect'
 
 /** The parts of a signature: text (rich text), logo (upload, company logo, remove), where the logo goes and its height. */
 export default function SignatureFields({ value, onChange, idPrefix }: { value: SignatureLook; onChange: (v: SignatureLook) => void; idPrefix: string }) {
@@ -54,20 +55,20 @@ export default function SignatureFields({ value, onChange, idPrefix }: { value: 
           <div className="mt-2 flex flex-wrap gap-3 text-sm">
             <label className="flex items-center gap-2">
               Place
-              <select id={`${idPrefix}-logo-pos`} className={`${narrowInputClass} w-36`} value={value.logo_position} onChange={(e) => onChange({ ...value, logo_position: e.target.value as 'above' | 'below' })}>
+              <SearchSelect id={`${idPrefix}-logo-pos`} className={`${narrowInputClass} w-36`} value={value.logo_position} onChange={(e) => onChange({ ...value, logo_position: e.target.value as 'above' | 'below' })}>
                 <option value="below">Below the text</option>
                 <option value="above">Above the text</option>
-              </select>
+              </SearchSelect>
             </label>
             <label className="flex items-center gap-2">
               Height
-              <select id={`${idPrefix}-logo-h`} className={`${narrowInputClass} w-28`} value={value.logo_height} onChange={(e) => onChange({ ...value, logo_height: Number(e.target.value) })}>
+              <SearchSelect id={`${idPrefix}-logo-h`} className={`${narrowInputClass} w-28`} value={value.logo_height} onChange={(e) => onChange({ ...value, logo_height: Number(e.target.value) })}>
                 {[24, 32, 40, 48, 64, 80, 100].map((h) => (
                   <option key={h} value={h}>
                     {h} pixels
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </label>
           </div>
         )}

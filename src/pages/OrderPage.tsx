@@ -42,6 +42,7 @@ import CeIssueDialog from '../components/ce/CeIssueDialog'
 import CeRegister from '../components/ce/CeRegister'
 import PrintButton from '../components/print/PrintButton'
 import OrderNavigator from '../components/order/OrderNavigator'
+import SearchSelect from '../components/SearchSelect'
 
 type Machine = {
   id: string
@@ -379,7 +380,7 @@ function OrderPageBody() {
                 </button>
               </Can>
               <Can permission="order.action.change_stage" level="edit">
-                <select
+                <SearchSelect
                   aria-label="Change stage"
                   className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
                   value=""
@@ -391,7 +392,7 @@ function OrderPageBody() {
                       {label(s)}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </Can>
               <Can permission="order.action.mark_shipped" level="edit">
                 {canShip && (

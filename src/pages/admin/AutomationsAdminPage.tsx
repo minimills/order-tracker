@@ -24,6 +24,7 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import type { Person } from '../../lib/boards'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../../components/SearchSelect'
 
 type Settings = { enabled: boolean; max_rules_per_user: number; max_actions_per_rule: number; runs_per_minute_rule: number; runs_per_minute_user: number; max_chain: number; keep_days: number }
 type Status = { cron: boolean; running: boolean; last_run?: string | null; settings: Settings; owner_removed: number }
@@ -179,14 +180,14 @@ export default function AutomationsAdminPage() {
                     </Link>{' '}
                     <span className="text-slate-500">(was {r.owner_name ?? r.removed_owner_email})</span>
                   </span>
-                  <select aria-label={`New owner of ${r.name}`} className={`${narrowInputClass} w-56`} value={reassign[r.id] ?? ''} onChange={(e) => setReassign({ ...reassign, [r.id]: e.target.value })}>
+                  <SearchSelect aria-label={`New owner of ${r.name}`} className={`${narrowInputClass} w-56`} value={reassign[r.id] ?? ''} onChange={(e) => setReassign({ ...reassign, [r.id]: e.target.value })}>
                     <option value="">Give to…</option>
                     {people.map((p) => (
                       <option key={p.email} value={p.email}>
                         {p.name}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                   <button
                     type="button"
                     className={secondaryButtonClass}
@@ -273,7 +274,7 @@ export default function AutomationsAdminPage() {
             ))}
           </ul>
           <div className="flex flex-wrap gap-2">
-            <select aria-label="Automation to save as a template" className={`${narrowInputClass} min-w-64`} value={tplFrom} onChange={(e) => setTplFrom(e.target.value)}>
+            <SearchSelect aria-label="Automation to save as a template" className={`${narrowInputClass} min-w-64`} value={tplFrom} onChange={(e) => setTplFrom(e.target.value)}>
               <option value="">Choose an automation…</option>
               {rows
                 .filter((r) => !r.archived)
@@ -282,7 +283,7 @@ export default function AutomationsAdminPage() {
                     {r.name} ({r.owner_name ?? 'no owner'})
                   </option>
                 ))}
-            </select>
+            </SearchSelect>
             <button
               type="button"
               className={secondaryButtonClass}

@@ -6,6 +6,7 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { buttonClass, Field, inputClass, narrowInputClass, Modal, secondaryButtonClass } from '../form'
 import ColourPicker from './ColourPicker'
+import SearchSelect from '../SearchSelect'
 
 const small = 'rounded border border-slate-300 bg-white px-2 py-0.5 text-xs hover:bg-slate-50 disabled:opacity-40'
 
@@ -147,7 +148,7 @@ export default function BoardSettingsDialog({ data, onClose, onChanged }: { data
               {l.name}
             </span>
             <input aria-label={`Label name ${l.name}`} className={`${narrowInputClass} w-40 py-1`} defaultValue={l.name} disabled={l.archived} onBlur={(e) => renameLabel(l, e.target.value)} />
-            <select
+            <SearchSelect
               aria-label={`Colour of ${l.name}`}
               className={`${narrowInputClass} w-28 py-1`}
               value={l.colour}
@@ -159,7 +160,7 @@ export default function BoardSettingsDialog({ data, onClose, onChanged }: { data
                   {c}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
             <button type="button" className={small} disabled={busy} onClick={() => run(() => supabase!.from('board_labels').update({ archived: !l.archived }).eq('id', l.id))}>
               {l.archived ? 'Restore' : 'Archive'}
             </button>

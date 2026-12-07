@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { loadBoardChoices, type BoardChoice } from '../../lib/boards'
 import { narrowInputClass } from '../form'
+import SearchSelect from '../SearchSelect'
 
 const small = 'rounded-md border border-slate-300 bg-white px-2.5 py-1 text-sm hover:bg-slate-50 disabled:opacity-40'
 
@@ -39,7 +40,7 @@ export default function BoardNavigator({ boardId, production }: { boardId: strin
       <button type="button" className={small} disabled={!next} title={next?.name} onClick={() => next && navigate(`/boards/${next.id}`)} aria-label={`Next ${what}`}>
         Next →
       </button>
-      <select
+      <SearchSelect
         aria-label="Go to an order or board"
         className={`${narrowInputClass} w-64 max-w-full py-1`}
         value=""
@@ -64,7 +65,7 @@ export default function BoardNavigator({ boardId, production }: { boardId: strin
             ))}
           </optgroup>
         )}
-      </select>
+      </SearchSelect>
     </div>
   )
 }

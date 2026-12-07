@@ -8,6 +8,7 @@ import { fetchAll } from '../../lib/fetchAll'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { askText } from '../../lib/confirm'
+import SearchSelect from '../../components/SearchSelect'
 
 const BUILD_STEPS = [
   { step: 'fabrication', label: 'Fabrication' },
@@ -186,20 +187,20 @@ export default function BuildChecklistsPage() {
       </AdminPageHeader>
 
       <div className="grid gap-2 lg:grid-cols-[16rem_12rem_1fr_auto]">
-        <select aria-label="Machine type" className={inputClass} value={list} onChange={(e) => setList(e.target.value)}>
+        <SearchSelect aria-label="Machine type" className={inputClass} value={list} onChange={(e) => setList(e.target.value)}>
           {types.map((t) => (
             <option key={t.id} value={t.id}>
               {t.name} ({countFor(t.id)})
             </option>
           ))}
-        </select>
-        <select aria-label="Step" className={inputClass} value={step} onChange={(e) => setStep(e.target.value)}>
+        </SearchSelect>
+        <SearchSelect aria-label="Step" className={inputClass} value={step} onChange={(e) => setStep(e.target.value)}>
           {BUILD_STEPS.map((s) => (
             <option key={s.step} value={s.step}>
               {s.label} ({list ? countFor(list, s.step) : 0})
             </option>
           ))}
-        </select>
+        </SearchSelect>
         <input
           type="search"
           aria-label="Search items"

@@ -23,6 +23,7 @@ import { LEVEL, LOG_PARTS, taskOptions, type LogEntry, type MyProject, type Proj
 import { supabase } from '../../lib/supabase'
 import { useOptionList } from '../../lib/useOptionList'
 import { ACTION, confirmText } from '../../lib/wording'
+import SearchSelect from '../SearchSelect'
 
 const COLUMNS =
   'id, project_id, entry_date, kind, title, card_id, hypothesis, work, results, worked, not_worked, next_steps, author_email, author_name, created_at, edited_at, edited_by_name, edit_count, archived'
@@ -67,14 +68,14 @@ export default function ProgressLog({ project, level, tasks }: { project: Projec
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Kind" htmlFor="pl-kind">
-          <select id="pl-kind" className={narrowInputClass} value={kind} onChange={(e) => setKind(e.target.value)}>
+          <SearchSelect id="pl-kind" className={narrowInputClass} value={kind} onChange={(e) => setKind(e.target.value)}>
             <option value="">Every kind</option>
             {kinds.map((k) => (
               <option key={k} value={k}>
                 {k}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         <label className="flex items-center gap-2 pb-2 text-sm">
           <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
@@ -179,7 +180,7 @@ export default function ProgressLog({ project, level, tasks }: { project: Projec
 }
 
 function LogDialog({ project, row, tasks, onClose, onSaved }: { project: Project; row: LogEntry | null; tasks: MyProject['tasks']; onClose: () => void; onSaved: () => void }) {
-  const { options: kinds } = useOptionList('proto_log_kind', row?.kind)
+  const { options: kinds, create: createKind } = useOptionList('proto_log_kind', row?.kind)
   const [f, setF] = useState({
     entry_date: row?.entry_date ?? todayISO(),
     kind: row?.kind ?? 'Experiment',
@@ -228,17 +229,17 @@ function LogDialog({ project, row, tasks, onClose, onSaved }: { project: Project
             <input id="le-date" type="date" max={todayISO()} className={inputClass} value={f.entry_date} onChange={(e) => setF({ ...f, entry_date: e.target.value })} />
           </Field>
           <Field label="Kind" htmlFor="le-kind">
-            <select id="le-kind" className={inputClass} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
+            <SearchSelect id="le-kind" className={inputClass} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} onCreate={createKind}>
               <option value="">No kind</option>
               {kinds.map((k) => (
                 <option key={k} value={k}>
                   {k}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
           <Field label="Task" htmlFor="le-task">
-            <select id="le-task" className={inputClass} value={f.card_id} onChange={(e) => setF({ ...f, card_id: e.target.value })}>
+            <SearchSelect id="le-task" className={inputClass} value={f.card_id} onChange={(e) => setF({ ...f, card_id: e.target.value })}>
               <option value="">No task</option>
               {taskOptions(tasks)
                 .filter((o) => o.value.startsWith('card:'))
@@ -247,7 +248,7 @@ function LogDialog({ project, row, tasks, onClose, onSaved }: { project: Project
                     {o.label}
                   </option>
                 ))}
-            </select>
+            </SearchSelect>
           </Field>
         </div>
         <Field label="Title" htmlFor="le-title">

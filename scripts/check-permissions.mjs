@@ -30,12 +30,13 @@ const { CATALOG } = await import(join(root, 'src/lib/permissions/catalog.ts'))
 const KEYS = new Set(CATALOG.map((i) => i.key))
 const PAGE_KEYS = new Set(CATALOG.filter((i) => i.page).map((i) => i.key))
 /** Controls that need their own permission item (not just the page's). */
-const CONTROLS = new Set(['button', 'input', 'select', 'textarea'])
+const CONTROLS = new Set(['button', 'input', 'select', 'textarea', 'SearchSelect', 'RichTextEditor'])
 
 /** Files with no permission-specific elements, and why. */
 const EXEMPT = {
   'src/main.tsx': 'starts the app',
   'src/components/form.tsx': 'shared building blocks; every place they are used is checked',
+  'src/components/SearchSelect.tsx': 'the shared type-to-search dropdown; every place it is used is checked',
   'src/components/Can.tsx': 'the permission check itself',
   'src/components/Page.tsx': 'the page permission check and the “You don’t have access” message',
   'src/components/HomeRedirect.tsx': 'sends people to their first allowed page',

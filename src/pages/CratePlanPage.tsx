@@ -25,6 +25,7 @@ import { usePreferences } from '../lib/preferences'
 import { supabase } from '../lib/supabase'
 import { lengthInput, lengthToCm, lengthUnit, showNumber } from '../lib/units'
 import { ACTION, confirmText, MESSAGE } from '../lib/wording'
+import SearchSelect from '../components/SearchSelect'
 
 type Draft = {
   title: string
@@ -337,14 +338,14 @@ export default function CratePlanPage({ kind }: { kind: 'plan' | 'template' }) {
               )}
               {canEdit && !archived && crateChoices.length > 0 && (
                 <Field label="Linked crate" htmlFor="cp-crate" className="mt-3">
-                  <select id="cp-crate" className={inputClass} value={plan.crate_id ?? ''} onChange={(e) => linkCrate(e.target.value)}>
+                  <SearchSelect id="cp-crate" className={inputClass} value={plan.crate_id ?? ''} onChange={(e) => linkCrate(e.target.value)}>
                     <option value="">No crate linked</option>
                     {crateChoices.map((c) => (
                       <option key={c.id} value={c.id}>
                         Crate {c.number}: {contentsWithSerials(c)}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </Field>
               )}
             </Section>

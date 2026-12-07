@@ -49,6 +49,7 @@ import ProductionPanel from './ProductionPanel'
 import ServiceCallPanel from './ServiceCallPanel'
 import { askText, confirmAction } from '../../lib/confirm'
 import Icon from '../Icon'
+import SearchSelect from '../SearchSelect'
 
 type Props = { cardId: string; data: BoardData; level: BoardLevel; onClose: () => void; onChanged: () => void; onOpenCard?: (id: string) => void }
 
@@ -279,7 +280,7 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
             level="edit"
             fallback={<strong>{stages.find((s) => s.id === card.stage_id)?.name}</strong>}
           >
-            <select
+            <SearchSelect
               aria-label="Stage"
               className={`${narrowInputClass} w-auto py-1`}
               value={card.stage_id}
@@ -291,7 +292,7 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
                   {s.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
             <button type="button" className={small} disabled={!mayEdit || busy || pos <= 0} onClick={() => move(card.stage_id, pos - 1)} aria-label="Move up">
               ↑
             </button>
@@ -519,14 +520,14 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
                                       onChange={(e) => setEditItem({ ...editItem, text: e.target.value })}
                                     />
                                     <Can permission="boards.task.assign" level="edit">
-                                      <select aria-label="Who does it" className={`${narrowInputClass} py-1`} value={editItem.assignee} onChange={(e) => setEditItem({ ...editItem, assignee: e.target.value })}>
+                                      <SearchSelect aria-label="Who does it" className={`${narrowInputClass} py-1`} value={editItem.assignee} onChange={(e) => setEditItem({ ...editItem, assignee: e.target.value })}>
                                         <option value="">Nobody yet</option>
                                         {data.people.map((p) => (
                                           <option key={p.email} value={p.email}>
                                             {p.name}
                                           </option>
                                         ))}
-                                      </select>
+                                      </SearchSelect>
                                     </Can>
                                     <Can permission="boards.task.due" level="edit">
                                       <input type="date" aria-label="Task due date" className={`${narrowInputClass} py-1`} value={editItem.due} onChange={(e) => setEditItem({ ...editItem, due: e.target.value })} />
@@ -828,7 +829,7 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
               </ul>
               <Can permission="boards.card.assignees" level="edit">
                 {mayEdit && (
-                  <select
+                  <SearchSelect
                     aria-label="Put someone on the card"
                     className={`${inputClass} mt-2 py-1`}
                     value=""
@@ -844,7 +845,7 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
                           {p.email === me ? ' (me)' : ''}
                         </option>
                       ))}
-                  </select>
+                  </SearchSelect>
                 )}
               </Can>
             </Block>

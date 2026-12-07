@@ -21,6 +21,7 @@ import { LEVEL, PROTO_STATUSES, statusOf, type Project, type ProtoStatus, type T
 import { supabase } from '../../lib/supabase'
 import { useOptionList } from '../../lib/useOptionList'
 import { ACTION, confirmText } from '../../lib/wording'
+import SearchSelect from '../SearchSelect'
 
 const TEXTS: { key: 'goal' | 'uncertainty' | 'approach' | 'advancement'; label: string; hint: string }[] = [
   { key: 'goal', label: 'Goal', hint: 'What the project is meant to achieve, in plain words.' },
@@ -104,13 +105,13 @@ export default function ProjectDetails({ project, level, team, reload }: { proje
                 <input id="pd-name" className={inputClass} maxLength={200} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
               </Field>
               <Field label="Status" htmlFor="pd-status">
-                <select id="pd-status" className={inputClass} value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as ProtoStatus })}>
+                <SearchSelect id="pd-status" className={inputClass} value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as ProtoStatus })}>
                   {PROTO_STATUSES.map((s) => (
                     <option key={s.key} value={s.key}>
                       {s.label}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </Field>
               <Field label="Start date" htmlFor="pd-start">
                 <input id="pd-start" type="date" className={inputClass} value={draft.start_date ?? ''} onChange={(e) => setDraft({ ...draft, start_date: e.target.value || null })} />
@@ -119,14 +120,14 @@ export default function ProjectDetails({ project, level, team, reload }: { proje
                 <input id="pd-end" type="date" className={inputClass} value={draft.end_date ?? ''} onChange={(e) => setDraft({ ...draft, end_date: e.target.value || null })} />
               </Field>
               <Field label="Project lead" htmlFor="pd-lead">
-                <select id="pd-lead" className={inputClass} value={draft.lead_email ?? ''} onChange={(e) => setDraft({ ...draft, lead_email: e.target.value || null })}>
+                <SearchSelect id="pd-lead" className={inputClass} value={draft.lead_email ?? ''} onChange={(e) => setDraft({ ...draft, lead_email: e.target.value || null })}>
                   <option value="">Nobody</option>
                   {team.map((m) => (
                     <option key={m.user_email} value={m.user_email}>
                       {m.name}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </Field>
               <Field label="Budget (CAD)" htmlFor="pd-budget" hint="Optional.">
                 <input
@@ -281,7 +282,7 @@ function TeamSection({ project, manage, team, reload }: { project: Project; mana
             <span className="text-slate-500">On the team since {showDate(m.added_at.slice(0, 10))}</span>
             {manage ? (
               <>
-                <select
+                <SearchSelect
                   aria-label={`Role of ${m.name}`}
                   className={`${narrowInputClass} py-1`}
                   value={m.role}
@@ -289,7 +290,7 @@ function TeamSection({ project, manage, team, reload }: { project: Project; mana
                 >
                   <option value="lead">Lead</option>
                   <option value="member">Member</option>
-                </select>
+                </SearchSelect>
                 <button type="button" className="text-xs text-red-700 underline" onClick={() => removePerson(m)}>
                   {ACTION.remove}
                 </button>
@@ -303,14 +304,14 @@ function TeamSection({ project, manage, team, reload }: { project: Project; mana
       {manage && (
         <div className="mt-3 flex flex-wrap items-end gap-2">
           <Field label="Add a person" htmlFor="pt-add" hint="People who may open Prototyping. They are told in the app.">
-            <select id="pt-add" className={`${narrowInputClass} w-64 max-w-full`} value={add} onChange={(e) => setAdd(e.target.value)}>
+            <SearchSelect id="pt-add" className={`${narrowInputClass} w-64 max-w-full`} value={add} onChange={(e) => setAdd(e.target.value)}>
               <option value="">Choose a person…</option>
               {choices.map((p) => (
                 <option key={p.email} value={p.email}>
                   {p.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
           <button type="button" className={secondaryButtonClass} disabled={!add} onClick={() => change([{ email: add, role: 'member' }], [])}>
             Add to Team

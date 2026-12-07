@@ -11,12 +11,14 @@
     "check:perms": "node --experimental-strip-types --no-warnings scripts/check-permissions.mjs",
     "prepare": "git config core.hooksPath .githooks || true",
     "preview": "vite preview",
-    "test": "node scripts/test-ce-pdf.mjs && node scripts/test-files.mjs && node scripts/test-contacts.mjs && node scripts/test-report-pdf.mjs && node scripts/test-email-signature.mjs && node scripts/test-layout-rules.mjs"
+    "test": "node scripts/test-ce-pdf.mjs && node scripts/test-files.mjs && node scripts/test-contacts.mjs && node scripts/test-report-pdf.mjs && node scripts/test-email-signature.mjs && node scripts/test-layout-rules.mjs && node scripts/test-menu-dropdowns-editor.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
+    "@tiptap/extension-highlight": "^3.33.0",
     "@tiptap/extension-task-item": "^3.33.0",
     "@tiptap/extension-task-list": "^3.33.0",
+    "@tiptap/extension-text-style": "^3.33.0",
     "@tiptap/pm": "^3.33.0",
     "@tiptap/react": "^3.33.0",
     "@tiptap/starter-kit": "^3.33.0",

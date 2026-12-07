@@ -14,6 +14,7 @@ import { useDepartments } from '../../lib/useDepartments'
 import { CHART_SETTINGS_DEFAULT, loadChartSettings } from '../../lib/dashboardCharts'
 import { HEALTH_DIRECTIONS, healthFor, healthValueText, healthWidgets, healthWords, WIDGET_COLOURS, WIDGETS, widgetAllowed, widgetDef, widgetTitle, type Health, type Widget } from '../../lib/widgets'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../SearchSelect'
 
 /** Add Widget: only the widgets this person is allowed to see (the template editor offers all). */
 export function WidgetLibraryDialog({ onAdd, onClose, showAll }: { have?: string[]; onAdd: (key: string) => void; onClose: () => void; showAll?: boolean }) {
@@ -129,13 +130,13 @@ export function WidgetSettingsDialog({
         {displays.length > 1 && (
           <Can permission="dashboard.charts.form">
             <Field label="Form" htmlFor="ws-form">
-              <select id="ws-form" className={inputClass} value={w.display ?? displays[0]} onChange={(e) => setW({ ...w, display: e.target.value as ChartType })}>
+              <SearchSelect id="ws-form" className={inputClass} value={w.display ?? displays[0]} onChange={(e) => setW({ ...w, display: e.target.value as ChartType })}>
                 {CHART_TYPES.filter((t) => displays.includes(t.key)).map((t) => (
                   <option key={t.key} value={t.key}>
                     {t.label}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </Field>
             {w.display === 'gauge_targets' && <p className="text-xs text-slate-500">The red, amber and green targets are set by an admin in Admin → Dashboard Charts.</p>}
           </Can>
@@ -143,13 +144,13 @@ export function WidgetSettingsDialog({
         {def.range && (
           <Can permission="dashboard.charts.dates">
             <Field label="Dates" htmlFor="ws-range">
-              <select id="ws-range" className={inputClass} value={range} onChange={(e) => setW({ ...w, range: e.target.value as RangeKey })}>
+              <SearchSelect id="ws-range" className={inputClass} value={range} onChange={(e) => setW({ ...w, range: e.target.value as RangeKey })}>
                 {RANGES.map((r) => (
                   <option key={r.key} value={r.key}>
                     {r.label}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </Field>
             {range === 'custom' && (
               <div className="grid grid-cols-2 gap-2">
@@ -172,7 +173,7 @@ export function WidgetSettingsDialog({
             <fieldset className="space-y-2">
               <legend className="font-medium">Filters</legend>
               {f.includes('department') && (
-                <select aria-label="Department" className={inputClass} value={w.filters?.department ?? ''} onChange={(e) => setF('department', e.target.value)}>
+                <SearchSelect aria-label="Department" className={inputClass} value={w.filters?.department ?? ''} onChange={(e) => setF('department', e.target.value)}>
                   <option value="">Every department</option>
                   {departments
                     .filter((d) => !d.archived)
@@ -181,37 +182,37 @@ export function WidgetSettingsDialog({
                         {d.name}
                       </option>
                     ))}
-                </select>
+                </SearchSelect>
               )}
               {f.includes('machineType') && (
-                <select aria-label="Machine type" className={inputClass} value={w.filters?.machineType ?? ''} onChange={(e) => setF('machineType', e.target.value)}>
+                <SearchSelect aria-label="Machine type" className={inputClass} value={w.filters?.machineType ?? ''} onChange={(e) => setF('machineType', e.target.value)}>
                   <option value="">Every machine type</option>
                   {opts.types.map((t) => (
                     <option key={t} value={t}>
                       {t}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               )}
               {f.includes('country') && (
-                <select aria-label="Customer country" className={inputClass} value={w.filters?.country ?? ''} onChange={(e) => setF('country', e.target.value)}>
+                <SearchSelect aria-label="Customer country" className={inputClass} value={w.filters?.country ?? ''} onChange={(e) => setF('country', e.target.value)}>
                   <option value="">Every country</option>
                   {opts.countries.map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               )}
               {f.includes('board') && (
-                <select aria-label="Board" className={inputClass} value={w.filters?.board ?? ''} onChange={(e) => setF('board', e.target.value)}>
+                <SearchSelect aria-label="Board" className={inputClass} value={w.filters?.board ?? ''} onChange={(e) => setF('board', e.target.value)}>
                   <option value="">{def.kind === 'list' ? 'Every board' : 'Choose a board'}</option>
                   {opts.boards.map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.name}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               )}
             </fieldset>
           </Can>
@@ -248,7 +249,7 @@ export function WidgetSettingsDialog({
               <p className="text-xs text-slate-500">
                 The widget turns green or red by {healthValueText(widget.key)}. Company setting: {HEALTH_DIRECTIONS.find((d) => d.value === shared.direction)?.label.toLowerCase()}. {healthWords(shared)}
               </p>
-              <select
+              <SearchSelect
                 aria-label="Good and bad colours"
                 className={inputClass}
                 value={w.health ? w.health.direction : ''}
@@ -260,7 +261,7 @@ export function WidgetSettingsDialog({
                     {d.label}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
               {w.health && w.health.direction !== 'none' && (
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="flex items-center gap-1">

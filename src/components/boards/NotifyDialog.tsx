@@ -8,6 +8,7 @@ import { useTargets } from '../../lib/useTargets'
 import Can from '../Can'
 import { buttonClass, narrowInputClass, Modal, secondaryButtonClass } from '../form'
 import TargetPicker, { type Target } from './TargetPicker'
+import SearchSelect from '../SearchSelect'
 
 /** Which events on this board notify whom (shown in the bell; email later). */
 export default function NotifyDialog({ board, stages, onClose }: { board: Board; stages: Stage[]; onClose: () => void }) {
@@ -86,22 +87,22 @@ export default function NotifyDialog({ board, stages, onClose }: { board: Board;
         <div className="mt-4 space-y-2 rounded-md bg-slate-50 p-3">
           <div className="text-sm font-medium">Add a Notification</div>
           <div className="flex flex-wrap gap-2">
-            <select aria-label="When" className={`${narrowInputClass} w-56`} value={event} onChange={(e) => setEvent(e.target.value as NotifyEvent)}>
+            <SearchSelect aria-label="When" className={`${narrowInputClass} w-56`} value={event} onChange={(e) => setEvent(e.target.value as NotifyEvent)}>
               {NOTIFY_EVENTS.map((e) => (
                 <option key={e.value} value={e.value}>
                   {e.label}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
             {event === 'card_moved' && (
-              <select aria-label="Stage" className={`${narrowInputClass} w-44`} value={stage} onChange={(e) => setStage(e.target.value)}>
+              <SearchSelect aria-label="Stage" className={`${narrowInputClass} w-44`} value={stage} onChange={(e) => setStage(e.target.value)}>
                 <option value="">Any stage</option>
                 {stages.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             )}
           </div>
           <div className="text-xs text-slate-600">Notify</div>

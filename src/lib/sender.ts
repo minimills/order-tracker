@@ -6,7 +6,7 @@ import { callFunction } from './edgeFunction'
  * An older function in Supabase sends emails without the signature, so the
  * app warns and does not send customer emails until it is updated.
  */
-export const SEND_EMAIL_VERSION = '2026-12-04'
+export const SEND_EMAIL_VERSION = '2026-12-07'
 
 export const OUTDATED_FUNCTION =
   'The email function in Supabase (send-email) is older than the app, so emails would go out without your signature. An administrator needs to update it: Supabase → Edge Functions → send-email, paste the latest code and deploy.'

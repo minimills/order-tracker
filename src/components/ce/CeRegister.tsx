@@ -6,6 +6,7 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { inputClass } from '../form'
 import CeDeclarationsTable from './CeDeclarationsTable'
+import SearchSelect from '../SearchSelect'
 
 /**
  * Declarations of conformity for an order or a machine (the latest version of
@@ -93,14 +94,14 @@ export default function CeRegister({ orderId, machineId, refreshKey = 0 }: { ord
         </label>
         <label className="block">
           <span className="mb-1 block text-xs text-slate-500">Machine type</span>
-          <select className={inputClass} value={f.type} onChange={set('type')}>
+          <SearchSelect className={inputClass} value={f.type} onChange={set('type')}>
             <option value="">All machine types</option>
             {types.map((t) => (
               <option key={t} value={t}>
                 {t}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </label>
         <label className="block">
           <span className="mb-1 block text-xs text-slate-500">Issued from</span>

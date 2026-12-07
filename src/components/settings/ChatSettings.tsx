@@ -6,6 +6,7 @@ import { buttonClass, Field, narrowInputClass } from '../form'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { SWIPE_ACTIONS, type SwipeAction } from '../../lib/chat'
+import SearchSelect from '../SearchSelect'
 
 type S = { hide_status: boolean; quiet_enabled: boolean; quiet_start: string; quiet_end: string; swipe_left: SwipeAction; swipe_right: SwipeAction }
 const DEFAULTS: S = { hide_status: false, quiet_enabled: false, quiet_start: '21:00', quiet_end: '07:00', swipe_left: 'archive', swipe_right: 'delete' }
@@ -56,7 +57,7 @@ export default function ChatSettings({
               ] as const
             ).map(([key, label, idAttr]) => (
               <Field key={key} label={label} htmlFor={idAttr}>
-                <select
+                <SearchSelect
                   id={idAttr}
                   className={`${narrowInputClass} w-56`}
                   value={s[key]}
@@ -71,7 +72,7 @@ export default function ChatSettings({
                       {a.label}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </Field>
             ))}
           </div>

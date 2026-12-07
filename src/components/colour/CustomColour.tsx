@@ -177,7 +177,7 @@ export function ColourPickerDialog({ title, initial, onClose, onPick }: { title:
   )
 
   return createPortal(
-    <div className="glass-backdrop fixed inset-0 z-[60] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="glass-backdrop fixed inset-0 z-[60] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" data-colour-picker="" role="dialog" aria-modal="true" aria-label={title}>
       <div className="glass-panel max-h-[90vh] w-full overflow-y-auto rounded-t-lg bg-white p-5 shadow-xl sm:max-w-sm sm:rounded-lg">
         <h2 className="text-lg font-semibold">Choose a Colour</h2>
         <p className="text-sm text-slate-600">{title}</p>

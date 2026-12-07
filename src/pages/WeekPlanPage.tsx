@@ -11,6 +11,7 @@ import { friendlyError } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import { hoursText } from '../lib/timers'
 import { ACTION } from '../lib/wording'
+import SearchSelect from '../components/SearchSelect'
 
 type PlanItem = {
   id: string
@@ -301,7 +302,7 @@ export default function WeekPlanPage() {
       </div>
       {own && (
         <Can permission="plan.edit" level="edit">
-          <select
+          <SearchSelect
             aria-label="Move to day"
             className="w-full rounded border border-slate-300 bg-white px-1 py-0.5 text-xs md:hidden"
             value={it.day ?? UNSCHEDULED}
@@ -313,7 +314,7 @@ export default function WeekPlanPage() {
                 {showDate(d, 'EEEE, MMM d')}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </Can>
       )}
     </li>
@@ -370,7 +371,7 @@ export default function WeekPlanPage() {
           <div className="flex flex-wrap items-center gap-2">
             {people.length > 1 && (
               <Can anyOf={['plan.team', 'plan.edit']}>
-                <select
+                <SearchSelect
                   aria-label="Whose plan"
                   className={`${narrowInputClass} w-48`}
                   value={who}
@@ -381,7 +382,7 @@ export default function WeekPlanPage() {
                       {p.own ? `${p.name} (me)` : p.name}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </Can>
             )}
             <Can anyOf={['plan.edit', 'plan.team']}>
@@ -466,7 +467,7 @@ export default function WeekPlanPage() {
                             {c.running ? ' · running' : ''}
                           </p>
                           <Can permission="plan.edit" level="edit">
-                            <select
+                            <SearchSelect
                               aria-label="Plan for"
                               className="w-full rounded border border-slate-300 bg-white px-1 py-0.5 text-xs"
                               value=""
@@ -479,7 +480,7 @@ export default function WeekPlanPage() {
                                   {showDate(d, 'EEEE, MMM d')}
                                 </option>
                               ))}
-                            </select>
+                            </SearchSelect>
                           </Can>
                         </li>
                       ))}

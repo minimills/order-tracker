@@ -114,7 +114,7 @@ const LOGO_CID = 'logo@order-tracker'
  * function in Supabase is older than the app, the app says so instead of
  * sending emails without signatures (the cause of the December 2026 "no signature" bug).
  */
-export const SEND_EMAIL_VERSION = '2026-12-04'
+export const SEND_EMAIL_VERSION = '2026-12-07'
 const SIGNATURE_LOGO_CID = 'signature-logo@order-tracker'
 
 // ---------------------------------------------------------------------------
@@ -133,6 +133,13 @@ const halifax = (iso: string) =>
  * older plain-text one, as safe email HTML plus the plain-text part.
  */
 const MESSAGE_TAGS = ['h2', 'h3', 'p', 'br', 'strong', 'em', 'b', 'i', 'u', 's', 'a', 'ul', 'ol', 'li', 'label', 'input', 'div', 'span']
+const MESSAGE_COLOUR = [/^#[0-9a-f]{3,8}$/i, /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\)$/i]
+const MESSAGE_STYLES = {
+  color: MESSAGE_COLOUR,
+  'background-color': MESSAGE_COLOUR,
+  'font-family': [/^[a-z0-9 ,"'-]{1,80}$/i],
+  'font-size': [/^(12|18|24|32)px$/],
+}
 export function isHtmlMessage(text: string) {
   return /^\s*<(p|ul|ol|div|h2|h3)[\s>]/i.test(text)
 }
@@ -141,10 +148,12 @@ export function messageParts(message: string): { html: string; text: string } {
   if (!isHtmlMessage(body)) return { html: esc(body).replace(/\n/g, '<br>'), text: body }
   const clean = sanitizeHtml(body, {
     allowedTags: MESSAGE_TAGS,
-    allowedAttributes: { a: ['href'], input: ['type', 'checked'], li: ['data-type', 'data-checked'], ul: ['data-type'] },
+    allowedAttributes: { a: ['href'], input: ['type', 'checked'], li: ['data-type', 'data-checked'], ul: ['data-type'], span: ['style'] },
+    // Font, size, text colour and highlight from the editor (migration 0067); nothing else.
+    allowedStyles: { span: MESSAGE_STYLES },
     allowedSchemes: ['http', 'https', 'mailto', 'tel'],
     allowedSchemesAppliedToAttributes: ['href'],
-    transformTags: { a: sanitizeHtml.simpleTransform('a', { target: '_blank', rel: 'noopener noreferrer' }) },
+    transformTags: { a: sanitizeHtml.simpleTransform('a', { target: '_blank', rel: 'noopener noreferrer' }), mark: 'span' },
     exclusiveFilter: (frame: Any) => frame.tag === 'input' && frame.attribs?.type !== 'checkbox',
   })
   // Email programs: checkbox lists as [x] / [ ], paragraphs with small gaps, link colour.

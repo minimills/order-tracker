@@ -13,6 +13,7 @@ import { ACTION } from '../../lib/wording'
 import Can from '../Can'
 import RichTextEditor from '../RichTextEditor'
 import { buttonClass, Field, inputClass, Modal, narrowInputClass, secondaryButtonClass } from '../form'
+import SearchSelect from '../SearchSelect'
 
 type Target = Pick<Audience, 'target_type' | 'target'>
 
@@ -112,14 +113,14 @@ export default function NoticeDialog({ notice, audience, onClose, onSaved }: { n
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Category (optional)" htmlFor="nt-cat">
-            <select id="nt-cat" className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)}>
+            <SearchSelect id="nt-cat" className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)} onCreate={categories.create}>
               <option value="">No category</option>
               {categories.options.map((c) => (
                 <option key={c} value={c}>
                   {c}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
           <fieldset>
             <legend className="mb-1 block text-sm font-medium text-slate-700">Note colour</legend>
@@ -170,7 +171,7 @@ export default function NoticeDialog({ notice, audience, onClose, onSaved }: { n
               {!everyone && (
                 <div className="rounded-md border border-slate-200 p-3">
                   <div className="flex flex-wrap gap-2">
-                    <select
+                    <SearchSelect
                       aria-label="Type"
                       className={`${narrowInputClass} w-36`}
                       value={pick.type}
@@ -179,15 +180,15 @@ export default function NoticeDialog({ notice, audience, onClose, onSaved }: { n
                       <option value="user">A person</option>
                       <option value="group">A group</option>
                       <option value="department">A department</option>
-                    </select>
-                    <select aria-label="Which" className={`${narrowInputClass} min-w-40 flex-1`} value={pick.target} onChange={(e) => setPick({ ...pick, target: e.target.value })}>
+                    </SearchSelect>
+                    <SearchSelect aria-label="Which" className={`${narrowInputClass} min-w-40 flex-1`} value={pick.target} onChange={(e) => setPick({ ...pick, target: e.target.value })}>
                       <option value="">Select…</option>
                       {pickList.map((x) => (
                         <option key={x.id} value={x.id}>
                           {x.name}
                         </option>
                       ))}
-                    </select>
+                    </SearchSelect>
                     <button
                       type="button"
                       className={secondaryButtonClass}

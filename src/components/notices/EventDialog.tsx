@@ -12,6 +12,7 @@ import { ACTION } from '../../lib/wording'
 import Can from '../Can'
 import RichTextEditor from '../RichTextEditor'
 import { buttonClass, Field, inputClass, Modal, narrowInputClass, secondaryButtonClass } from '../form'
+import SearchSelect from '../SearchSelect'
 
 type Target = Pick<Audience, 'target_type' | 'target'>
 const halifaxParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -191,19 +192,19 @@ export default function EventDialog({ event, audience, onClose, onSaved }: { eve
             {!everyone && (
               <div className="rounded-md border border-slate-200 p-3">
                 <div className="flex flex-wrap gap-2">
-                  <select aria-label="Type" className={`${narrowInputClass} w-36`} value={pick.type} onChange={(e) => setPick({ type: e.target.value as Target['target_type'], target: '' })}>
+                  <SearchSelect aria-label="Type" className={`${narrowInputClass} w-36`} value={pick.type} onChange={(e) => setPick({ type: e.target.value as Target['target_type'], target: '' })}>
                     <option value="user">A person</option>
                     <option value="group">A group</option>
                     <option value="department">A department</option>
-                  </select>
-                  <select aria-label="Which" className={`${narrowInputClass} min-w-40 flex-1`} value={pick.target} onChange={(e) => setPick({ ...pick, target: e.target.value })}>
+                  </SearchSelect>
+                  <SearchSelect aria-label="Which" className={`${narrowInputClass} min-w-40 flex-1`} value={pick.target} onChange={(e) => setPick({ ...pick, target: e.target.value })}>
                     <option value="">Select…</option>
                     {pickList.map((x) => (
                       <option key={x.id} value={x.id}>
                         {x.name}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                   <button
                     type="button"
                     className={secondaryButtonClass}

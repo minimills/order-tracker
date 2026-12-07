@@ -8,6 +8,7 @@ import { readWorkbook } from '../../lib/sheetImport/xlsx'
 import type { Cell, Grid } from '../../lib/sheetImport/types'
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../SearchSelect'
 
 /** What a column can mean, and the headings that suggest it. */
 const FIELDS = [
@@ -121,7 +122,7 @@ export default function ImportMachinesDialog({ onClose, onDone }: { onClose: () 
           {sheets.length > 1 && (
             <label className="flex items-center gap-2">
               Sheet
-              <select
+              <SearchSelect
                 className={`${inputClass} w-60`}
                 value={sheet}
                 onChange={(e) => {
@@ -135,7 +136,7 @@ export default function ImportMachinesDialog({ onClose, onDone }: { onClose: () 
                     {g.name}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </label>
           )}
           {grid && (
@@ -144,7 +145,7 @@ export default function ImportMachinesDialog({ onClose, onDone }: { onClose: () 
               {FIELDS.map((f) => (
                 <label key={f.key} className="flex items-center justify-between gap-2">
                   <span>{f.label}</span>
-                  <select
+                  <SearchSelect
                     className={`${inputClass} w-48`}
                     value={map[f.key] ?? -1}
                     onChange={(e) => {
@@ -158,7 +159,7 @@ export default function ImportMachinesDialog({ onClose, onDone }: { onClose: () 
                         {h || `Column ${i + 1}`}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </label>
               ))}
               <label className="flex items-center gap-2 sm:col-span-2">

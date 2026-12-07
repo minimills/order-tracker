@@ -7,6 +7,7 @@ import { buttonClass, narrowInputClass, secondaryButtonClass } from '../../compo
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../../components/SearchSelect'
 
 type Target = { type: 'group' | 'department'; target: string }
 type Choices = { groups: { id: string; name: string }[]; departments: { id: string; name: string }[] }
@@ -79,18 +80,18 @@ export default function CalendarSettingsPage() {
           </ul>
         )}
         <div className="flex flex-wrap gap-2">
-          <select aria-label="Kind" className={`${narrowInputClass} w-36`} value={adding.type} onChange={(e) => setAdding({ type: e.target.value as Target['type'], target: '' })}>
+          <SearchSelect aria-label="Kind" className={`${narrowInputClass} w-36`} value={adding.type} onChange={(e) => setAdding({ type: e.target.value as Target['type'], target: '' })}>
             <option value="group">A group</option>
             <option value="department">A department</option>
-          </select>
-          <select aria-label="Which" className={`${narrowInputClass} min-w-48 flex-1`} value={adding.target} onChange={(e) => setAdding({ ...adding, target: e.target.value })}>
+          </SearchSelect>
+          <SearchSelect aria-label="Which" className={`${narrowInputClass} min-w-48 flex-1`} value={adding.target} onChange={(e) => setAdding({ ...adding, target: e.target.value })}>
             <option value="">Select…</option>
             {list.map((x) => (
               <option key={x.id} value={x.id}>
                 {x.name}
               </option>
             ))}
-          </select>
+          </SearchSelect>
           <button
             type="button"
             className={secondaryButtonClass}

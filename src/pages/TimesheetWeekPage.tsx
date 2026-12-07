@@ -28,6 +28,7 @@ import {
 } from '../lib/timesheets'
 import { ACTION } from '../lib/wording'
 import PrintButton from '../components/print/PrintButton'
+import SearchSelect from '../components/SearchSelect'
 
 type Draft = {
   key: string
@@ -304,13 +305,13 @@ export default function TimesheetWeekPage() {
                             <tr key={r.key} className={`border-t border-slate-100 ${r.needs_review ? 'bg-amber-50' : ''}`}>
                               <td className={`${cell} whitespace-nowrap`}>{i === 0 ? showDate(day, 'EEE MMM d') : ''}</td>
                               <td className={cell}>
-                                <select aria-label="Type of hours" className={small} disabled={!editable} value={r.kind} onChange={(e) => setRow(r.key, { kind: e.target.value })}>
+                                <SearchSelect aria-label="Type of hours" className={small} disabled={!editable} value={r.kind} onChange={(e) => setRow(r.key, { kind: e.target.value })}>
                                   {KINDS.map((k) => (
                                     <option key={k.key} value={k.key}>
                                       {k.label}
                                     </option>
                                   ))}
-                                </select>
+                                </SearchSelect>
                               </td>
                               <td className={cell}>
                                 <input type="time" aria-label="Start" className={`${small} w-28`} disabled={!editable} value={r.start_time} onChange={(e) => setRow(r.key, { start_time: e.target.value })} />
@@ -598,13 +599,13 @@ function BankDialog({
       <div className="space-y-3 text-sm">
         <p className="text-slate-600">The employee keeps these hours in the bank instead of being paid for them now, and uses them later for a full day or some hours.</p>
         <Field label="Day" htmlFor="bank-day">
-          <select id="bank-day" className={inputClass} value={day} onChange={(e) => setDay(e.target.value)}>
+          <SearchSelect id="bank-day" className={inputClass} value={day} onChange={(e) => setDay(e.target.value)}>
             {days.map((d) => (
               <option key={d} value={d}>
                 {showDate(d, 'EEEE MMM d')}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         <Field label="Hours" htmlFor="bank-hours" hint="A full day or part of a day.">
           <input id="bank-hours" inputMode="decimal" className={inputClass} value={hours} onChange={(e) => setHours(e.target.value.replace(/[^0-9.]/g, ''))} />

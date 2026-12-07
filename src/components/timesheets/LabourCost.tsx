@@ -13,6 +13,7 @@ import { supabase } from '../../lib/supabase'
 import { showHours, usePayrollSettings } from '../../lib/timesheets'
 import { useDepartments } from '../../lib/useDepartments'
 import PrintButton from '../print/PrintButton'
+import SearchSelect from '../SearchSelect'
 
 type CostRow = {
   employee_id: string
@@ -204,17 +205,17 @@ export default function LabourCost({ print = false }: { print?: boolean }) {
       <div className="flex flex-wrap items-end gap-2 text-sm print:hidden">
         <label className="flex flex-col">
           <span className="text-xs text-slate-600">Year</span>
-          <select className={narrowInputClass} value={year} onChange={(e) => set('year', e.target.value)}>
+          <SearchSelect className={narrowInputClass} value={year} onChange={(e) => set('year', e.target.value)}>
             {years.map((y) => (
               <option key={y} value={y}>
                 {y}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </label>
         <label className="flex flex-col">
           <span className="text-xs text-slate-600">Compare with</span>
-          <select className={narrowInputClass} value={compare ?? 'none'} onChange={(e) => set('compare', e.target.value)}>
+          <SearchSelect className={narrowInputClass} value={compare ?? 'none'} onChange={(e) => set('compare', e.target.value)}>
             <option value="none">No comparison</option>
             {years
               .filter((y) => y !== year)
@@ -223,18 +224,18 @@ export default function LabourCost({ print = false }: { print?: boolean }) {
                   {y}
                 </option>
               ))}
-          </select>
+          </SearchSelect>
         </label>
         <label className="flex flex-col">
           <span className="text-xs text-slate-600">Department</span>
-          <select className={narrowInputClass} value={dept} onChange={(e) => set('dept', e.target.value)}>
+          <SearchSelect className={narrowInputClass} value={dept} onChange={(e) => set('dept', e.target.value)}>
             <option value="">All</option>
             {departments.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </label>
         <div className="ml-auto flex gap-2">
           <Can permission="timesheets.reports.export">

@@ -7,6 +7,7 @@ import { addDaysISO, showDate, todayISO } from '../lib/dates'
 import { supabase } from '../lib/supabase'
 import { kindLabel, showHours, toWeekRow, type Balances, type WeekRow } from '../lib/timesheets'
 import PrintButton from '../components/print/PrintButton'
+import SearchSelect from '../components/SearchSelect'
 
 type Mine = {
   employee: { id: string; name: string; pay_type: string; start_date: string | null }
@@ -60,13 +61,13 @@ export default function MyTimesheetPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <select aria-label="Year" className={narrowInputClass} value={year} onChange={(e) => setYear(Number(e.target.value))}>
+          <SearchSelect aria-label="Year" className={narrowInputClass} value={year} onChange={(e) => setYear(Number(e.target.value))}>
             {Array.from({ length: 4 }, (_, i) => Number(todayISO().slice(0, 4)) - i).map((y) => (
               <option key={y} value={y}>
                 {y}
               </option>
             ))}
-          </select>
+          </SearchSelect>
           <Can permission="timesheets.time_off.request" level="edit">
             <Link to="/time-off?new=1" className={secondaryButtonClass}>
               Request Time Off

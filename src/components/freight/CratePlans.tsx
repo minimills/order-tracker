@@ -13,6 +13,7 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { showNumber } from '../../lib/units'
 import { ACTION, MESSAGE } from '../../lib/wording'
+import SearchSelect from '../SearchSelect'
 
 type TemplateRow = Pick<PlanTemplate, 'id' | 'machine_type_id' | 'name' | 'planned_sheets' | 'planned_hours' | 'updated_at' | 'archived'> & {
   cut_list: unknown[]
@@ -100,22 +101,22 @@ export default function CratePlans() {
         </label>
         <label className="flex flex-col gap-0.5">
           <span className="text-xs text-slate-600">Machine type</span>
-          <select className={inputClass} value={type} onChange={(e) => set('ptype', e.target.value)}>
+          <SearchSelect className={inputClass} value={type} onChange={(e) => set('ptype', e.target.value)}>
             <option value="">All machine types</option>
             {types.map(([id, name]) => (
               <option key={id} value={id}>
                 {name}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </label>
         <label className="flex flex-col gap-0.5">
           <span className="text-xs text-slate-600">Crate</span>
-          <select className={inputClass} value={state} onChange={(e) => set('pstate', e.target.value)}>
+          <SearchSelect className={inputClass} value={state} onChange={(e) => set('pstate', e.target.value)}>
             <option value="">All plans</option>
             <option value="open">Not crated yet</option>
             <option value="done">Crated (planned vs. actual)</option>
-          </select>
+          </SearchSelect>
         </label>
         <label className="flex items-center gap-2 pb-2">
           <input type="checkbox" checked={showArchived} onChange={(e) => set('parch', e.target.checked ? '1' : '')} />

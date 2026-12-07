@@ -24,6 +24,7 @@ import {
   weightUnit,
   type Units,
 } from '../lib/units'
+import SearchSelect from '../components/SearchSelect'
 
 type Stat = { avg: number; min: number; max: number; n: number } | null
 
@@ -196,14 +197,14 @@ export default function CratingReportPage() {
         </label>
         <label className="text-sm">
           <span className="mb-1 block text-slate-600">Machine type</span>
-          <select className={inputClass} value={typeId} onChange={(e) => setFilter('type', e.target.value)}>
+          <SearchSelect className={inputClass} value={typeId} onChange={(e) => setFilter('type', e.target.value)}>
             <option value="">All machine types</option>
             {typeChoices.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </label>
         {filtersOn && (
           <button type="button" className="text-sm underline sm:pb-2" onClick={() => setParams(params.get('tab') ? { tab: params.get('tab')! } : {}, { replace: true })}>

@@ -10,6 +10,7 @@ import { todayISO } from '../../lib/dates'
 import { friendlyError } from '../../lib/format'
 import { usePermissions } from '../../lib/permissions'
 import { supabase } from '../../lib/supabase'
+import SearchSelect from '../SearchSelect'
 
 export type EntryKind = 'onsite' | 'travel' | 'training' | 'other'
 export type Share = { type: 'user' | 'group' | 'department'; target: string; name?: string }
@@ -216,7 +217,7 @@ export default function CalendarEntryDialog({
         {(project || entry?.project_name) && <p className="text-sm text-slate-600">R&amp;D project: {project?.name ?? entry?.project_name}</p>}
         <Can permission="service.calendar.manage" level="edit">
           <Field label="Whose calendar" htmlFor="ce-tech">
-            <select
+            <SearchSelect
               id="ce-tech"
               className={inputClass}
               value={f.tech_email}
@@ -229,7 +230,7 @@ export default function CalendarEntryDialog({
                   {p.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
         </Can>
         {entry?.owner_name && entry.tech_email !== me && (
@@ -325,7 +326,7 @@ export default function CalendarEntryDialog({
         {!f.all_day && <p className="text-xs text-slate-500">Times are Halifax time.</p>}
         {f.kind !== 'other' && service && (
           <Field label="Order" htmlFor="ce-order" hint="Optional. “Mark Training as Done” on the order also completes its linked entries.">
-            <select id="ce-order" className={inputClass} value={f.order_id ?? ''} disabled={!mayEdit} onChange={(e) => setF({ ...f, order_id: e.target.value })}>
+            <SearchSelect id="ce-order" className={inputClass} value={f.order_id ?? ''} disabled={!mayEdit} onChange={(e) => setF({ ...f, order_id: e.target.value })}>
               <option value="">No order</option>
               {entry?.order_id && !orders.some((o) => o.order_id === entry.order_id) && <option value={entry.order_id}>Order {entry.order_code ?? ''}</option>}
               {orders.map((o) => (
@@ -334,7 +335,7 @@ export default function CalendarEntryDialog({
                   {o.customer_name ? ` – ${o.customer_name}` : ''}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
         )}
         <fieldset className="space-y-2" data-setting="calendar-visibility">
@@ -389,7 +390,7 @@ export default function CalendarEntryDialog({
                   }
                 >
                   <div className="flex flex-wrap gap-2">
-                    <select
+                    <SearchSelect
                       aria-label="Share with"
                       className={`${narrowInputClass} w-36`}
                       value={adding.type}
@@ -398,8 +399,8 @@ export default function CalendarEntryDialog({
                       <option value="user">A person</option>
                       <option value="group">A group</option>
                       <option value="department">A department</option>
-                    </select>
-                    <select aria-label="Which" className={`${narrowInputClass} min-w-40 flex-1`} value={adding.target} onChange={(e) => setAdding({ ...adding, target: e.target.value })}>
+                    </SearchSelect>
+                    <SearchSelect aria-label="Which" className={`${narrowInputClass} min-w-40 flex-1`} value={adding.target} onChange={(e) => setAdding({ ...adding, target: e.target.value })}>
                       <option value="">Select…</option>
                       {(adding.type === 'user'
                         ? choices.people.filter((p) => p.email !== f.tech_email).map((p) => ({ id: p.email, name: p.name }))
@@ -411,7 +412,7 @@ export default function CalendarEntryDialog({
                           {x.name}
                         </option>
                       ))}
-                    </select>
+                    </SearchSelect>
                     <button
                       type="button"
                       className={secondaryButtonClass}

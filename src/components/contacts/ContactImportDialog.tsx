@@ -19,6 +19,7 @@ import { cleanRichText, isRichText, plainToHtml } from '../../lib/richText'
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
 import { buttonClass, Modal, narrowInputClass, secondaryButtonClass } from '../form'
+import SearchSelect from '../SearchSelect'
 
 type Sheet = { name: string; rows: string[][] }
 type Action = 'create' | 'update' | 'skip'
@@ -154,7 +155,7 @@ export default function ContactImportDialog({ existing, onClose, onDone }: { exi
           {sheets.length > 1 && (
             <label className="flex items-center gap-2">
               <span>Sheet</span>
-              <select
+              <SearchSelect
                 className={narrowInputClass}
                 value={sheetIdx}
                 onChange={(e) => {
@@ -168,7 +169,7 @@ export default function ContactImportDialog({ existing, onClose, onDone }: { exi
                     {s.name}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </label>
           )}
           <p className="text-slate-600">
@@ -189,7 +190,7 @@ export default function ContactImportDialog({ existing, onClose, onDone }: { exi
                     <td className="px-3 py-1.5 font-medium">{h || `Column ${i + 1}`}</td>
                     <td className="max-w-[14rem] truncate px-3 py-1.5 text-slate-600">{data.find((r) => r[i])?.[i] ?? ''}</td>
                     <td className="px-3 py-1.5">
-                      <select
+                      <SearchSelect
                         aria-label={`Import ${h || `column ${i + 1}`} as`}
                         className={`${narrowInputClass} py-1`}
                         value={columns[i] ?? 'ignore'}
@@ -200,7 +201,7 @@ export default function ContactImportDialog({ existing, onClose, onDone }: { exi
                             {f.label}
                           </option>
                         ))}
-                      </select>
+                      </SearchSelect>
                     </td>
                   </tr>
                 ))}
@@ -267,7 +268,7 @@ export default function ContactImportDialog({ existing, onClose, onDone }: { exi
                       )}
                     </td>
                     <td className="px-3 py-1.5">
-                      <select
+                      <SearchSelect
                         aria-label={`What to do with row ${l.row}`}
                         className={`${narrowInputClass} py-1`}
                         value={l.action}
@@ -277,7 +278,7 @@ export default function ContactImportDialog({ existing, onClose, onDone }: { exi
                         <option value="create">Create new</option>
                         {l.matchId && <option value="update">Update the saved contact</option>}
                         <option value="skip">Skip</option>
-                      </select>
+                      </SearchSelect>
                     </td>
                   </tr>
                 ))}

@@ -6,6 +6,7 @@ import { usePermissions } from '../../lib/permissions'
 import { supabase } from '../../lib/supabase'
 import Can from '../Can'
 import { narrowInputClass } from '../form'
+import SearchSelect from '../SearchSelect'
 
 /**
  * "Crated: Yes / No" on the Order page (0050). No = the production board has
@@ -46,10 +47,10 @@ export default function OrderCrating({ orderId, crating, onChanged }: { orderId:
       {can('order.field.crating', 'edit') ? (
         <label className="flex items-center gap-1.5 text-sm text-slate-700">
           Crated
-          <select aria-label="Will this order be crated?" className={`${narrowInputClass} py-1`} value={crating ? 'yes' : 'no'} disabled={busy} onChange={(e) => change(e.target.value === 'yes')}>
+          <SearchSelect aria-label="Will this order be crated?" className={`${narrowInputClass} py-1`} value={crating ? 'yes' : 'no'} disabled={busy} onChange={(e) => change(e.target.value === 'yes')}>
             <option value="yes">Yes</option>
             <option value="no">No</option>
-          </select>
+          </SearchSelect>
         </label>
       ) : (
         <span className="text-sm text-slate-600">Crated: {crating ? 'Yes' : 'No'}</span>
