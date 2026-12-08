@@ -78,6 +78,7 @@
   html.dark :is(.hover\:text-slate-700:hover, .text-slate-700):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { color: #cbd5e1; }
   html.dark :is(.hover\:text-slate-800:hover, .text-slate-800):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { color: #e2e8f0; }
   html.dark :is(.hover\:text-slate-900:hover, .text-slate-900):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { color: #f1f5f9; }
+  html.dark :is(.text-blue-900\/80):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { color: color-mix(in srgb, oklch(88.2% 0.059 254.128) 80%, transparent); }
   html.dark :is(.text-red-900\/80):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { color: color-mix(in srgb, oklch(88.5% 0.062 18.334) 80%, transparent); }
   html.dark :is(.text-red-600):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { color: oklch(70.4% 0.191 22.216); }
   html.dark :is(.hover\:text-green-600:hover):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { color: oklch(79.2% 0.209 151.711); }

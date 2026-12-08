@@ -92,6 +92,8 @@ export type OrderSummaryRow = {
   original_ship_date?: string | null
   /** How many times the expected ship date was changed. */
   ship_date_revisions?: number | null
+  /** Numbers this order had before, oldest first, for example "76, 75" (0069). */
+  old_numbers?: string | null
 }
 
 export type PaymentStatusLabel = 'Paid' | 'Overdue' | 'Due soon' | 'Upcoming' | 'Nothing due'

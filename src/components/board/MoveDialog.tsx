@@ -1,16 +1,17 @@
 // @permission-scope orders.board.reorder, orders.board.change_stage, order.action.change_stage, order.action.mark_shipped
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useAlerts } from '../../lib/alerts'
 import { todayISO } from '../../lib/dates'
 import { friendlyError } from '../../lib/format'
 import { usePermissions } from '../../lib/permissions'
 import { supabase } from '../../lib/supabase'
-import type { OrderSummaryRow, Stage } from '../../lib/types'
+import { BOARD_STAGES, type OrderSummaryRow, type Stage } from '../../lib/types'
 import Can from '../Can'
 import { buttonClass, Field, inputClass, secondaryButtonClass } from '../form'
 import Icon from '../Icon'
 import { loadOrderCrating } from '../../lib/crates'
+import SearchSelect from '../SearchSelect'
 
 /** What the user asked for: a new stage and/or a new place on the board. */
 export type MoveRequest = {
@@ -54,7 +55,28 @@ function notCratedText(notCrated: number, total: number) {
  * Shows exactly what a move will change (place in the queue and serials) and asks
  * to confirm. Moving to Shipped also asks for the ship date.
  */
-export default function MoveDialog({ request, onClose, onDone }: Props) {
+type QueueOrder = Pick<OrderSummaryRow, 'id' | 'order_code' | 'customer_name' | 'customer_company' | 'board_position'>
+
+export default function MoveDialog({ request: asked, onClose, onDone }: Props) {
+  const { can: canDo } = usePermissions()
+  // An order joining the shop queue (for example a confirmed quote) goes to the
+  // end, unless the person chooses to put it above another order.
+  const joining = asked.order.board_position === null && asked.stage !== null && BOARD_STAGES.includes(asked.stage) && !asked.anchor
+  const [queue, setQueue] = useState<QueueOrder[]>([])
+  const [aboveId, setAboveId] = useState('')
+  useEffect(() => {
+    if (!supabase || !joining || !canDo('orders.board.reorder', 'edit')) return
+    supabase
+      .from('order_summary')
+      .select('id, order_code, customer_name, customer_company, board_position')
+      .not('board_position', 'is', null)
+      .order('board_position')
+      .then(({ data }) => setQueue((data as QueueOrder[] | null) ?? []))
+  }, [joining, canDo])
+  const request = useMemo<MoveRequest>(() => {
+    const above = queue.find((o) => o.id === aboveId)
+    return above ? { ...asked, anchor: above as OrderSummaryRow, place: 'before' } : asked
+  }, [asked, queue, aboveId])
   const { refresh: refreshAlerts } = useAlerts()
   const toShipped = request.stage === 'Shipped'
   const [shipDate, setShipDate] = useState(todayISO())
@@ -224,6 +246,32 @@ export default function MoveDialog({ request, onClose, onDone }: Props) {
             )}
           </div>
         )}
+
+        <Can permission="orders.board.reorder" level="edit">
+          {joining && queue.length > 0 && (
+            <div className="mt-4">
+              <Field label="Place in the shop queue" htmlFor="join-place">
+                <SearchSelect
+                  id="join-place"
+                  className={inputClass}
+                  value={aboveId}
+                  onChange={(e) => {
+                    setAboveId(e.target.value)
+                    setPreview(null)
+                  }}
+                >
+                  <option value="">At the end of the queue</option>
+                  {queue.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      Above order {o.order_code}
+                      {o.customer_company || o.customer_name ? ` – ${o.customer_company || o.customer_name}` : ''}
+                    </option>
+                  ))}
+                </SearchSelect>
+              </Field>
+            </div>
+          )}
+        </Can>
 
         {!preview && !error && <p className="mt-4 text-sm text-slate-500">Calculating the changes…</p>}
 
