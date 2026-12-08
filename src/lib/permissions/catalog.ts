@@ -294,9 +294,6 @@ export const CATALOG: PermissionItem[] = [
       { key: 'order.action.edit', label: '“Edit” button (which fields can be changed is set per field below)', levels: E, requires: 'order.page' },
       { key: 'order.action.change_stage', label: 'Change stage (any stage)', levels: E, requires: 'order.page', db: true },
       { key: 'order.action.mark_shipped', label: 'Mark shipped', levels: E, requires: 'order.page', db: true },
-      { key: 'order.action.queue_position', label: 'Change the place in the shop queue by typing a new place (later orders move down, serials follow)', levels: E, requires: 'order.page', db: true },
-      { key: 'order.action.change_number', label: 'Change the order number (must not be in use; the old number stays searchable)', levels: E, requires: 'order.page', db: true },
-      { key: 'order.number_history', label: 'Previous order numbers under the title', levels: V, requires: 'order.page' },
     ],
     Tabs: [
       { key: 'order.tab.activity', label: 'Activity tab (history of the order)', levels: V, requires: 'order.page', db: true },
@@ -409,8 +406,6 @@ export const CATALOG: PermissionItem[] = [
       { key: 'payments.page', label: 'Payments page', levels: V, needs: ['payments'], page: true },
       { key: 'payments.page.refresh', label: 'Refresh button on the Payments page', levels: V, requires: 'payments.page' },
       { key: 'payments.print', label: 'Print button on the Payments page', levels: V, requires: 'payments.page' },
-      { key: 'payments.filters', label: 'Filters on the Payments page (due dates, overdue, paid or unpaid, currency, customer, country) and totals by date', levels: V, requires: 'payments.page' },
-      { key: 'payments.export', label: 'Export CSV on the Payments page (the filtered payments)', levels: V, requires: 'payments.page' },
     ],
     Actions: [
       { key: 'payments.action.add', label: 'Add a payment', levels: E, needs: ['payments'] },

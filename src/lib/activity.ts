@@ -168,12 +168,9 @@ export function describeActivity(e: ActivityEntry, typeNames: Map<string, string
     if (Array.isArray(ch.not_signed) && ch.not_signed.length) lines.push(`Not signed: ${ch.not_signed.join(', ')}`)
     if (typeof ch.stage === 'string') lines.push(`Moved to ${stageLabel(ch.stage)}`)
     if (typeof ch.item === 'string') lines.push(`${ch.section ? `${ch.section}: ` : ''}${ch.item}`)
-    for (const n of (ch.order_numbers as { old: string; new: string }[]) ?? []) lines.push(`Order number: ${n.old} → ${n.new}`)
-    if (typeof ch.documents === 'number' && ch.documents > 0) lines.push(`${ch.documents} document${ch.documents === 1 ? '' : 's'} updated with the new number`)
     if (typeof ch.reason === 'string') lines.push(`Reason: ${ch.reason}`)
     const action = String(ch.action ?? 'change')
-    const plain = ['final check', 'schedule', 'shop queue', 'order number', 'order cancelled'].some((w) => action.startsWith(w))
-    return { title: plain ? action[0].toUpperCase() + action.slice(1) : `Admin: ${action}`, lines }
+    return { title: action.startsWith('final check') || action.startsWith('schedule') ? action[0].toUpperCase() + action.slice(1) : `Admin: ${action}`, lines }
   }
 
   const thing =

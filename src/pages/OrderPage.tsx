@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useBreadcrumbs } from '../lib/breadcrumbs'
 import ShipDateHistory from '../components/order/ShipDateHistory'
-import QueuePlaceDialog from '../components/order/QueuePlaceDialog'
-import OrderNumberDialog from '../components/order/OrderNumberDialog'
-import { queuePlaceText } from '../components/admin/ChangeList'
-import { previousNumbersText } from '../lib/orderNumbers'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { badgeClass, orderBadges } from '../components/board/badges'
@@ -144,8 +140,6 @@ function OrderPageBody() {
   // Pop-ups
   const [move, setMove] = useState<MoveRequest | null>(null)
   const [editing, setEditing] = useState(false)
-  const [placing, setPlacing] = useState(false)
-  const [renumbering, setRenumbering] = useState(false)
   const [reminding, setReminding] = useState(false)
   const [machineChange, setMachineChange] = useState<
     { kind: 'add' } | { kind: 'remove'; machineId: string; label: string; built: boolean } | null
@@ -327,19 +321,6 @@ function OrderPageBody() {
                 <span className={`rounded px-2 py-0.5 text-sm font-medium ${stageTone[order.stage]}`}>{label(order.stage)}</span>
                 {order.archived && <span className="rounded bg-slate-200 px-2 py-0.5 text-sm">Archived</span>}
               </div>
-              <Can permission="order.number_history">
-                {order.old_numbers && <div className="mt-0.5 text-sm text-slate-500">{previousNumbersText(order.old_numbers)}</div>}
-              </Can>
-              <Can permission="order.action.queue_position" level="edit">
-                {order.board_position !== null && (
-                  <div className="mt-0.5 text-sm text-slate-500">
-                    {queuePlaceText(order.board_position)[0].toUpperCase() + queuePlaceText(order.board_position).slice(1)} ·{' '}
-                    <button type="button" className="text-blue-700 underline" onClick={() => setPlacing(true)}>
-                      Change Place
-                    </button>
-                  </div>
-                )}
-              </Can>
               <Can permission="order.header.customer">
                 <div className="mt-1 text-slate-700">
                   {order.customer_name}
@@ -397,13 +378,6 @@ function OrderPageBody() {
                 <button type="button" className={secondaryButtonClass} onClick={() => setEditing(true)}>
                   <Icon name="pencil" /> Edit
                 </button>
-              </Can>
-              <Can permission="order.action.change_number" level="edit">
-                {order.stage !== 'Cancelled' && (
-                  <button type="button" className={secondaryButtonClass} onClick={() => setRenumbering(true)}>
-                    <Icon name="pencil" /> Change Order Number
-                  </button>
-                )}
               </Can>
               <Can permission="order.action.change_stage" level="edit">
                 <SearchSelect
@@ -869,33 +843,6 @@ function OrderPageBody() {
         )}
 
         {/* ---------- Pop-ups ---------- */}
-        {placing && order.board_position !== null && (
-          <Can permission="order.action.queue_position" level="edit">
-            <QueuePlaceDialog
-              orderId={order.id}
-              orderCode={order.order_code}
-              place={order.board_position}
-              onClose={() => setPlacing(false)}
-              onDone={() => {
-                setPlacing(false)
-                load()
-              }}
-            />
-          </Can>
-        )}
-        {renumbering && (
-          <Can permission="order.action.change_number" level="edit">
-            <OrderNumberDialog
-              orderId={order.id}
-              orderCode={order.order_code}
-              onClose={() => setRenumbering(false)}
-              onDone={() => {
-                setRenumbering(false)
-                load()
-              }}
-            />
-          </Can>
-        )}
         {move && (
           <MoveDialog
             request={move}

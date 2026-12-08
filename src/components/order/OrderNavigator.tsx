@@ -18,7 +18,6 @@ type OrderChoice = {
   customer_name: string | null
   customer_company: string | null
   stage: string
-  old_numbers: string | null
 }
 
 let cache: OrderChoice[] | null = null
@@ -36,7 +35,7 @@ export default function OrderNavigator({ orderId }: { orderId: string }) {
     fetchAll<OrderChoice>(() =>
       supabase!
         .from('order_summary')
-        .select('id, order_code, order_number, split_number, customer_name, customer_company, stage, old_numbers')
+        .select('id, order_code, order_number, split_number, customer_name, customer_company, stage')
         .eq('archived', false)
         .order('order_number')
         .order('split_number', { nullsFirst: true })
@@ -54,8 +53,7 @@ export default function OrderNavigator({ orderId }: { orderId: string }) {
   const pos = list.findIndex((o) => o.id === orderId)
   const prev = pos > 0 ? list[pos - 1] : null
   const next = pos >= 0 && pos < list.length - 1 ? list[pos + 1] : null
-  const text = (o: OrderChoice) =>
-    `Order ${o.order_code}${o.old_numbers ? ` (was ${o.old_numbers})` : ''}${o.customer_company || o.customer_name ? ` – ${o.customer_company || o.customer_name}` : ''}`
+  const text = (o: OrderChoice) => `Order ${o.order_code}${o.customer_company || o.customer_name ? ` – ${o.customer_company || o.customer_name}` : ''}`
   const go = (o: OrderChoice | null) => o && navigate(`/orders/${o.id}`)
 
   return (
