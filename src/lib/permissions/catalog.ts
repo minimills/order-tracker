@@ -355,6 +355,13 @@ export const CATALOG: PermissionItem[] = [
       { key: 'order.field.technician', label: 'Assigned technician', levels: VE, requires: 'order.section.service', db: true },
       { key: 'order.field.service_dates', label: 'Planned start and end dates', levels: VE, requires: 'order.section.service', db: true },
     ],
+    'Customer tracking page': [
+      { key: 'order.section.customer_updates', label: 'Customer Updates section: photos, short videos and links for the customer’s tracking page (edit: add them, choose what is shared with the customer, archive)', levels: VE, requires: 'order.page', db: true, hint: 'Only updates marked “Share with customer” are shown to the customer.' },
+      { key: 'order.tracking.code', label: 'The customer’s tracking code and link: see and copy them, how often the customer looked, emails sent', levels: V, requires: 'order.page', db: true },
+      { key: 'order.tracking.email', label: '“Email to Customer”: send the tracking code and link to the customer', levels: E, requires: 'order.tracking.code', db: true },
+      { key: 'order.tracking.new_code', label: '“Make New Code”: replace the tracking code (the old one stops working at once)', levels: E, requires: 'order.tracking.code', db: true },
+      { key: 'order.tracking.serials', label: 'Show or hide this order’s serial numbers on the customer’s tracking page', levels: E, requires: 'order.tracking.code', db: true },
+    ],
     'Money and notes': [
       { key: 'order.field.order_total', label: 'Order total (everywhere in the app)', levels: VE, db: true },
       { key: 'order.field.notes', label: 'Notes', levels: VE, db: true },
@@ -852,6 +859,7 @@ export const CATALOG: PermissionItem[] = [
       { key: 'admin.templates', label: 'Templates (commissioning certificate and service report text)', levels: E, db: true },
       { key: 'admin.calendar', label: 'Calendar: the Service / Training team that service and training entries are shared with', levels: E, db: true },
       { key: 'admin.email_signatures', label: 'Email signatures: signature templates (mandatory or optional), who gets them, end date; see who uses which signature', levels: E, db: true },
+      { key: 'admin.customer_tracking', label: 'Customer tracking page: on / off, its address, how long codes work after shipping, serial numbers, limits for wrong codes, the email text, download the page', levels: E, db: true },
       { key: 'admin.email_templates', label: 'Email templates (default subject and CC of the commissioning certificate and service report emails)', levels: E, db: true },
       { key: 'admin.automations', label: 'Manage all automations: see, pause and edit everyone’s automations, limits, templates, automations of removed people', levels: E, db: true },
       { key: 'admin.dashboards', label: 'Dashboard templates: build templates, give them to people or departments as their starting dashboards, lock them', levels: E, db: true },

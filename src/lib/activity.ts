@@ -207,6 +207,31 @@ export function describeActivity(e: ActivityEntry, typeNames: Map<string, string
         lines: [`${((c.numbers as string[]) ?? []).join(', ')}`, `To ${to}${Number(c.bcc_count) ? ` (+${c.bcc_count} BCC)` : ''}`, ...(c.error ? [`Error: ${c.error}`] : [])],
       }
     }
+    // Customer tracking page (0070): codes, emails with the code, shared photos / videos / links.
+    if (e.table_name === 'order_tracking') {
+      const what = c.kind === 'link' ? 'Link' : c.kind === 'video' ? 'Video' : c.kind === 'photo' ? 'Photo' : 'Update'
+      const note = typeof c.note === 'string' && c.note ? [c.note] : []
+      switch (c.event) {
+        case 'new_code':
+          return { title: 'New tracking code made for the customer (the old one no longer works)', lines: [] }
+        case 'emailed': {
+          const to = [...((c.to as string[]) ?? []), ...((c.cc as string[]) ?? [])].join(', ')
+          return { title: c.status === 'failed' ? 'Tracking code could not be emailed to the customer' : 'Tracking code emailed to the customer', lines: [`To ${to}${Number(c.bcc_count) ? ` (+${c.bcc_count} BCC)` : ''}`, ...(c.error ? [`Error: ${c.error}`] : [])] }
+        }
+        case 'serials':
+          return { title: c.show === true ? 'Serial numbers shown on the customer’s tracking page' : c.show === false ? 'Serial numbers hidden on the customer’s tracking page' : 'Serial numbers on the tracking page follow the setting', lines: [] }
+        case 'update_added':
+          return { title: `${what} added for the customer${c.shared ? ' (shared)' : ''}`, lines: note }
+        case 'update_shared':
+          return { title: `${what} shared with the customer`, lines: note }
+        case 'update_unshared':
+          return { title: `${what} no longer shared with the customer`, lines: note }
+        case 'update_archived':
+          return { title: `Customer update archived`, lines: note }
+        case 'update_restored':
+          return { title: `Customer update restored`, lines: note }
+      }
+    }
     if (e.table_name === 'allowed_users') return { title: `${verb} user ${c.email} (${c.role ?? 'staff'})`, lines: [] }
     if (e.table_name === 'customers') return { title: `${verb} customer ${c.name}`, lines: [] }
     if (e.table_name === 'machine_types') return { title: `${verb} machine type ${c.name}`, lines: [] }

@@ -25,6 +25,8 @@
 //                 ({ order_id, agent_id, agent_name, to, cc, bcc, subject, body })  (freight.quote)
 //   reminder_send – a reminder to a customer about an order (payment due, overdue, ship date, custom)
 //                 ({ order_id, payment_id, template, to, cc, bcc, subject, body })  (reminders.send)
+//   tracking_send – the customer's order tracking code and link (plain email, kept on the order)
+//                 ({ order_id, to, cc, bcc, subject, body })                (order.tracking.email)
 //   welcome_send  – the welcome email for a person on the users list ({ email, subject, body })  (admin.users)
 //   ce_preview  – suggested recipients, subject and message for CE / EU declarations of conformity
 //                 ({ declaration_ids })                                    (ce.email)
@@ -125,7 +127,7 @@ const LOGO_CID = 'logo@order-tracker'
  * function in Supabase is older than the app, the app says so instead of
  * sending emails without signatures (the cause of the December 2026 "no signature" bug).
  */
-export const SEND_EMAIL_VERSION = '2026-12-08'
+export const SEND_EMAIL_VERSION = '2026-12-09'
 const SIGNATURE_LOGO_CID = 'signature-logo@order-tracker'
 const PROFILE_PHOTO_CID = 'profile-photo@order-tracker'
 /** Where {profile_photo} was in a signature or message (0068); becomes the sender's round photo. */
@@ -965,6 +967,46 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       if (saveError) console.error('contact_emails', saveError.message)
       return r.status === 'sent'
         ? reply(200, { ok: true, message: `Email sent to ${[...to, ...cc].join(', ')}${bcc.length ? ` (and ${bcc.length} in BCC)` : ''}. It is on the contact's timeline.` })
+        : reply(502, { error: `The email could not be sent: ${r.error}` })
+    }
+    case 'tracking_send': {
+      // The customer's order tracking code and link (0070): a plain email from the person, kept on the order.
+      if (!(await callerCan('has_perm', { p_key: 'order.tracking.email', p_level: 'edit' }))) {
+        return reply(403, { error: 'You do not have permission to email tracking codes to customers.' })
+      }
+      const list = (v: unknown) => [...new Set((Array.isArray(v) ? v : String(v ?? '').split(/[,;\s]+/)).map((e) => String(e).trim().toLowerCase()).filter(Boolean))]
+      const to = list(body.to)
+      const cc = list(body.cc)
+      const bcc = list(body.bcc)
+      const bad = [...to, ...cc, ...bcc].filter((e) => !EMAIL.test(e))
+      if (bad.length) return reply(400, { error: `Check these email addresses: ${bad.join(', ')}` })
+      if (!to.length) return reply(400, { error: 'Enter at least one email address in To.' })
+      if (to.length + cc.length + bcc.length > 30) return reply(400, { error: 'Send to at most 30 addresses at once.' })
+      const subject = String(body.subject ?? '').trim().slice(0, 300)
+      const message = String(body.body ?? '').slice(0, 40000)
+      if (!subject || !message.trim()) return reply(400, { error: 'The email needs a subject and a message.' })
+      const orderId = String(body.order_id ?? '')
+      // Read as the caller: order_tracking_info checks their permission and says whether the code works.
+      const { data: info, error: infoError } = await caller.rpc('order_tracking_info', { p_order: orderId })
+      if (infoError || !info) return reply(404, { error: 'That order could not be found.' })
+      const t = info as { state: string; code: string | null }
+      if (t.state !== 'active' || !t.code) return reply(400, { error: 'This order has no working tracking code, so there is nothing to send.' })
+      const company = await loadCompany()
+      const sender = await senderFor(callerEmail)
+      if (!sender.allowed) return refused(sender)
+      const { data: me } = await db.from('allowed_users').select('name').eq('email', callerEmail).maybeSingle()
+      const { html, text, attachments } = await externalFrom(sender, message)
+      const r = await deliver({ sender, to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject, html, text, kind: 'tracking', company, brand: false, attachments })
+      await db.from('order_tracking_sends').insert({
+        order_id: orderId, to_emails: to, cc_emails: cc, bcc_emails: bcc, subject, body: message, status: r.status, error: r.error,
+        email_log_id: r.logId, sent_by: callerEmail, sent_by_name: (me?.name as string | null) ?? null,
+      })
+      await db.from('activity_log').insert({
+        user_email: callerEmail, table_name: 'order_tracking', record_id: orderId, order_id: orderId, action: 'insert',
+        changes: { event: 'emailed', to, cc, bcc_count: bcc.length, subject, status: r.status, error: r.error },
+      })
+      return r.status === 'sent'
+        ? reply(200, { ok: true, message: `Tracking code sent to ${[...to, ...cc].join(', ')}${bcc.length ? ` (and ${bcc.length} in BCC)` : ''}.` })
         : reply(502, { error: `The email could not be sent: ${r.error}` })
     }
     case 'welcome_send': {

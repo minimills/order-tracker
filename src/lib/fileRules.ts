@@ -20,6 +20,7 @@ export const RECORD_LABELS: Record<string, string> = {
   proto_material: 'R&D cost receipt',
   proto_log_entry: 'R&D progress log',
   profile: 'Profile photo',
+  customer_update: 'Customer update',
 }
 
 export type FileSettings = {

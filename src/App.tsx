@@ -25,6 +25,7 @@ import TemplatesPage from './pages/admin/TemplatesPage'
 import CeAdminPage from './pages/admin/CeAdminPage'
 import EmailTemplatesPage from './pages/admin/EmailTemplatesPage'
 import EmailSignaturesPage from './pages/admin/EmailSignaturesPage'
+import CustomerTrackingPage from './pages/admin/CustomerTrackingPage'
 import CalendarSettingsPage from './pages/admin/CalendarSettingsPage'
 import BoardAdminPage from './pages/admin/BoardAdminPage'
 import CompanyPage from './pages/admin/CompanyPage'
@@ -273,6 +274,7 @@ export default function App() {
           <Route path="calendar" element={<Page permission="admin.calendar" level="edit"><CalendarSettingsPage /></Page>} />
           <Route path="email-templates" element={<Page permission="admin.email_templates" level="edit"><EmailTemplatesPage /></Page>} />
           <Route path="email-signatures" element={<Page permission="admin.email_signatures" level="edit"><EmailSignaturesPage /></Page>} />
+          <Route path="customer-tracking" element={<Page permission="admin.customer_tracking" level="edit"><CustomerTrackingPage /></Page>} />
           <Route path="build-checklists" element={<Page permission="admin.build_checklists" level="edit"><BuildChecklistsPage /></Page>} />
           <Route path="production" element={<Page permission="admin.production" level="edit"><ProductionPage /></Page>} />
           <Route path="production-assignments" element={<Page permission="admin.production_assignments"><ProductionAssignmentsPage /></Page>} />
