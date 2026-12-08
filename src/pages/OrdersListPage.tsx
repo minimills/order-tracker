@@ -18,6 +18,7 @@ import { useOptionList } from '../lib/useOptionList'
 import SerialNumber from '../components/SerialNumber'
 import PrintButton from '../components/print/PrintButton'
 import SearchSelect from '../components/SearchSelect'
+import { isLiveReload, liveNewClass, useLiveReload } from '../lib/live'
 
 type Value = string | number | null
 /** An order, with its on-site training plan when a service column is shown. */
@@ -365,7 +366,7 @@ export default function OrdersListPage() {
 
   const load = useCallback(async () => {
     if (!supabase) return
-    setLoading(true)
+    if (!isLiveReload()) setLoading(true)
     const { data, error } = await fetchAll<Row>(() => {
       let query = supabase!.from('order_summary').select('*').order('id')
       if (!showArchived) query = query.eq('archived', false)
@@ -375,6 +376,7 @@ export default function OrdersListPage() {
     setOrders(data)
     setLoading(false)
   }, [showArchived])
+  useLiveReload(['order_summary'], load)
 
   useEffect(() => {
     // load() only sets state after the database answers.
@@ -687,7 +689,7 @@ export default function OrdersListPage() {
                 <tr
                   key={o.id}
                   onClick={opensOrders ? () => navigate(`/orders/${o.id}`) : undefined}
-                  className={`odd:bg-white even:bg-slate-50 ${opensOrders ? 'cursor-pointer hover:bg-blue-50' : ''} ${o.archived || hiddenRows.includes(o.id) ? 'text-slate-400' : ''}`}
+                  className={`odd:bg-white even:bg-slate-50 ${opensOrders ? 'cursor-pointer hover:bg-blue-50' : ''} ${o.archived || hiddenRows.includes(o.id) ? 'text-slate-400' : ''} ${liveNewClass('orders', o.id)}`}
                 >
                   {visibleColumns.map((c) => (
                     <Can key={c.key} permission={c.permission}>

@@ -13,6 +13,7 @@ import Can from '../Can'
 import RichTextEditor from '../RichTextEditor'
 import { buttonClass, Field, inputClass, Modal, narrowInputClass, secondaryButtonClass } from '../form'
 import SearchSelect from '../SearchSelect'
+import { useEditGuard, useLiveVersion } from '../../lib/live'
 
 type Target = Pick<Audience, 'target_type' | 'target'>
 const halifaxParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -46,9 +47,10 @@ export default function EventDialog({ event, audience, onClose, onSaved }: { eve
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const liveVersion = useLiveVersion(['event_people_choices'])
   useEffect(() => {
     supabase?.rpc('event_people_choices').then(({ data }) => setPeople((data as typeof people) ?? []))
-  }, [])
+  }, [liveVersion])
 
   const nameOf = (t: Target) => (t.target_type === 'user' ? (people.find((p) => p.email === t.target)?.name ?? t.target) : choices.nameOf(t))
   const has = (t: Target) => targets.some((x) => x.target_type === t.target_type && x.target === t.target)
@@ -59,10 +61,15 @@ export default function EventDialog({ event, audience, onClose, onSaved }: { eve
         ? choices.groups.map((g) => ({ id: g.id, name: g.name }))
         : choices.departments.map((d) => ({ id: d.id, name: d.name }))
 
+  // Someone else saves this while the window is open: a notice, and a choice before saving over it
+  // ("Use Their Version" closes the window; the page behind it already shows their version).
+  const guard = useEditGuard({ table: 'company_events', id: event?.id, loaded: event?.id, dirty: true, what: event?.title, reload: onClose })
+
   async function save() {
     if (!supabase) return
     if (!title.trim()) return setError('Enter a title.')
     if (!date) return setError('Choose the date.')
+    if (!(await guard.beforeSave())) return
     if (allDay && endDate && endDate < date) return setError('The last day must be on or after the first day.')
     if (!allDay && !startTime) return setError('Enter the start time.')
     if (!allDay && endTime && endTime <= startTime) return setError('The end time must be after the start time.')

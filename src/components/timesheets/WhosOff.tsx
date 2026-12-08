@@ -4,15 +4,17 @@ import { showDate, todayISO } from '../../lib/dates'
 import { supabase } from '../../lib/supabase'
 import { showHours, timeOffLabel } from '../../lib/timesheets'
 import Icon from '../Icon'
+import { useLiveVersion } from '../../lib/live'
 
 type Off = { employee_id: string; name: string; kind: string | null; start_date: string; end_date: string; back_on: string | null; hours: number | null }
 
 /** Who's off today (approved time off and leave in the timesheets). The reason shows only for people who see the Absence Calendar. */
 export default function WhosOff({ bare = false }: { bare?: boolean }) {
   const [list, setList] = useState<Off[] | null>(null)
+  const liveVersion = useLiveVersion(['whos_off'])
   useEffect(() => {
     supabase?.rpc('whos_off', { p_day: todayISO() }).then(({ data }) => setList((data as Off[]) ?? []))
-  }, [])
+  }, [liveVersion])
   const body =
       list === null ? (
         <p className="mt-3 text-sm text-slate-500">Loading…</p>

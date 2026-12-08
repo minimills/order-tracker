@@ -11,6 +11,7 @@ import { parseMoney } from '../../lib/money'
 import { supabase } from '../../lib/supabase'
 import { ACTION, confirmText } from '../../lib/wording'
 import SearchSelect from '../../components/SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 const card = 'space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-sm'
 type Category = { key: string; label: string }
@@ -64,6 +65,13 @@ export default function BudgetsPage() {
     })))
     setSubs((s.data as Subscription[] | null) ?? [])
   }, [year])
+  // Typed amounts are never replaced: while any differ from the saved ones, changes by others wait (with a notice).
+  const budgetsDirty = categories.some((x) => {
+    const r = budgets.find((y) => y.category === x.key)
+    const d = drafts[x.key]
+    return !!d && (d.amount !== (r ? String(r.amount_cad) : '') || d.notes !== (r?.notes ?? ''))
+  })
+  useLiveReload(['budget_categories', 'budgets', 'subscriptions'], load, { dirty: budgetsDirty, what: 'Budgets' })
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

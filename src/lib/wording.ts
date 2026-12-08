@@ -45,6 +45,11 @@ export const ACTION = {
   copy: 'Copy',
   copied: 'Copied',
   signOut: 'Sign Out',
+  reviewChanges: 'Review Changes',
+  keepMyChanges: 'Keep My Changes',
+  useTheirVersion: 'Use Their Version',
+  loadTheirVersion: 'Load Their Version',
+  keepEditing: 'Keep Editing',
 } as const
 
 /** Status words (shown on badges, chips and lists). */
@@ -81,6 +86,22 @@ export const MESSAGE = {
   noAlerts: 'There are no alerts at this time.',
   noNotifications: 'You have no notifications.',
   noPaymentsOutstanding: 'No payments are outstanding.',
+  reconnecting: 'Reconnecting…',
+  offlineLive: 'No internet connection. Changes by other people will appear when the connection is back.',
+} as const
+
+/** Live updates: someone else changed what this person is editing (src/lib/live). */
+export const LIVE = {
+  updatedThis: (who: string) => `${who} updated this`,
+  someone: 'Someone',
+  youElsewhere: 'You (in another window)',
+  reviewQuestion: (who: string) =>
+    `${who} changed this while you were editing. Loading their version replaces the changes you have not saved yet.`,
+  conflictQuestion: (who: string, when: string) =>
+    `${who} saved changes to this record ${when}, after you opened it. Which version should be kept?`,
+  conflictTitle: 'This Record Was Changed',
+  keptMine: 'Your changes were saved over theirs.',
+  loadedTheirs: 'Their version is shown. Your unsaved changes were not saved.',
 } as const
 
 /** Builds a "Permanently delete X?" style question for the confirm box. */

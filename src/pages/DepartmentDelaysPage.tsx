@@ -11,6 +11,7 @@ import { supabase } from '../lib/supabase'
 import { BOARD_STAGES, type OrderSummaryRow } from '../lib/types'
 import PrintButton from '../components/print/PrintButton'
 import SearchSelect from '../components/SearchSelect'
+import { useLiveVersion } from '../lib/live'
 
 type Dept = StepKey | 'shipping'
 const DEPTS: Dept[] = [...STEPS.map((s) => s.key), 'shipping']
@@ -44,6 +45,7 @@ export default function DepartmentDelaysPage() {
   const [loading, setLoading] = useState(true)
   const today = todayISO()
 
+  const liveVersion = useLiveVersion(['deadline_results', 'machine_steps', 'order_deadlines', 'order_summary'])
   useEffect(() => {
     if (!supabase) return
     Promise.all([
@@ -65,7 +67,7 @@ export default function DepartmentDelaysPage() {
       setOverdue(d.data.filter((x) => onBoard.has(x.order_id) && !doneSet.has(`${x.machine_id}:${x.step}`)))
       setLoading(false)
     })
-  }, [today])
+  }, [today, liveVersion])
 
   const from = period === 'all' ? '' : addDays(today, -Math.round(Number(period) * 30.44))
   const shown = useMemo(() => results.filter((r) => r.done_on >= from), [results, from])

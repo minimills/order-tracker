@@ -8,6 +8,7 @@ import { inputClass, narrowInputClass } from '../form'
 import Icon from '../Icon'
 import SearchSelect from '../SearchSelect'
 import ContactPicker from '../contacts/ContactPicker'
+import { useLiveVersion } from '../../lib/live'
 
 type Kind = 'order' | 'customer' | 'machine' | 'text'
 type Hit = { id: string; text: string; serial?: string | null }
@@ -21,6 +22,7 @@ export default function LinkPicker({ card, editable, busy, onSave }: { card: Car
   const [hits, setHits] = useState<Hit[] | null>(null)
   const [freeText, setFreeText] = useState('')
 
+  const liveVersion = useLiveVersion(['customer_list', 'order_machine_status', 'order_summary'])
   useEffect(() => {
     if (!supabase) return
     let stop = false
@@ -41,7 +43,7 @@ export default function LinkPicker({ card, editable, busy, onSave }: { card: Car
     return () => {
       stop = true
     }
-  }, [card.order_id, card.customer_id, card.machine_id])
+  }, [card.order_id, card.customer_id, card.machine_id, liveVersion])
 
   // The list shows straight away (latest first) and narrows as people type.
   useEffect(() => {

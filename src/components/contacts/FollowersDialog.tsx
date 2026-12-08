@@ -8,6 +8,7 @@ import { ACTION } from '../../lib/wording'
 import Can from '../Can'
 import { Modal, narrowInputClass, secondaryButtonClass } from '../form'
 import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 /** Who follows a contact; add or remove teammates (each new follower is told). */
 export default function FollowersDialog({ contactId, contactName, onClose }: { contactId: string; contactName: string; onClose: () => void }) {
@@ -17,16 +18,18 @@ export default function FollowersDialog({ contactId, contactName, onClose }: { c
   const [busy, setBusy] = useState(false)
   const [tick, setTick] = useState(0)
 
+  const liveVersion = useLiveVersion(['contact_follower_list'])
   useEffect(() => {
     let live = true
     loadFollowers(contactId).then((f) => live && setList(f))
     return () => {
       live = false
     }
-  }, [contactId, tick])
+  }, [contactId, tick, liveVersion])
+  const liveVersion2 = useLiveVersion(['contact_follower_choices'])
   useEffect(() => {
     supabase?.rpc('contact_follower_choices').then(({ data }) => setChoices((data as { email: string; name: string }[] | null) ?? []))
-  }, [])
+  }, [liveVersion2])
 
   async function change(add: string[], remove: string[]) {
     if (!supabase) return

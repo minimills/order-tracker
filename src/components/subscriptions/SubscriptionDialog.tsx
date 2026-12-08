@@ -14,6 +14,7 @@ import { looksLikeCardNumber, PERIODS, SUB_STATUSES, type Period, type Person, t
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
 import SearchSelect from '../SearchSelect'
+import { useEditGuard, useLiveVersion } from '../../lib/live'
 
 export default function SubscriptionDialog({ row, onClose, onSaved }: { row: SubscriptionRow | null; onClose: () => void; onSaved: (id: string) => void }) {
   const { can } = usePermissions()
@@ -45,6 +46,7 @@ export default function SubscriptionDialog({ row, onClose, onSaved }: { row: Sub
   const [addNotify, setAddNotify] = useState('')
   const [saving, setSaving] = useState(false)
 
+  const liveVersion = useLiveVersion(['subscription_notify_people', 'subscription_people'])
   useEffect(() => {
     if (!supabase) return
     supabase.rpc('subscription_people').then(({ data }) => setPeople((data as Person[] | null) ?? []))
@@ -55,12 +57,17 @@ export default function SubscriptionDialog({ row, onClose, onSaved }: { row: Sub
         .eq('subscription_id', row.id)
         .then(({ data }) => setNotifyPeople(((data as { user_email: string }[] | null) ?? []).map((x) => x.user_email)))
     }
-  }, [row])
+  }, [row, liveVersion])
   const nameOf = (e: string) => people.find((p) => p.email === e)?.name ?? e
+
+  // Someone else saves this while the window is open: a notice, and a choice before saving over it
+  // ("Use Their Version" closes the window; the page behind it already shows their version).
+  const guard = useEditGuard({ table: 'subscriptions', id: row?.id, loaded: row?.id, dirty: true, what: row?.name, reload: onClose })
 
   async function save() {
     if (!supabase) return
     if (!f.name.trim()) return toast.error('Enter the name of the subscription.')
+    if (!(await guard.beforeSave())) return
     if (f.payment_method && looksLikeCardNumber(f.payment_method)) {
       return toast.error('Enter only a label for the payment method, for example “Visa ending 4242”. Never enter a card number.')
     }

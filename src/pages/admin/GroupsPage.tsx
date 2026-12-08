@@ -8,6 +8,7 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { confirmAction } from '../../lib/confirm'
 import SearchSelect from '../../components/SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type Member = { group_id: string; user_email: string }
 
@@ -32,6 +33,7 @@ export default function GroupsPage() {
     setMembers((m.data as Member[]) ?? [])
     setPeople((p.data as Person[]) ?? [])
   }, [])
+  useLiveReload(['people_choices', 'user_group_members', 'user_groups'], load)
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect
     load()

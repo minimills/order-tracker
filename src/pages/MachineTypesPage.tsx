@@ -10,6 +10,7 @@ import { formatSerial, friendlyError } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import type { MachineType } from '../lib/types'
 import { confirmAction } from '../lib/confirm'
+import { useLiveReload } from '../lib/live'
 
 type Usage = { machine_type_id: string; machines_count: number; highest_serial_number: number | null }
 
@@ -61,6 +62,10 @@ export default function MachineTypesPage() {
     setErrors({})
     setLoading(false)
   }, [])
+  useLiveReload(['machine_type_usage', 'machine_types'], load, {
+    dirty: types.some((t) => drafts[t.id] && JSON.stringify(drafts[t.id]) !== JSON.stringify(toDraft(t))),
+    what: 'Machine types',
+  })
 
   useEffect(() => {
     // load() only sets state after the database answers, so this is fine.

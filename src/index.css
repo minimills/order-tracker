@@ -532,3 +532,52 @@ html.print-preview #root {
   > :is(div, section, article, aside, details, fieldset, form, li, ul).border:is(.rounded-md, .rounded-lg, .rounded-xl):not(.h-full, .flex-1, .self-stretch, .self-center, .self-end, .self-start, [data-stretch], [class^='h-'], [class*=' h-'], [class*='min-h-']) {
   align-self: start;
 }
+
+/* Live updates (CLAUDE.md → LIVE UPDATES): a row that just arrived from someone else glows softly once. */
+@keyframes live-new-glow {
+  0% {
+    box-shadow:
+      inset 0 0 0 999px rgb(254 243 199 / 0.9),
+      0 0 0 2px rgb(251 191 36 / 0.6);
+  }
+  100% {
+    box-shadow:
+      inset 0 0 0 999px rgb(254 243 199 / 0),
+      0 0 0 2px rgb(251 191 36 / 0);
+  }
+}
+.live-new {
+  animation: live-new-glow 3.5s ease-out 1;
+}
+html.dark .live-new {
+  animation-name: live-new-glow-dark;
+}
+@keyframes live-new-glow-dark {
+  0% {
+    box-shadow:
+      inset 0 0 0 999px rgb(120 53 15 / 0.5),
+      0 0 0 2px rgb(251 191 36 / 0.5);
+  }
+  100% {
+    box-shadow:
+      inset 0 0 0 999px rgb(120 53 15 / 0),
+      0 0 0 2px rgb(251 191 36 / 0);
+  }
+}
+@keyframes live-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+.live-pulse {
+  animation: live-pulse 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-new {
+    animation: none;
+    box-shadow: 0 0 0 2px rgb(251 191 36 / 0.55);
+  }
+  .live-pulse {
+    animation: none;
+  }
+}

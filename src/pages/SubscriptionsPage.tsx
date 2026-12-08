@@ -20,6 +20,7 @@ import { daysUntil, loadSubscriptions, periodOf, PERIODS, renewalText, statusOf,
 import { supabase } from '../lib/supabase'
 import { ACTION } from '../lib/wording'
 import SearchSelect from '../components/SearchSelect'
+import { useLiveReload } from '../lib/live'
 
 const cad = (n: number | null | undefined) => (n == null ? '—' : formatMoney(n, 'CAD'))
 
@@ -50,6 +51,7 @@ export default function SubscriptionsPage() {
       setTotals((data as Totals | null) ?? null)
     }
   }, [archived, costs])
+  useLiveReload(['subscription_list', 'subscription_totals'], load)
   useEffect(() => {
     load()
   }, [load])

@@ -19,6 +19,7 @@ import { ACTION } from '../../lib/wording'
 import { chipsFrom, senderChips, usePlaceholderTargets } from '../../lib/placeholders'
 import { TRACKING_PLACEHOLDERS, type TrackingSettings } from '../../lib/customerTracking'
 import { downloadTrackingPage, orderStatusUrl } from '../../lib/trackingPage'
+import { useLiveReload } from '../../lib/live'
 
 const card = 'space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-sm'
 const CHIPS = [
@@ -32,6 +33,7 @@ export default function CustomerTrackingPage() {
   const [stats, setStats] = useState<Stats | null>(null)
   const [busy, setBusy] = useState(false)
   const [version, setVersion] = useState(0)
+  const [savedJson, setSavedJson] = useState('')
   const targets = usePlaceholderTargets()
   const fnUrl = orderStatusUrl()
 
@@ -40,10 +42,15 @@ export default function CustomerTrackingPage() {
     const [a, b] = await Promise.all([supabase.rpc('customer_tracking_settings'), supabase.rpc('customer_tracking_stats')])
     if (a.data) {
       setS(a.data as TrackingSettings)
+      setSavedJson(JSON.stringify(a.data))
       setVersion((n) => n + 1)
     }
     setStats((b.data as Stats | null) ?? null)
   }, [])
+  useLiveReload(['customer_tracking_settings', 'customer_tracking_stats'], load, {
+    dirty: !!s && savedJson !== '' && JSON.stringify(s) !== savedJson,
+    what: 'Customer tracking settings',
+  })
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -57,6 +64,7 @@ export default function CustomerTrackingPage() {
     setBusy(false)
     if (error) return toast.error(friendlyError(error))
     setS(data as TrackingSettings)
+    setSavedJson(JSON.stringify(data))
     toast.success('Customer tracking settings saved.')
   }
 

@@ -5,6 +5,7 @@ import { friendlyError } from '../../lib/format'
 import { STEPS, stepTime, type StepKey, type StepStat, type TypeBuild } from '../../lib/schedule'
 import { supabase } from '../../lib/supabase'
 import { inputClass, secondaryButtonClass } from '../form'
+import { useLiveReload } from '../../lib/live'
 
 type Row = TypeBuild & { archived: boolean }
 type Draft = Record<StepKey, string>
@@ -34,6 +35,10 @@ export default function BuildTimesSection() {
     setStats((s.data as StepStat[] | null) ?? [])
     setDrafts(Object.fromEntries(list.map((x) => [x.id, toDraft(x)])))
   }, [])
+  useLiveReload(['machine_type_step_stats', 'machine_types'], load, {
+    dirty: rows.some((r) => drafts[r.id] && JSON.stringify(drafts[r.id]) !== JSON.stringify(toDraft(r))),
+    what: 'Build times',
+  })
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect
     load()

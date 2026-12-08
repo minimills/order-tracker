@@ -12,6 +12,7 @@ import Can from '../Can'
 import { inputClass, narrowInputClass } from '../form'
 import CompareChart, { type ComparePoint } from './CompareChart'
 import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 type Crate = Pick<CrateRow, 'id' | 'crated_on' | 'plywood_sheets' | 'build_hours'>
 type Totals = { sheets: number; crates: number; hours: number }
@@ -48,6 +49,7 @@ export default function FreightDashboard() {
       { replace: true },
     )
 
+  const liveVersion = useLiveVersion(['crate_report'])
   useEffect(() => {
     if (!supabase) return
     fetchAll<Crate>(() => supabase!.from('crate_report').select('id, crated_on, plywood_sheets, build_hours').order('id')).then((r) => {
@@ -55,7 +57,7 @@ export default function FreightDashboard() {
       setCrates(r.data)
       setLoading(false)
     })
-  }, [])
+  }, [liveVersion])
 
   const boxes = useMemo(() => {
     const week = iso(startOfWeek(parseISO(today), { weekStartsOn: 1 }))

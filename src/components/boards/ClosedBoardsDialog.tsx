@@ -9,6 +9,7 @@ import Can from '../Can'
 import { inputClass, Modal, narrowInputClass, secondaryButtonClass } from '../form'
 import ReopenBoardDialog from './ReopenBoardDialog'
 import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 /**
  * "Closed Boards": every closed board the person can open (production boards
@@ -25,6 +26,7 @@ export default function ClosedBoardsDialog({ onClose, onChanged }: { onClose: ()
   const [reopen, setReopen] = useState<Board | null>(null)
   const [reloads, setReloads] = useState(0)
 
+  const liveVersion = useLiveVersion(['boards'])
   useEffect(() => {
     supabase
       ?.from('boards')
@@ -32,7 +34,7 @@ export default function ClosedBoardsDialog({ onClose, onChanged }: { onClose: ()
       .not('closed_at', 'is', null)
       .order('closed_at', { ascending: false })
       .then(({ data }) => setRows((data as Board[]) ?? []))
-  }, [reloads])
+  }, [reloads, liveVersion])
 
   const shown = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean)

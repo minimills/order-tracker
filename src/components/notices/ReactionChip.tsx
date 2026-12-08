@@ -1,3 +1,4 @@
+// @live-exempt a small pop-up listing who reacted, read when it opens.
 // @permission-scope notices.react, notices.reactions.who
 import { useEffect, useRef, useState } from 'react'
 import { friendlyError } from '../../lib/format'

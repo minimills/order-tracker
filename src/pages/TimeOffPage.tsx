@@ -13,6 +13,7 @@ import { isoDow, showHours, STATUS_WORDS, TIME_OFF_KINDS, timeOffLabel, useTsPeo
 import { ACTION } from '../lib/wording'
 import PrintButton from '../components/print/PrintButton'
 import SearchSelect from '../components/SearchSelect'
+import { useLiveReload } from '../lib/live'
 
 type Request = {
   id: string
@@ -60,6 +61,7 @@ export default function TimeOffPage() {
     if (error) toast.error(friendlyError(error))
     setRequests((data as Request[]) ?? [])
   }, [])
+  useLiveReload(['time_off_requests'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

@@ -8,6 +8,7 @@ import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
 import { buttonClass, Modal, secondaryButtonClass } from '../form'
 import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 type OrderRef = { id: string; order_code: string; invoice_number: string | null; quote_number: string | null; customer_name: string | null }
 const same = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -24,12 +25,13 @@ export default function FreightImportDialog({ onClose, onDone }: { onClose: () =
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
+  const liveVersion = useLiveVersion(['order_summary'])
   useEffect(() => {
     if (!supabase) return
     fetchAll<OrderRef>(() => supabase!.from('order_summary').select('id, order_code, invoice_number, quote_number, customer_name').eq('archived', false).order('id')).then((r) =>
       setOrders(r.data),
     )
-  }, [])
+  }, [liveVersion])
 
   const match = useMemo(
     () => (r: ImportRow) => {

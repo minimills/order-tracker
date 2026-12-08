@@ -5,6 +5,7 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import ChangeList, { queuePlaceText, type PositionChange, type SerialChange } from '../admin/ChangeList'
 import { buttonClass, Field, Modal, narrowInputClass, secondaryButtonClass } from '../form'
+import { useLiveVersion } from '../../lib/live'
 
 type Preview = { positions: PositionChange[]; serials: SerialChange[]; old: number; new: number; count: number }
 
@@ -34,6 +35,7 @@ export default function QueuePlaceDialog({
 
   const [queueSize, setQueueSize] = useState<number | null>(null)
 
+  const liveVersion = useLiveVersion(['order_summary'])
   useEffect(() => {
     inputRef.current?.select()
     if (!supabase) return
@@ -42,7 +44,7 @@ export default function QueuePlaceDialog({
       .select('id', { count: 'exact', head: true })
       .not('board_position', 'is', null)
       .then(({ count }) => setQueueSize(count ?? null))
-  }, [])
+  }, [liveVersion])
 
   const wanted = Number(value)
   const valid = Number.isInteger(wanted) && wanted >= 1

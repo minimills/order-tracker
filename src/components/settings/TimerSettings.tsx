@@ -6,15 +6,17 @@ import { supabase } from '../../lib/supabase'
 import type { TimesheetRules } from '../../lib/timers'
 import Can from '../Can'
 import { Switch } from '../form'
+import { useLiveVersion } from '../../lib/live'
 
 type Mine = { multi_timers: boolean; multi_allowed: boolean; rules: TimesheetRules & { exempt?: boolean } }
 
 /** Settings → Timers: one task at a time (or more, when allowed), and the times the forgotten-timer checks use for this person. */
 export default function TimerSettings() {
   const [s, setS] = useState<Mine | null>(null)
+  const liveVersion = useLiveVersion(['my_timer_settings', 'timer_settings', 'timer_rule_people', 'app_settings'])
   useEffect(() => {
     supabase?.rpc('my_timer_settings').then(({ data }) => data && setS(data as Mine))
-  }, [])
+  }, [liveVersion])
   async function setMulti(on: boolean) {
     if (!supabase || !s) return
     setS({ ...s, multi_timers: on })

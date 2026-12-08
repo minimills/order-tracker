@@ -7,6 +7,7 @@ import { supabase } from '../../lib/supabase'
 import { STAGES } from '../../lib/types'
 import { narrowInputClass } from '../form'
 import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 const small = 'rounded-md border border-slate-300 bg-white px-2.5 py-1 text-sm hover:bg-slate-50 disabled:opacity-40'
 
@@ -31,6 +32,7 @@ export default function OrderNavigator({ orderId }: { orderId: string }) {
   useStageLabels()
   const navigate = useNavigate()
   const [orders, setOrders] = useState<OrderChoice[] | null>(cache)
+  const liveVersion = useLiveVersion(['order_summary'])
   useEffect(() => {
     if (!supabase) return
     fetchAll<OrderChoice>(() =>
@@ -48,7 +50,7 @@ export default function OrderNavigator({ orderId }: { orderId: string }) {
       cache = list
       setOrders(list)
     })
-  }, [])
+  }, [liveVersion])
 
   const list = orders ?? []
   const pos = list.findIndex((o) => o.id === orderId)

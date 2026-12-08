@@ -13,6 +13,7 @@ import { serviceDates, type ServiceCallInfo } from '../../lib/service'
 import { supabase } from '../../lib/supabase'
 import ContactPicker from '../contacts/ContactPicker'
 import SearchSelect from '../SearchSelect'
+import { useEditGuard, useLiveVersion } from '../../lib/live'
 
 type Stage = { id: string; name: string; sort_order: number }
 
@@ -21,6 +22,7 @@ export default function ServiceCallHeader({ call, onChanged }: { call: ServiceCa
   const [editing, setEditing] = useState(false)
   const [stages, setStages] = useState<Stage[]>([])
 
+  const liveVersion = useLiveVersion(['board_stages'])
   useEffect(() => {
     supabase
       ?.from('board_stages')
@@ -29,7 +31,7 @@ export default function ServiceCallHeader({ call, onChanged }: { call: ServiceCa
       .eq('archived', false)
       .order('sort_order')
       .then(({ data }) => setStages((data as Stage[] | null) ?? []))
-  }, [call.board_id])
+  }, [call.board_id, liveVersion])
 
   async function moveTo(stageId: string) {
     if (!supabase || stageId === call.stage_id) return
@@ -126,14 +128,16 @@ function ServiceCallDialog({ call, onClose, onSaved }: { call: ServiceCallInfo; 
   const [people, setPeople] = useState<{ email: string; name: string }[]>([])
   const [saving, setSaving] = useState(false)
 
+  const liveVersion2 = useLiveVersion(['technician_choices'])
   useEffect(() => {
     supabase?.rpc('technician_choices').then(({ data }) => setPeople((data as { email: string; name: string }[] | null) ?? []))
-  }, [])
+  }, [liveVersion2])
 
+  const liveVersion3 = useLiveVersion(['customer_machines'])
   useEffect(() => {
     if (!supabase || !customer) return
     supabase.rpc('customer_machines', { p_customer: customer.id }).then(({ data }) => setMachines((data as CustomerMachine[] | null) ?? []))
-  }, [customer])
+  }, [customer, liveVersion3])
 
   const shownMachines = customer ? machines : []
   const toggle = (id: string) =>
@@ -144,9 +148,14 @@ function ServiceCallDialog({ call, onClose, onSaved }: { call: ServiceCallInfo; 
       return n
     })
 
+  // Someone else saves this while the window is open: a notice, and a choice before saving over it
+  // ("Use Their Version" closes the window; the page behind it already shows their version).
+  const guard = useEditGuard({ table: 'board_cards', id: call.card_id, loaded: call.card_id, dirty: true, what: call.title, reload: onClose })
+
   async function save() {
     if (!supabase) return
     if (start && end && end < start) return toast.error('The end date must be on or after the start date.')
+    if (!(await guard.beforeSave())) return
     setSaving(true)
     const { error } = await supabase.rpc('update_service_call', {
       p_card: call.card_id,

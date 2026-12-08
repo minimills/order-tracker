@@ -8,6 +8,7 @@ import { confirmAction } from '../../lib/confirm'
 import { callFunction } from '../../lib/edgeFunction'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
+import { useLiveReload } from '../../lib/live'
 
 type Link_ = {
   url: string
@@ -49,6 +50,7 @@ export default function CalendarImportSettings({ version = 0, onSynced }: { vers
     // version: reload after the page's Refresh Now.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [me, version])
+  useLiveReload(['calendar_imports'], load)
 
   useEffect(() => {
     // load() only sets state after the database answers.

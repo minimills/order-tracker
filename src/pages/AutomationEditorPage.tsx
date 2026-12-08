@@ -32,6 +32,7 @@ import { useStageLabels } from '../lib/stages'
 import { ACTION } from '../lib/wording'
 import { Badges } from './AutomationsPage'
 import SearchSelect from '../components/SearchSelect'
+import { useLiveReload } from '../lib/live'
 
 /** /automations/new (optionally ?template=&board=) and /automations/:id (?tab=log). */
 export default function AutomationEditorPage() {
@@ -74,6 +75,8 @@ export default function AutomationEditorPage() {
     // the template and board are read once when the page opens
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [id, isNew])
+  // The rule being edited is never replaced by a change made elsewhere (a notice instead).
+  useLiveReload(['automation_templates', 'automation_list', 'automations', 'automation_shares'], load, { dirty, what: row?.name ?? 'Automation' })
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect
     load()

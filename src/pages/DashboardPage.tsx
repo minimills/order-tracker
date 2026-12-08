@@ -1,3 +1,4 @@
+import { useLiveReload } from '../lib/live'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -20,7 +21,12 @@ import { ACTION } from '../lib/wording'
 
 const STARTER = 'starter'
 /** Tables whose changes refresh the widgets (row security decides what each person receives). */
-const LIVE_TABLES = ['orders', 'payments', 'order_machines', 'board_cards', 'notices', 'crates', 'time_off_requests', 'company_events']
+const LIVE_SOURCES = [
+  'app_settings', 'board_card_assignees', 'board_cards', 'board_stages', 'boards', 'company_holidays', 'crate_report', 'deadline_results',
+  'machine_types', 'notices', 'order_machine_status', 'order_service_info', 'order_summary', 'payment_overview', 'production_stage_template',
+  'service_call_info', 'service_entries', 'calendar_entries', 'chart_task_times', 'my_chat_conversations', 'my_company_events',
+  'time_off_requests', 'time_entries', 'freight_breakdowns',
+]
 
 /** The live data: a new snapshot when something changes (realtime), every 2 minutes, and when the window comes back. */
 function useLiveData() {
@@ -31,20 +37,15 @@ function useLiveData() {
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(fresh, 2500)
   }, [fresh])
+  // Live through the shared connection (src/lib/live, which also catches up after a lost connection or a hidden tab).
+  useLiveReload(LIVE_SOURCES, bump, { delay: 0 })
   useEffect(() => {
     if (!supabase) return
-    let channel = supabase.channel(`dashboard-live-${Math.random().toString(36).slice(2)}`)
-    for (const t of LIVE_TABLES) channel = channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, bump)
-    channel.subscribe()
     const every = window.setInterval(fresh, 120000)
-    const onFocus = () => document.visibilityState === 'visible' && bump()
-    document.addEventListener('visibilitychange', onFocus)
     return () => {
-      supabase?.removeChannel(channel)
       window.clearInterval(every)
-      document.removeEventListener('visibilitychange', onFocus)
     }
-  }, [bump, fresh])
+  }, [fresh])
   return { data, refresh: fresh }
 }
 

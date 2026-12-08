@@ -11,6 +11,7 @@ import Can from '../Can'
 import { buttonClass, inputClass, secondaryButtonClass } from '../form'
 import FreightImportDialog from './FreightImportDialog'
 import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type Row = Breakdown & { order_code?: string | null }
 
@@ -51,6 +52,7 @@ export default function BreakdownList() {
     setRows(r.data.map((b) => ({ ...b, order_code: b.order_id ? (codes.get(b.order_id) ?? null) : null })))
     setLoading(false)
   }, [])
+  useLiveReload(['freight_breakdowns', 'order_summary'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

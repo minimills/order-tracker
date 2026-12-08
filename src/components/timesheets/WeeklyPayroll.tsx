@@ -12,6 +12,7 @@ import { addDaysISO, showDate, todayISO } from '../../lib/dates'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { clockText, isoDow, kindLabel, loadWeekRows, showHours, usePayrollSettings, weekDays, weekStartOf, type Employee, type WeekRow } from '../../lib/timesheets'
+import { useLiveVersion } from '../../lib/live'
 
 type Entry = {
   employee_id: string
@@ -106,6 +107,7 @@ export default function WeeklyPayroll({ employees, dept, employee }: { employees
     setOpen(null)
   }
 
+  const liveVersion = useLiveVersion(['app_settings'])
   useEffect(() => {
     if (!supabase) return
     supabase
@@ -117,8 +119,9 @@ export default function WeeklyPayroll({ employees, dept, employee }: { employees
         const days = (data?.value as { working_days?: number[] } | null)?.working_days
         if (Array.isArray(days) && days.length) setWorkingDays(days.map(Number))
       })
-  }, [])
+  }, [liveVersion])
 
+  const liveVersion2 = useLiveVersion(['holiday_off_dates', 'time_entries', 'timesheet_week_rows'])
   useEffect(() => {
     if (!supabase) return
     let gone = false
@@ -146,7 +149,7 @@ export default function WeeklyPayroll({ employees, dept, employee }: { employees
     return () => {
       gone = true
     }
-  }, [ws, we])
+  }, [ws, we, liveVersion2])
 
   const empById = new Map(employees.map((e) => [e.id, e]))
   const holidayOn = new Map(holidays.map((h) => [h.day, h.name]))

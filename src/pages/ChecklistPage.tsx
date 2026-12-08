@@ -28,6 +28,7 @@ import PrintButton from '../components/print/PrintButton'
 import FilesPanel from '../components/files/FilesPanel'
 import { useRecordFiles } from '../lib/files'
 import SearchSelect from '../components/SearchSelect'
+import { useLiveReload } from '../lib/live'
 
 type OrderInfo = { id: string; order_code: string; customer_name: string; customer_company: string | null; stage: string }
 
@@ -200,6 +201,7 @@ export default function ChecklistPage() {
     setError(null)
     setLoading(false)
   }, [machineId])
+  useLiveReload(['machine_checklist_items', 'machine_checklist_status', 'machine_checklists', 'order_summary'], load)
 
   useEffect(() => {
     // load() only sets state after the database answers.

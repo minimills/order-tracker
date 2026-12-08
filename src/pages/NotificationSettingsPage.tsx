@@ -12,6 +12,7 @@ import { friendlyError } from '../lib/format'
 import { usePermissions } from '../lib/permissions'
 import { usePreferences } from '../lib/preferences'
 import { supabase } from '../lib/supabase'
+import { useLiveReload } from '../lib/live'
 
 type Kind = {
   kind: string
@@ -68,6 +69,7 @@ export default function NotificationSettingsPage() {
     setChannels(((c.data as { channel: string }[]) ?? []).map((x) => x.channel))
     setSettings((s.data as Setting[]) ?? [])
   }, [])
+  useLiveReload(['notification_channels', 'notification_kinds', 'notification_settings'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

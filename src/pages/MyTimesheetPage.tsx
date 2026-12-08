@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabase'
 import { kindLabel, showHours, toWeekRow, type Balances, type WeekRow } from '../lib/timesheets'
 import PrintButton from '../components/print/PrintButton'
 import SearchSelect from '../components/SearchSelect'
+import { useLiveVersion } from '../lib/live'
 
 type Mine = {
   employee: { id: string; name: string; pay_type: string; start_date: string | null }
@@ -26,9 +27,10 @@ export default function MyTimesheetPage() {
   const [mine, setMine] = useState<Mine | null | undefined>(undefined)
   const [open, setOpen] = useState<string | null>(null)
 
+  const liveVersion = useLiveVersion(['my_timesheet'])
   useEffect(() => {
     supabase?.rpc('my_timesheet', { p_year: year }).then(({ data }) => setMine((data as Mine | null) ?? null))
-  }, [year])
+  }, [year, liveVersion])
 
   if (mine === undefined) return <p className="text-sm text-slate-500">Loading…</p>
   if (mine === null)

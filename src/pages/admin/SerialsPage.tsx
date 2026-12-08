@@ -12,6 +12,7 @@ import { supabase } from '../../lib/supabase'
 import type { MachineType } from '../../lib/types'
 import SerialNumber from '../../components/SerialNumber'
 import SearchSelect from '../../components/SearchSelect'
+import { isLiveReload, useLiveReload } from '../../lib/live'
 
 type Machine = {
   id: string
@@ -80,7 +81,7 @@ export default function SerialsPage() {
 
   const load = useCallback(async () => {
     if (!supabase || !typeId) return
-    setLoading(true)
+    if (!isLiveReload()) setLoading(true)
     const { data, error: e } = await fetchAll<Machine>(() =>
       supabase!
         .from('order_machines')
@@ -93,6 +94,7 @@ export default function SerialsPage() {
     setMachines(data)
     setLoading(false)
   }, [typeId])
+  useLiveReload(['order_machines'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

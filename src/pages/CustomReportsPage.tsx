@@ -13,6 +13,7 @@ import { loadCatalog, periodText, rangeDates, RANGES, downloadReportXlsx, type B
 import { supabase } from '../lib/supabase'
 import { ACTION, confirmText } from '../lib/wording'
 import SearchSelect from '../components/SearchSelect'
+import { useLiveReload } from '../lib/live'
 
 type Template = {
   id: string
@@ -61,6 +62,7 @@ export default function CustomReportsPage() {
     const { data } = await supabase.from('report_templates').select('*').order('name')
     setTemplates((data as Template[] | null) ?? [])
   }, [])
+  useLiveReload(['report_templates'], loadTemplates)
   useEffect(() => {
     loadCatalog().then(setCatalog)
     // loadTemplates() only sets state after the database answers.

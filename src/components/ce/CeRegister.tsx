@@ -7,6 +7,7 @@ import { supabase } from '../../lib/supabase'
 import { inputClass } from '../form'
 import CeDeclarationsTable from './CeDeclarationsTable'
 import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 /**
  * Declarations of conformity for an order or a machine (the latest version of
@@ -33,6 +34,7 @@ export default function CeRegister({ orderId, machineId, refreshKey = 0 }: { ord
     const s = orderIds.length ? await supabase.from('ce_declaration_sends').select('*').in('order_id', orderIds.slice(0, 300)).order('sent_at', { ascending: false }) : { data: [] }
     setSends((s.data as CeSend[]) ?? [])
   }, [orderId, machineId, full])
+  useLiveReload(['ce_declaration_sends', 'ce_declarations'], load)
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect
     load()

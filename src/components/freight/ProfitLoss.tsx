@@ -11,6 +11,7 @@ import type { Breakdown } from '../../lib/freight'
 import { supabase } from '../../lib/supabase'
 import { inputClass } from '../form'
 import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 type Group = 'day' | 'week' | 'month' | 'quarter' | 'year'
 const GROUPS: { key: Group; label: string }[] = [
@@ -88,6 +89,7 @@ export default function ProfitLoss() {
       { replace: true },
     )
 
+  const liveVersion = useLiveVersion(['freight_breakdowns'])
   useEffect(() => {
     if (!supabase) return
     fetchAll<Row>(() =>
@@ -96,7 +98,7 @@ export default function ProfitLoss() {
       if (r.error) toast.error(friendlyError(r.error))
       setRows(r.data)
     })
-  }, [])
+  }, [liveVersion])
 
   const data = useMemo(() => {
     const all = rows ?? []

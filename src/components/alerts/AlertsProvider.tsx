@@ -8,6 +8,7 @@ import { fetchAll } from '../../lib/fetchAll'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { usePreferences } from '../../lib/preferences'
+import { useLiveReload } from '../../lib/live'
 
 const RECHECK_MS = 10 * 60 * 1000 // every 10 minutes
 const MIN_GAP_MS = 20 * 1000 // don't re-check more often than this on page changes
@@ -132,6 +133,7 @@ export default function AlertsProvider({ children }: { children: ReactNode }) {
     setLoading(false)
     handleNew(data)
   }, [handleNew, seesAlerts])
+  useLiveReload(['my_alerts'], load)
 
   // First load, then every 10 minutes, and when the window gets focus again.
   useEffect(() => {

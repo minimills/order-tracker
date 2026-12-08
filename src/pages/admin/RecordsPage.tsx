@@ -19,6 +19,7 @@ import { formatMoney, friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import type { Customer } from '../../lib/types'
 import SerialNumber from '../../components/SerialNumber'
+import { isLiveReload, useLiveReload } from '../../lib/live'
 
 type Tab = 'orders' | 'customers' | 'machines'
 type OrderRow = AdminOrder & { customer_name: string; board_position: number | null }
@@ -43,7 +44,7 @@ export default function RecordsPage() {
 
   const load = useCallback(async () => {
     if (!supabase) return
-    setLoading(true)
+    if (!isLiveReload()) setLoading(true)
     const [o, c, m] = await Promise.all([
       fetchAll<OrderRow>(() =>
         supabase!
@@ -71,6 +72,7 @@ export default function RecordsPage() {
     setMachines(m.data)
     setLoading(false)
   }, [])
+  useLiveReload(['customer_list', 'order_machines', 'order_summary'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

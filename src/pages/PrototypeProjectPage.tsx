@@ -23,6 +23,7 @@ import { showDate } from '../lib/dates'
 import { usePermissions } from '../lib/permissions'
 import { loadLevel, PROJECT_COLUMNS, statusOf, type MyProject, type Project, type TeamMember } from '../lib/prototyping'
 import { supabase } from '../lib/supabase'
+import { useLiveReload } from '../lib/live'
 
 const TABS: { key: string; label: string; permission: string }[] = [
   { key: 'details', label: 'Details', permission: 'prototyping' },
@@ -60,6 +61,7 @@ export default function PrototypeProjectPage() {
     setTeam((t.data as TeamMember[] | null) ?? [])
     setTasks((tc.data as MyProject['tasks'] | null) ?? [])
   }, [id])
+  useLiveReload(['proto_project_level', 'proto_projects', 'proto_task_choices', 'proto_team'], load)
   useEffect(() => {
     load()
   }, [load])

@@ -21,6 +21,7 @@ import { usePreferences } from '../lib/preferences'
 import { supabase } from '../lib/supabase'
 import { THEMES, type Theme } from '../lib/theme'
 import SearchSelect from '../components/SearchSelect'
+import { useLiveVersion } from '../lib/live'
 
 const THEME_ICON: Record<Theme, IconName> = { light: 'sun', dark: 'moon', system: 'monitor', glass: 'glass' }
 /** A settings card. The cards stack in as many columns as fit (masonry), each only as tall as its content, so there are no gaps. */
@@ -32,9 +33,10 @@ export default function SettingsPage() {
   const { can, canAny } = usePermissions()
   const { startPage, setStartPage, theme, glassBase, setLook } = usePreferences()
   const [departments, setDepartments] = useState<string[] | null>(null)
+  const liveVersion = useLiveVersion(['my_departments'])
   useEffect(() => {
     supabase?.rpc('my_departments').then(({ data }) => setDepartments((data as string[] | null) ?? []))
-  }, [])
+  }, [liveVersion])
 
   return (
     <Can permission="settings">

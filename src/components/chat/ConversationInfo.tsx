@@ -11,6 +11,7 @@ import { activityTime } from '../../lib/activity'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 /** Details of a conversation: who is in it, my notifications for it, and (group chats) rename / add / leave. */
 export default function ConversationInfo({
@@ -39,6 +40,7 @@ export default function ConversationInfo({
   const [pins, setPins] = useState<Shared[]>([])
 
   // Shared links and pinned messages of the whole conversation (that I can still see).
+  const liveVersion = useLiveVersion(['chat_messages'])
   useEffect(() => {
     if (!supabase) return
     const cols = 'id, author_name, body_text, links, pinned_at, pinned_by, created_at'
@@ -59,7 +61,7 @@ export default function ConversationInfo({
       .order('pinned_at', { ascending: false })
       .limit(100)
       .then(({ data }) => setPins((data as Shared[]) ?? []))
-  }, [row.id])
+  }, [row.id, liveVersion])
   const shared = links.flatMap((m) => m.links.map((l) => ({ ...l, at: m.created_at, by: m.author_name, msg: m.id })))
   const uniqueShared = shared.filter((l, i) => shared.findIndex((x) => x.type === l.type && x.id === l.id) === i)
   const isGroup = row.kind === 'group'

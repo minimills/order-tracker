@@ -12,6 +12,7 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
 import SearchSelect from '../../components/SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type R2Status = { configured: boolean; reachable: boolean; error?: string; bucket?: string }
 type Row = {
@@ -65,6 +66,7 @@ export default function FileStoragePage() {
     if (error) toast.error(friendlyError(error))
     else setUsage(data as Usage)
   }, [])
+  useLiveReload(['file_storage_usage'], loadUsage)
   const checkR2 = useCallback(async () => {
     setChecking(true)
     const r = await callFunction<R2Status>('files', { action: 'status' })
@@ -78,6 +80,7 @@ export default function FileStoragePage() {
     setRows((data as Row[] | null) ?? [])
     setSelected(new Set())
   }, [show, q])
+  useLiveReload(['admin_file_list'], loadRows)
 
   useEffect(() => {
     // Each loader only sets state after the answer arrives.

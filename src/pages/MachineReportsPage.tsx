@@ -7,6 +7,7 @@ import { showDate } from '../lib/dates'
 import { friendlyError } from '../lib/format'
 import { cad, STOCK_LABEL, type StockStatus } from '../lib/machines'
 import { supabase } from '../lib/supabase'
+import { useLiveVersion } from '../lib/live'
 
 type Reports = {
   costs_visible: boolean
@@ -36,9 +37,10 @@ function Block({ title, empty, children, count }: { title: string; empty: string
 export default function MachineReportsPage() {
   const [r, setR] = useState<Reports | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const liveVersion = useLiveVersion(['machine_reports'])
   useEffect(() => {
     supabase?.rpc('machine_reports').then(({ data, error: e }) => (e ? setError(friendlyError(e)) : setR(data as Reports)))
-  }, [])
+  }, [liveVersion])
 
   return (
     <Can permission="reports.machines">

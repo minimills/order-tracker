@@ -12,6 +12,7 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { useTargets } from '../../lib/useTargets'
 import { ACTION, confirmText, MESSAGE } from '../../lib/wording'
+import { useLiveReload } from '../../lib/live'
 
 type Person = { email: string; name: string; source: CurrentSignature['source']; template_name: string | null; ends_at: string | null; sending: SendingCheck }
 type Draft = SignatureLook & { id?: string; name: string; description: string; mandatory: boolean; ends: string; targets: Target[] }
@@ -43,6 +44,7 @@ export default function EmailSignaturesPage() {
     setTemplates(d.templates)
     setPeople(d.people)
   }, [])
+  useLiveReload(['email_signature_admin'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

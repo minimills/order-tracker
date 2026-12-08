@@ -1,3 +1,4 @@
+import { useLiveReload } from '../lib/live'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useBreadcrumbs } from '../lib/breadcrumbs'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -42,13 +43,8 @@ export default function ChatPage() {
     // oxlint-disable-next-line react/set-state-in-effect
     load()
     if (!supabase) return
-    // Live: any new message, member or conversation change refreshes the list (plus a 20-second check).
-    const ch = supabase
-      .channel('chat-list')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_messages' }, () => void load())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_members' }, () => void load())
-      .subscribe()
-    const timer = window.setInterval(() => void load(), 20_000)
+    // Live through the shared connection (useLiveReload below); a slow check is the fallback.
+    const timer = window.setInterval(() => void load(), 120_000)
     supabase
       .from('chat_settings')
       .select('hide_status')
@@ -56,9 +52,9 @@ export default function ChatPage() {
       .then(({ data }) => setHidden(Boolean(data?.hide_status)))
     return () => {
       window.clearInterval(timer)
-      void supabase?.removeChannel(ch)
     }
   }, [load])
+  useLiveReload(['my_chat_conversations'], load)
 
   const presence = usePresence(can('chat'), me, hidden)
   const current = rows.find((r) => r.id === conversationId) ?? null

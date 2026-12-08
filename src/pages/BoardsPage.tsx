@@ -11,6 +11,7 @@ import { boardNumberText, type Board } from '../lib/boards'
 import { friendlyError } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import PrintButton from '../components/print/PrintButton'
+import { useLiveReload } from '../lib/live'
 
 type Row = Board & { board_shares: { id: string }[] }
 
@@ -31,6 +32,7 @@ export default function BoardsPage() {
     setBoards((data as Row[]) ?? [])
     setLoading(false)
   }, [])
+  useLiveReload(['boards'], load)
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect
     load()

@@ -23,6 +23,7 @@ import {
 } from '../lib/timers'
 import { ACTION } from '../lib/wording'
 import SearchSelect from '../components/SearchSelect'
+import { useLiveReload } from '../lib/live'
 
 type Person = { email: string; name: string; own: boolean }
 type TimeRow = {
@@ -106,6 +107,7 @@ export default function MyTimersPage() {
     setHistory((h.data as Change[] | null) ?? [])
     setLoadedAt(Date.now())
   }, [who, own, week])
+  useLiveReload(['my_running_timers', 'my_timer_checks', 'timer_pause_history', 'timer_pauses', 'timer_people', 'timer_time'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

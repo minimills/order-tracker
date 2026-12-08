@@ -21,6 +21,7 @@ import { usePermissions } from '../../lib/permissions'
 import { type Project } from '../../lib/prototyping'
 import { downloadReportXlsx, periodText, reportCsvRows, type ReportBlock } from '../../lib/reports'
 import { supabase } from '../../lib/supabase'
+import { useLiveReload } from '../../lib/live'
 
 export default function ProjectReport({ project }: { project: Project }) {
   const { session } = useAuth()
@@ -47,6 +48,7 @@ export default function ProjectReport({ project }: { project: Project }) {
     }
     setBlocks((data as ReportBlock[] | null) ?? [])
   }, [project.id, from, to])
+  useLiveReload(['proto_report'], load)
   useEffect(() => {
     load()
   }, [load])

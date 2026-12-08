@@ -17,6 +17,7 @@ import {
 } from '../../lib/signatures'
 import Can from '../Can'
 import { buttonClass, secondaryButtonClass } from '../form'
+import { useLiveReload } from '../../lib/live'
 
 /**
  * Settings → My Signature: upload a scanned signature (PNG, JPG or PDF), crop
@@ -43,6 +44,7 @@ export default function MySignature() {
       return b ? URL.createObjectURL(b) : null
     })
   }, [])
+  useLiveReload(['user_signatures'], load)
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect
     load()

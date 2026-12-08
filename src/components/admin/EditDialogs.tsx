@@ -12,6 +12,7 @@ import { emailPattern, parseEmails } from '../order/customer'
 import RichTextEditor from '../RichTextEditor'
 import SearchSelect from '../SearchSelect'
 import ContactPicker from '../contacts/ContactPicker'
+import { useLiveVersion } from '../../lib/live'
 
 type DialogProps = { onClose: () => void; onDone: (message: string) => void }
 
@@ -283,13 +284,14 @@ export function AdminMachineDialog({ machine, onClose, onDone }: DialogProps & {
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
+  const liveVersion = useLiveVersion(['machine_types'])
   useEffect(() => {
     supabase
       ?.from('machine_types')
       .select('id, name, code, next_serial_number, archived')
       .order('name')
       .then(({ data }) => setTypes((data as MachineType[]) ?? []))
-  }, [])
+  }, [liveVersion])
 
   async function save() {
     if (!supabase) return

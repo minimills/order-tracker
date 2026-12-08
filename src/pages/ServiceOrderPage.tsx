@@ -32,6 +32,7 @@ import FilesPanel from '../components/files/FilesPanel'
 import { useRecordFiles } from '../lib/files'
 import type { ServiceCallInfo } from '../lib/service'
 import PrintButton from '../components/print/PrintButton'
+import { useLiveReload } from '../lib/live'
 
 type Machine = { id: string; serial_number: string | null; archived: boolean; machine_types: { name: string } | null }
 type Tab = 'log' | 'machines' | 'certificate'
@@ -138,6 +139,7 @@ export default function ServiceOrderPage({ kind = 'order' }: { kind?: 'order' | 
     const err = i.error ?? m.error ?? e.error ?? c.error
     if (err && navigator.onLine) toast.error(friendlyError(err))
   }, [orderId, callId, isCall, subjectCol, subjectId, can])
+  useLiveReload(['order_machines', 'order_service_info', 'service_call_info', 'service_certificates', 'service_entries'], load)
 
   useEffect(() => {
     // load() only sets state after the database answers.

@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { friendlyError } from './format'
 import { usePermissions } from './permissions'
 import { supabase } from './supabase'
 import type { OptionItem, OptionListName } from './types'
+import { refreshLive, useLiveQuery } from './live'
 
 /**
  * Lists where "Create “…”" in the dropdown makes sense (categories and kinds
@@ -32,28 +32,20 @@ const CREATABLE: OptionListName[] = [
  */
 export function useOptionList(listName: OptionListName, keepValue?: string | null) {
   const { can } = usePermissions()
-  const [items, setItems] = useState<OptionItem[]>([])
-  const [loading, setLoading] = useState(true)
-  const [version, setVersion] = useState(0)
-
-  useEffect(() => {
-    if (!supabase) return
-    let cancelled = false
-    supabase
+  // One shared, live copy per list for every dropdown on the screen (TanStack Query via src/lib/live).
+  const q = useLiveQuery(['option_lists', listName], ['option_lists'], async () => {
+    if (!supabase) return [] as OptionItem[]
+    const { data, error } = await supabase
       .from('option_lists')
       .select('id, list_name, value, sort_order, locked, archived')
       .eq('list_name', listName)
       .order('sort_order')
       .order('value')
-      .then(({ data }) => {
-        if (cancelled) return
-        setItems((data as OptionItem[]) ?? [])
-        setLoading(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [listName, version])
+    if (error) throw error
+    return (data as OptionItem[]) ?? []
+  })
+  const items = q.data ?? []
+  const loading = q.isPending
 
   async function create(text: string): Promise<string | undefined> {
     const value = text.trim()
@@ -66,8 +58,7 @@ export function useOptionList(listName: OptionListName, keepValue?: string | nul
       toast.error(friendlyError(error))
       return
     }
-    setItems((list) => [...list, { id: `new-${value}`, list_name: listName, value, sort_order: sort, locked: false, archived: false } as OptionItem])
-    setVersion((v) => v + 1)
+    await refreshLive(['option_lists'])
     toast.success(`"${value}" added to the list.`)
     return value
   }

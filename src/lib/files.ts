@@ -9,6 +9,7 @@
  *   R2, with a progress bar) and 5-minute view links.
  * - The database (table `files`) only holds the details.
  */
+import { onLive } from './live'
 import { useCallback, useEffect, useState } from 'react'
 import { callFunction } from './edgeFunction'
 import { supabase } from './supabase'
@@ -296,6 +297,24 @@ export function useRecordFiles(recordType: string, recordId: string | string[] |
       live = false
     }
   }, [recordType, key, withArchived, tick])
+  // Live: files added or archived by someone else on this record (or these records).
+  useEffect(() => {
+    if (!key) return
+    const ids = new Set(key.split(','))
+    let t: ReturnType<typeof setTimeout> | undefined
+    const stop = onLive(['files'], (changes) => {
+      const mine = changes.some(
+        (c) => c.catchUp || !c.record || (c.record.record_type === recordType && ids.has(String(c.record.record_id))),
+      )
+      if (!mine) return
+      clearTimeout(t)
+      t = setTimeout(() => setTick((n) => n + 1), 300)
+    })
+    return () => {
+      clearTimeout(t)
+      stop()
+    }
+  }, [recordType, key])
   const reload = useCallback(() => setTick((t) => t + 1), [])
   const add = useCallback((f: StoredFile) => setFiles((list) => (list.some((x) => x.id === f.id) ? list : [...list, f])), [])
   return { files, loading, error, reload, add }

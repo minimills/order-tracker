@@ -9,6 +9,7 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { askText } from '../../lib/confirm'
 import SearchSelect from '../../components/SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 const GENERAL = 'general'
 
@@ -41,6 +42,7 @@ export default function ChecklistTemplatesPage() {
     setAll(i.data)
     setLoading(false)
   }, [])
+  useLiveReload(['checklist_template_items', 'machine_types'], load)
 
   useEffect(() => {
     // load() only sets state after the database answers.

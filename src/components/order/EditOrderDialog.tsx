@@ -10,6 +10,7 @@ import { useOptionList } from '../../lib/useOptionList'
 import Can from '../Can'
 import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../form'
 import SearchSelect from '../SearchSelect'
+import { useEditGuard } from '../../lib/live'
 
 type Props = { order: OrderSummaryRow; onClose: () => void; onDone: () => void }
 
@@ -44,6 +45,30 @@ export default function EditOrderDialog({ order, onClose, onDone }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
+  // Someone else saves this order while the window is open: a notice, and a choice before saving over it.
+  const guard = useEditGuard({
+    table: 'orders',
+    id: order.id,
+    loaded: order.id,
+    dirty: true,
+    what: `Order ${order.order_code}`,
+    reload: async () => {
+      if (!supabase) return
+      const { data } = await supabase.from('order_summary').select('*').eq('id', order.id).maybeSingle()
+      const o = data as typeof order | null
+      if (!o) return
+      setExpected(o.expected_ship_date ?? '')
+      setQuote(o.quote_number ?? '')
+      setInvoice(o.invoice_number ?? '')
+      setActual(o.actual_ship_date ?? '')
+      setVoltage(o.voltage)
+      setDelivery(o.delivery_equipment)
+      setFreight(o.freight_type ?? '')
+      setCurrency(o.currency)
+      setTotal(o.order_total === null ? '' : String(o.order_total))
+    },
+  })
+
   // Keep the order's current value in the list even if it has since been archived.
   const voltageOptions = useOptionList('voltage', order.voltage)
   const deliveryOptions = useOptionList('delivery_equipment', order.delivery_equipment)
@@ -53,6 +78,7 @@ export default function EditOrderDialog({ order, onClose, onDone }: Props) {
 
   async function save() {
     if (!supabase) return
+    if (!(await guard.beforeSave())) return
     const changes: Record<string, unknown> = {}
     if (may.expected) changes.expected_ship_date = expected || null
     if (may.actual) changes.actual_ship_date = actual || null

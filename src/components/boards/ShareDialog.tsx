@@ -8,6 +8,7 @@ import { useTargets } from '../../lib/useTargets'
 import { buttonClass, narrowInputClass, Modal, secondaryButtonClass } from '../form'
 import TargetPicker, { type Target } from './TargetPicker'
 import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 /** Share a board with people, groups, departments or everyone. */
 export default function ShareDialog({ board, onClose, onChanged }: { board: Board; onClose: () => void; onChanged: () => void }) {
@@ -21,6 +22,7 @@ export default function ShareDialog({ board, onClose, onChanged }: { board: Boar
     const { data } = await supabase!.from('board_shares').select('*').eq('board_id', board.id).order('created_at')
     setShares((data as Share[]) ?? [])
   }, [board.id])
+  useLiveReload(['board_shares'], load)
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect
     load()

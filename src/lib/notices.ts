@@ -1,3 +1,4 @@
+import { onLive, useLiveReload, useLiveVersion } from './live'
 import { useCallback, useEffect, useState } from 'react'
 import { isHex, shade } from './colour'
 import { showDate, todayISO } from './dates'
@@ -204,6 +205,7 @@ export function useAudienceChoices(withPeople: boolean) {
   const [people, setPeople] = useState<{ email: string; name: string }[]>([])
   const [groups, setGroups] = useState<{ id: string; name: string; archived: boolean }[]>([])
   const [myDepartments, setMyDepartments] = useState<string[]>([])
+  const live = useLiveVersion(['notice_people_choices', 'user_groups', 'user_departments'])
   useEffect(() => {
     if (!supabase) return
     if (withPeople) supabase.rpc('notice_people_choices').then(({ data }) => setPeople((data as typeof people) ?? []))
@@ -221,7 +223,7 @@ export function useAudienceChoices(withPeople: boolean) {
         .eq('user_email', email)
         .then(({ data: rows }) => setMyDepartments(((rows as { department_id: string }[]) ?? []).map((d) => d.department_id)))
     })
-  }, [withPeople])
+  }, [withPeople, live])
   const nameOf = (a: Pick<Audience, 'target_type' | 'target'>) => {
     if (a.target_type === 'user') return people.find((p) => p.email === a.target)?.name ?? a.target
     if (a.target_type === 'group') return groups.find((g) => g.id === a.target)?.name ?? 'Removed group'
@@ -256,7 +258,9 @@ export function useNoticeUnread(enabled: boolean) {
     const timer = window.setInterval(() => void refreshNoticeUnread(), 60_000)
     const onFocus = () => void refreshNoticeUnread()
     window.addEventListener('focus', onFocus)
+    const stopLive = onLive(['notice_unread_count'], () => void refreshNoticeUnread())
     return () => {
+      stopLive()
       unreadListeners = unreadListeners.filter((l) => l !== setN)
       window.clearInterval(timer)
       window.removeEventListener('focus', onFocus)
@@ -286,7 +290,9 @@ export function useUrgentNotices(enabled: boolean) {
     const timer = window.setInterval(() => void refreshUrgentNotices(), 60_000)
     const onFocus = () => void refreshUrgentNotices()
     window.addEventListener('focus', onFocus)
+    const stopLive = onLive(['my_urgent_notices'], () => void refreshUrgentNotices())
     return () => {
+      stopLive()
       urgentListeners = urgentListeners.filter((l) => l !== setList)
       window.clearInterval(timer)
       window.removeEventListener('focus', onFocus)
@@ -326,6 +332,7 @@ export function useUpcomingHolidays(enabled: boolean, limit = 30) {
     setList((data as Holiday[]) ?? [])
     setLoading(false)
   }, [enabled, limit])
+  useLiveReload(['company_holidays'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -379,7 +386,9 @@ export function useClosureAlerts(enabled: boolean) {
     const timer = window.setInterval(() => void refreshClosureAlerts(), 60_000)
     const onFocus = () => void refreshClosureAlerts()
     window.addEventListener('focus', onFocus)
+    const stopLive = onLive(['active_closure_alerts'], () => void refreshClosureAlerts())
     return () => {
+      stopLive()
       closureListeners = closureListeners.filter((l) => l !== setList)
       window.clearInterval(timer)
       window.removeEventListener('focus', onFocus)

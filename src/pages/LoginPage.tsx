@@ -1,3 +1,4 @@
+// @live-exempt the sign-in page (nobody is signed in yet).
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'

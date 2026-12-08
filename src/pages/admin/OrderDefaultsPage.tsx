@@ -1,5 +1,5 @@
 // @permission-scope admin.order_defaults
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import AdminPageHeader from '../../components/admin/AdminPageHeader'
 import { buttonClass, Field, inputClass } from '../../components/form'
@@ -10,15 +10,14 @@ import { CURRENCIES } from '../../lib/types'
 import { loadSetting } from '../../lib/useSchedule'
 import { useOptionList } from '../../lib/useOptionList'
 import SearchSelect from '../../components/SearchSelect'
+import { useLiveForm } from '../../lib/live'
 
 /** What a new order starts with (everything can still be changed on the form). */
 export default function OrderDefaultsPage() {
   const [f, setF] = useState<OrderDefaults>(DEFAULT_ORDER_DEFAULTS)
   const [saving, setSaving] = useState(false)
   const voltage = useOptionList('voltage', f.voltage)
-  useEffect(() => {
-    loadSetting('order_defaults', DEFAULT_ORDER_DEFAULTS).then(setF)
-  }, [])
+  const live = useLiveForm(['app_settings'], f, () => loadSetting('order_defaults', DEFAULT_ORDER_DEFAULTS), setF, 'Order defaults')
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -29,6 +28,7 @@ export default function OrderDefaultsPage() {
     const { error } = await supabase.from('app_settings').upsert({ key: 'order_defaults', value: f })
     setSaving(false)
     if (error) return toast.error(friendlyError(error))
+    live.saved(f)
     toast.success('Order defaults saved.')
   }
 

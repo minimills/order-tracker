@@ -7,14 +7,16 @@
     "dev": "vite",
     "build": "npm run check:perms && npm test && npm run gen:dark && tsc -b && vite build",
     "gen:dark": "node scripts/gen-dark-css.mjs",
+    "gen:live": "node scripts/gen-live-deps.mjs",
     "lint": "oxlint",
     "check:perms": "node --experimental-strip-types --no-warnings scripts/check-permissions.mjs",
     "prepare": "git config core.hooksPath .githooks || true",
     "preview": "vite preview",
-    "test": "node scripts/test-ce-pdf.mjs && node scripts/test-files.mjs && node scripts/test-contacts.mjs && node scripts/test-report-pdf.mjs && node scripts/test-email-signature.mjs && node scripts/test-layout-rules.mjs && node scripts/test-menu-dropdowns-editor.mjs && node scripts/test-profile.mjs && node scripts/test-payment-filters.mjs && node scripts/test-order-status.mjs && node scripts/test-contact-picker.mjs"
+    "test": "node scripts/test-ce-pdf.mjs && node scripts/test-files.mjs && node scripts/test-contacts.mjs && node scripts/test-report-pdf.mjs && node scripts/test-email-signature.mjs && node scripts/test-layout-rules.mjs && node scripts/test-menu-dropdowns-editor.mjs && node scripts/test-profile.mjs && node scripts/test-payment-filters.mjs && node scripts/test-order-status.mjs && node scripts/test-contact-picker.mjs && node scripts/test-live.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
+    "@tanstack/react-query": "^5.108.7",
     "@tiptap/extension-highlight": "^3.33.0",
     "@tiptap/extension-task-item": "^3.33.0",
     "@tiptap/extension-task-list": "^3.33.0",

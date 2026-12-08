@@ -8,6 +8,7 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
 import SearchSelect from '../../components/SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 type Target = { type: 'group' | 'department'; target: string }
 type Choices = { groups: { id: string; name: string }[]; departments: { id: string; name: string }[] }
@@ -20,6 +21,10 @@ export default function CalendarSettingsPage() {
   const [adding, setAdding] = useState<Target>({ type: 'group', target: '' })
   const [busy, setBusy] = useState(false)
 
+  const liveVersion = useLiveVersion(['calendar_settings', 'calendar_share_choices'], {
+    dirty: saved !== '' && JSON.stringify(team) !== saved,
+    what: 'Calendar settings',
+  })
   useEffect(() => {
     if (!supabase) return
     supabase.rpc('calendar_settings').then(({ data, error }) => {
@@ -29,7 +34,7 @@ export default function CalendarSettingsPage() {
       setSaved(JSON.stringify(t))
     })
     supabase.rpc('calendar_share_choices').then(({ data }) => data && setChoices(data as Choices))
-  }, [])
+  }, [liveVersion])
 
   async function save() {
     if (!supabase || !team) return

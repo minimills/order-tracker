@@ -8,6 +8,7 @@ import { askText, confirmAction } from '../../lib/confirm'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import SearchSelect from '../../components/SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type Channel = {
   id: string
@@ -36,6 +37,7 @@ export default function ChatChannelsPage() {
     if (error) return toast.error(friendlyError(error))
     setChannels((data as Channel[] | null) ?? [])
   }, [])
+  useLiveReload(['admin_chat_channels'], load)
 
   const loadMembers = useCallback(async (id: string) => {
     if (!supabase) return

@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js'
 import { useEffect, useState, type ReactNode } from 'react'
 import { AuthContext, type Role } from '../lib/auth'
 import { supabase } from '../lib/supabase'
+import { useLiveVersion } from '../lib/live'
 
 /** Keeps track of who is signed in and whether they are on the allowed list. */
 export default function AuthProvider({ children }: { children: ReactNode }) {
@@ -24,6 +25,8 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const email = session?.user.email ?? null
+  // A role change (Admin → Users) or removed access applies at once.
+  const usersVersion = useLiveVersion(['allowed_users'], { enabled: Boolean(email) })
   useEffect(() => {
     if (!supabase || !email) return
     let cancelled = false
@@ -43,7 +46,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [email])
+  }, [email, usersVersion])
   const checked = email !== null && check?.email === email
   const role = checked ? check.role : null
   const allowed = checked ? role !== null : null

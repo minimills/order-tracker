@@ -1,3 +1,4 @@
+import { onLive } from './live'
 import { useEffect, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { useAuth } from './auth'
@@ -132,7 +133,14 @@ export function usePreferences() {
   const prefs = useSyncExternalStore(subscribe, () => (email && byEmail.get(email)) || fallback)
 
   useEffect(() => {
-    if (email) load(email)
+    if (!email) return
+    load(email)
+    // Changed in another window or by an administrator (start page): follow at once.
+    return onLive(['user_preferences', 'allowed_users'], (changes) => {
+      if (!changes.some((c) => c.catchUp || !c.record || String(c.record.user_email ?? c.record.email ?? '').toLowerCase() === email)) return
+      loading.delete(email)
+      load(email)
+    })
   }, [email])
 
   async function setUnits(units: Units) {

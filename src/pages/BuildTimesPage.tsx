@@ -12,6 +12,7 @@ import { addDays } from '../lib/schedule'
 import { supabase } from '../lib/supabase'
 import PrintButton from '../components/print/PrintButton'
 import SearchSelect from '../components/SearchSelect'
+import { useLiveVersion } from '../lib/live'
 
 type StepRow = {
   id: string
@@ -76,6 +77,7 @@ export default function BuildTimesPage() {
   const [loading, setLoading] = useState(true)
   const today = todayISO()
 
+  const liveVersion = useLiveVersion(['production_step_times', 'production_task_times'])
   useEffect(() => {
     if (!supabase) return
     Promise.all([
@@ -87,7 +89,7 @@ export default function BuildTimesPage() {
       setTasks(t.error ? [] : t.data)
       setLoading(false)
     })
-  }, [])
+  }, [liveVersion])
 
   const set = (key: string, value: string) =>
     setParams(

@@ -17,6 +17,7 @@ import { customerSendProblem } from '../../lib/sender'
 import { isEmptyRichText } from '../../lib/richText'
 import SearchSelect from '../SearchSelect'
 import { mySenderValues } from '../../lib/placeholders'
+import { useLiveVersion } from '../../lib/live'
 
 type Data = {
   order_id: string
@@ -77,6 +78,7 @@ export default function ReminderDialog({ orderId, paymentId, onClose }: { orderI
     void mySenderValues().then(setMine)
   }, [])
 
+  const liveVersion = useLiveVersion(['app_settings', 'current_user_name', 'order_reminders'])
   useEffect(() => {
     if (!supabase) return
     loadEmailTemplates().then(setTpl)
@@ -88,7 +90,7 @@ export default function ReminderDialog({ orderId, paymentId, onClose }: { orderI
       .order('sent_at', { ascending: false })
       .limit(5)
       .then(({ data: rows }) => setSent((rows as Sent[] | null) ?? []))
-  }, [orderId])
+  }, [orderId, liveVersion])
 
   useEffect(() => {
     if (!supabase) return

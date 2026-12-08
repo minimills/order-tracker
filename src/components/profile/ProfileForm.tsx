@@ -1,3 +1,4 @@
+// @live-exempt a profile form; user_profiles has no read policy (phones are private), so it is not published.
 // @permission-scope settings.profile, admin.users
 /* Drawn inside <Can permission="settings.profile"> (Settings → My Profile) and on Admin → Users (Profile). */
 import { useEffect, useRef, useState, type FormEvent } from 'react'

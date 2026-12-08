@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { showDate } from '../../lib/dates'
 import { supabase } from '../../lib/supabase'
+import { useLiveVersion } from '../../lib/live'
 
 type Change = { id: string; old_date: string | null; new_date: string | null; changed_by_name: string | null; changed_at: string; reason: string | null }
 const when = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -10,6 +11,7 @@ const when = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', mon
 export default function ShipDateHistory({ orderId, revisions, original }: { orderId: string; revisions: number; original: string | null }) {
   const [open, setOpen] = useState(false)
   const [rows, setRows] = useState<Change[] | null>(null)
+  const liveVersion = useLiveVersion(['ship_date_changes'])
   useEffect(() => {
     if (!open || rows || !supabase) return
     supabase
@@ -18,7 +20,7 @@ export default function ShipDateHistory({ orderId, revisions, original }: { orde
       .eq('order_id', orderId)
       .order('changed_at')
       .then(({ data }) => setRows((data as Change[]) ?? []))
-  }, [open, rows, orderId])
+  }, [open, rows, orderId, liveVersion])
   if (!revisions) return null
   return (
     <div className="mt-1 text-xs">

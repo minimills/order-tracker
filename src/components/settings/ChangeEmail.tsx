@@ -7,6 +7,7 @@ import { showDate } from '../../lib/dates'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { buttonClass, inputClass, secondaryButtonClass } from '../form'
+import { useLiveReload } from '../../lib/live'
 
 type Pending = { new_email: string; requested_at: string }
 
@@ -27,6 +28,7 @@ export default function ChangeEmail() {
     const { data } = await supabase.from('email_change_requests').select('new_email, requested_at').eq('old_email', me).eq('status', 'pending').order('requested_at', { ascending: false }).limit(1)
     setPending(((data as Pending[] | null) ?? [])[0] ?? null)
   }, [me])
+  useLiveReload(['email_change_requests'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

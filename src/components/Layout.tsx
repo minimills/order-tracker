@@ -1,3 +1,4 @@
+import LiveIndicator from './live/LiveIndicator'
 import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
@@ -333,6 +334,7 @@ export default function Layout() {
           )}
           <span className="truncate font-semibold md:hidden">Belfast Mini Mills</span>
           <div className="ml-auto flex items-center gap-2">
+            {isSupabaseConfigured && <LiveIndicator />}
             {isSupabaseConfigured && can('timers') && <TimerBar />}
             {isSupabaseConfigured && can('notifications.bell') && <NotificationsBell />}
             {isSupabaseConfigured && can('alerts.bell') && <AlertsBell />}

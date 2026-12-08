@@ -7,6 +7,7 @@ import { notificationPermission, readStorage, writeStorage } from '../lib/browse
 import { usePreferences } from '../lib/preferences'
 import { supabase } from '../lib/supabase'
 import Icon from './Icon'
+import { useLiveReload } from '../lib/live'
 
 type Note = {
   id: string
@@ -74,6 +75,7 @@ export default function NotificationsBell() {
       }
     }
   }, [desktopNotifications, session, navigate])
+  useLiveReload(['board_due_notifications', 'in_quiet_hours', 'notifications'], load)
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect

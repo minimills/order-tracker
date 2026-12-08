@@ -30,6 +30,7 @@ import { supabase } from '../lib/supabase'
 import { ACTION } from '../lib/wording'
 import PrintButton from '../components/print/PrintButton'
 import SearchSelect from '../components/SearchSelect'
+import { useEditGuard, useLiveVersion } from '../lib/live'
 
 type Form = {
   order_id: string
@@ -89,6 +90,8 @@ export default function FreightBreakdownPage() {
   const [orders, setOrders] = useState<OrderChoice[]>([])
   const [f, setF] = useState<Form | null>(null)
   const [saved, setSaved] = useState<Breakdown | null>(null)
+  // Bumped to load the saved breakdown again ("Use Their Version").
+  const [reloadKey, setReloadKey] = useState(0)
   const [orderCode, setOrderCode] = useState<string | null>(null)
   const [filled, setFilled] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
@@ -175,9 +178,27 @@ export default function FreightBreakdownPage() {
     return () => {
       off = true
     }
-    // Loads once per breakdown.
+    // Loads once per breakdown (and again when the person chooses someone else's version).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id])
+  }, [id, reloadKey])
+  // The lists to choose from follow changes by others at once.
+  const choicesVersion = useLiveVersion(['freight_agents', 'order_summary'])
+  useEffect(() => {
+    if (!choicesVersion) return
+    loadAgents().then(setAgents)
+    fetchAll<OrderChoice>(() => supabase!.from('order_summary').select('id, order_code, customer_name').eq('archived', false).order('order_number', { ascending: false })).then((r) =>
+      setOrders(r.data),
+    )
+  }, [choicesVersion])
+  // Someone else saves this breakdown while it is open here: a notice, and a choice before saving over it.
+  const guard = useEditGuard({
+    table: 'freight_breakdowns',
+    id: id ?? null,
+    loaded: saved?.updated_at ?? saved?.id,
+    dirty: true,
+    what: 'Cost breakdown',
+    reload: () => setReloadKey((k) => k + 1),
+  })
 
   const agent = agents.find((a) => a.id === f?.agent_id) ?? null
   const invoice = f ? evaluateExpression(f.invoice_total) : 0
@@ -246,6 +267,7 @@ export default function FreightBreakdownPage() {
 
   async function save() {
     if (!supabase) return
+    if (id && !(await guard.beforeSave())) return
     if (invoice === null) return toast.error('The invoice total is not a valid amount or sum. Use numbers with + − × ÷ only, for example 12000+850.')
     if (f!.currency === 'USD' && fx <= 0) return toast.error('Enter the exchange rate (USD to CAD).')
     setBusy(true)

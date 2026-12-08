@@ -9,6 +9,7 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { askText } from '../../lib/confirm'
 import SearchSelect from '../../components/SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 const BUILD_STEPS = [
   { step: 'fabrication', label: 'Fabrication' },
@@ -61,6 +62,7 @@ export default function BuildChecklistsPage() {
     setAll(i.data)
     setLoading(false)
   }, [])
+  useLiveReload(['build_checklist_items', 'machine_types'], load)
 
   useEffect(() => {
     // load() only sets state after the database answers.

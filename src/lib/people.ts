@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
+import { onLive } from './live'
 
 /**
  * Everyone with a login, as their profile shows them (0068
@@ -50,13 +51,30 @@ export async function refreshPeople() {
 }
 
 /** email (lower case) → person. Empty until loaded; redraws when it arrives or changes. */
+// Live: names, departments and photos (a new photo is a new file) changed by anyone.
+let stopLive: (() => void) | null = null
+let liveTimer: ReturnType<typeof setTimeout> | undefined
+function startLive() {
+  if (stopLive) return
+  stopLive = onLive(['people_directory', 'files'], (changes) => {
+    if (!changes.some((c) => c.table !== 'files' || c.catchUp || c.record?.record_type === 'profile' || c.type === 'UPDATE')) return
+    clearTimeout(liveTimer)
+    liveTimer = setTimeout(() => void refreshPeople(), 500)
+  })
+}
+
 export function usePeople(): Map<string, Person> {
   const [map, setMap] = useState<Map<string, Person>>(() => cache ?? new Map())
   useEffect(() => {
     listeners.add(setMap)
+    startLive()
     void ensure().then(setMap)
     return () => {
       listeners.delete(setMap)
+      if (!listeners.size && stopLive) {
+        stopLive()
+        stopLive = null
+      }
     }
   }, [])
   return map

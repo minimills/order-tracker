@@ -21,6 +21,7 @@ import PrintButton from '../components/print/PrintButton'
 import { AddMachineDialog, BuyBackDialog, ChangeOwnerDialog, StartRefurbDialog, StockDialog } from '../components/machines/MachineDialogs'
 import ImportMachinesDialog from '../components/machines/ImportMachinesDialog'
 import SearchSelect from '../components/SearchSelect'
+import { liveNewClass, useLiveReload } from '../lib/live'
 
 type Owner = {
   customer_id: string | null
@@ -142,6 +143,7 @@ export default function MachinePage() {
     if (e) return setError(friendlyError(e))
     setM(data as Details)
   }, [id])
+  useLiveReload(['machine_details'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -362,7 +364,7 @@ export default function MachinePage() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {shown.map((r) => (
-                      <tr key={r.machine_id} className="cursor-pointer hover:bg-slate-50" onClick={() => navigate(`/machines/${r.machine_id}`)}>
+                      <tr key={r.machine_id} className={`cursor-pointer hover:bg-slate-50 ${liveNewClass('order_machines', r.machine_id)}`} onClick={() => navigate(`/machines/${r.machine_id}`)}>
                         <td className="px-3 py-2 whitespace-nowrap">
                           {r.serial ? <SerialNumber serial={r.serial} className="font-semibold" /> : <span className="text-slate-500">No serial yet</span>}
                           {r.old_serials && <div className="text-xs text-slate-500">was {r.old_serials}</div>}

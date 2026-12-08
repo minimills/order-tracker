@@ -9,6 +9,7 @@ import { supabase } from '../../lib/supabase'
 import { hfxTime, type TimesheetRules } from '../../lib/timers'
 import { ACTION } from '../../lib/wording'
 import SearchSelect from '../../components/SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 const card = 'space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-sm'
 type PersonRule = {
@@ -51,6 +52,10 @@ export default function TimesheetRulesPage() {
     setChoices((c.data as Person[] | null) ?? [])
     setStatus((s.data as Status | null) ?? null)
   }, [])
+  useLiveReload(['people_choices', 'timekeeping_schedule_status', 'timer_rule_people', 'timesheet_rules'], load, {
+    dirty: saved !== '' && JSON.stringify(rules) !== saved,
+    what: 'Timesheet rules',
+  })
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

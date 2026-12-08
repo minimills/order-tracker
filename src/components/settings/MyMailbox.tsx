@@ -1,3 +1,4 @@
+// @live-exempt own mailbox settings; user_mailboxes holds secrets and is not published.
 // @permission-scope settings.mailbox
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'

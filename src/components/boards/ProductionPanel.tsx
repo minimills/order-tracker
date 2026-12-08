@@ -10,6 +10,7 @@ import { useDepartments } from '../../lib/useDepartments'
 import Can from '../Can'
 import SerialNumber from '../SerialNumber'
 import { buttonClass, secondaryButtonClass } from '../form'
+import { useLiveVersion } from '../../lib/live'
 
 /**
  * Production details on a machine or leftover card: the machine, the order,
@@ -25,6 +26,7 @@ export default function ProductionPanel({ card, data, onOpenCard }: { card: Card
   const machineCard = card.card_kind === 'leftover' ? data.cards.find((c) => c.id === card.leftover_of) : null
   const leftovers = card.card_kind === 'machine' ? data.cards.filter((c) => c.leftover_of === card.id) : []
 
+  const liveVersion = useLiveVersion(['board_card_stage_times'])
   useEffect(() => {
     if (!supabase || card.card_kind !== 'machine') return
     supabase
@@ -33,7 +35,7 @@ export default function ProductionPanel({ card, data, onOpenCard }: { card: Card
       .eq('card_id', card.id)
       .order('entered_at')
       .then(({ data: rows }) => setTimes((rows as StageTime[]) ?? []))
-  }, [card.id, card.card_kind, card.stage_id, card.started_at, card.finished_at])
+  }, [card.id, card.card_kind, card.stage_id, card.started_at, card.finished_at, liveVersion])
 
   return (
     <section className="rounded-md border border-teal-200 bg-teal-50/50 p-3 text-sm">

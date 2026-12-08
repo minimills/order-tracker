@@ -38,7 +38,7 @@ export default function ConfirmHost() {
           answer(true)
         }}
       >
-        <h2 className="text-lg font-semibold">Please Confirm</h2>
+        <h2 className="text-lg font-semibold">{ask.title ?? 'Please Confirm'}</h2>
         <p className="mt-3 text-sm whitespace-pre-line text-slate-700">{ask.message}</p>
         {ask.input && (
           <input
@@ -49,18 +49,39 @@ export default function ConfirmHost() {
             onChange={(e) => setText(e.target.value)}
           />
         )}
-        <div className="mt-6 flex justify-end gap-3">
+        <div className="mt-6 flex flex-wrap justify-end gap-3">
           <button type="button" className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50" onClick={() => answer(false)}>
             {ACTION.cancel}
           </button>
-          <button
-            type="submit"
-            autoFocus={!ask.input}
-            disabled={Boolean(ask.input) && !text.trim()}
-            className={`rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50 ${ask.danger ? 'bg-red-700 hover:bg-red-800' : 'bg-slate-900 hover:bg-slate-700'}`}
-          >
-            {ask.confirmLabel}
-          </button>
+          {ask.choices ? (
+            ask.choices.map((c) => (
+              <button
+                key={c.value}
+                type="button"
+                autoFocus={c.primary}
+                onClick={() => {
+                  ask.resolve(c.value)
+                  setAsk(null)
+                }}
+                className={
+                  c.primary
+                    ? 'rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700'
+                    : 'rounded-md border border-slate-300 bg-white px-3 py-2 text-sm hover:bg-slate-50'
+                }
+              >
+                {c.label}
+              </button>
+            ))
+          ) : (
+            <button
+              type="submit"
+              autoFocus={!ask.input}
+              disabled={Boolean(ask.input) && !text.trim()}
+              className={`rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50 ${ask.danger ? 'bg-red-700 hover:bg-red-800' : 'bg-slate-900 hover:bg-slate-700'}`}
+            >
+              {ask.confirmLabel}
+            </button>
+          )}
         </div>
       </form>
     </div>

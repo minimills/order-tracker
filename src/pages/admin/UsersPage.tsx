@@ -25,6 +25,7 @@ import { useEmployees } from '../../lib/timesheets'
 import SearchSelect from '../../components/SearchSelect'
 import Avatar from '../../components/Avatar'
 import ProfileForm from '../../components/profile/ProfileForm'
+import { useLiveReload } from '../../lib/live'
 
 type User = { email: string; name: string | null; role: Role; created_at: string }
 
@@ -98,6 +99,7 @@ export default function UsersPage() {
     }
     setLoading(false)
   }, [isAdmin])
+  useLiveReload(['allowed_users', 'app_settings', 'permission_templates', 'user_departments', 'user_permissions', 'user_preferences'], load)
 
   async function markReviewed(keys: string[]) {
     if (!supabase) return

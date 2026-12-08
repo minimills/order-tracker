@@ -9,6 +9,7 @@ import { HOLIDAY_KIND, holidayApiUrl, rangeText, showDateTime, type Holiday } fr
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
 import SearchSelect from '../../components/SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type Settings = { province?: string; last_import_at?: string; last_import_count?: number; last_error?: string | null }
 type Status = { scheduled: boolean; pg_cron: boolean; pg_net: boolean }
@@ -45,6 +46,7 @@ export default function HolidaysPage() {
     setSettings((s.data?.value as Settings) ?? {})
     setStatus((st.data as Status) ?? null)
   }, [])
+  useLiveReload(['app_settings', 'company_holidays', 'holiday_schedule_status'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

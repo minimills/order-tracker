@@ -7,6 +7,7 @@ import { showDate, todayISO } from '../lib/dates'
 import { formatMoney } from '../lib/format'
 import { handlingText, type Breakdown } from '../lib/freight'
 import { supabase } from '../lib/supabase'
+import { useLiveVersion } from '../lib/live'
 
 /** A saved shipment cost breakdown on one page with the letterhead, for printing or "Save as PDF". Nothing is stored. */
 export default function FreightBreakdownPrintPage() {
@@ -16,6 +17,7 @@ export default function FreightBreakdownPrintPage() {
   const [orderCode, setOrderCode] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const liveVersion = useLiveVersion(['freight_breakdowns', 'order_summary'])
   useEffect(() => {
     if (!supabase || !id) return
     supabase
@@ -31,7 +33,7 @@ export default function FreightBreakdownPrintPage() {
           setOrderCode((o?.order_code as string | undefined) ?? null)
         }
       })
-  }, [id])
+  }, [id, liveVersion])
 
   const money = (n: number) => formatMoney(Number(n), b?.currency ?? 'CAD')
   const details: [string, string | null | undefined][] = b

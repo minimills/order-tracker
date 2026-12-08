@@ -10,6 +10,7 @@ import { useAlerts } from '../../lib/alerts'
 import { fetchAll } from '../../lib/fetchAll'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
+import { useLiveReload } from '../../lib/live'
 
 type Row = { id: string; order_code: string; board_position: number; stage: string; customer_name: string; machines_list: string | null }
 type Diff = { positions: PositionChange[]; serials: SerialChange[] }
@@ -34,6 +35,8 @@ export default function BoardAdminPage() {
     setRows(data)
     setDrafts({})
   }, [])
+  // Typed queue places are never replaced: changes by others wait (with a notice) until they are saved or cleared.
+  useLiveReload(['order_summary'], load, { dirty: Object.values(drafts).some((v) => v.trim() !== ''), what: 'Shop queue' })
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

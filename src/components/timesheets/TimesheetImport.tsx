@@ -25,6 +25,7 @@ import {
 } from '../../lib/timesheetImport'
 import { showHours, usePayrollSettings, type Employee } from '../../lib/timesheets'
 import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type SavedLayout = { id: string; name: string; config: LayoutConfig }
 type ImportRun = { id: string; file_name: string | null; layout_name: string | null; rows_saved: number; rows_skipped: number; needs_review: number; imported_by_name: string | null; imported_at: string }
@@ -60,6 +61,7 @@ export default function TimesheetImport({ employees, reloadEmployees }: { employ
     setLayouts((l.data as SavedLayout[]) ?? [])
     setRuns((r.data as ImportRun[]) ?? [])
   }, [])
+  useLiveReload(['timesheet_import_layouts', 'timesheet_imports'], loadMeta)
   useEffect(() => {
     // loadMeta() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

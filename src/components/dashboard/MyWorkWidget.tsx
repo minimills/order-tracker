@@ -1,6 +1,7 @@
 // @permission-scope dashboard.widget.my_work
 /* Drawn only inside a widget frame that checked dashboard.widget.my_work (and boards). The timer buttons need boards.card.timing (edit) and edit access to the board; the database checks both again. */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLiveReload } from '../../lib/live'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import Can from '../Can'
@@ -145,7 +146,6 @@ export default function MyWorkWidget({ widget, data, print }: { widget: Widget; 
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [, setTick] = useState(0)
-  const timer = useRef<number | undefined>(undefined)
 
   const reload = useCallback(async () => {
     if (!supabase || !me) return
@@ -163,24 +163,16 @@ export default function MyWorkWidget({ widget, data, print }: { widget: Widget; 
     reload()
   }, [reload])
 
-  // Live: any change to cards, tasks, pauses or assignments reloads this widget within a second.
+  // Live: any change to cards, tasks, pauses or assignments reloads this widget within a second (shared connection).
+  useLiveReload(LIVE, reload, { enabled: !print, delay: 700 })
   useEffect(() => {
-    if (!supabase || print) return
-    const bump = () => {
-      window.clearTimeout(timer.current)
-      timer.current = window.setTimeout(reload, 700)
-    }
-    let ch = supabase.channel(`my-work-${widget.id}-${Math.random().toString(36).slice(2)}`)
-    for (const t of LIVE) ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, bump)
-    ch.subscribe()
+    if (print) return
     // Running timers count up on the screen.
     const every = window.setInterval(() => setTick((n) => n + 1), 30000)
     return () => {
-      window.clearTimeout(timer.current)
       window.clearInterval(every)
-      supabase?.removeChannel(ch)
     }
-  }, [reload, widget.id, print])
+  }, [print])
 
   if (failed) return <p className="py-3 text-sm text-slate-500">This could not be loaded. It will try again at the next refresh.</p>
   if (!work) return <p className="py-3 text-sm text-slate-500">Loading…</p>

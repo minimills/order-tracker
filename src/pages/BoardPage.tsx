@@ -26,6 +26,7 @@ import ReopenBoardDialog from '../components/boards/ReopenBoardDialog'
 import { boardNumberText, type Stage } from '../lib/boards'
 import { showDate } from '../lib/dates'
 import SearchSelect from '../components/SearchSelect'
+import { useLiveReload } from '../lib/live'
 
 type Drop = { stageId: string; cardId: string | null; place: 'before' | 'after' }
 type Dialog = 'share' | 'notify' | 'settings' | 'template' | 'reopen' | null
@@ -88,6 +89,7 @@ export default function BoardPage() {
       setError(friendlyError(e as Error))
     }
   }, [id, seesComments, seesLinks, seesTiming])
+  useLiveReload(['board_card_assignees', 'board_card_labels', 'board_cards', 'board_checklist_items', 'board_checklists', 'board_comments', 'board_labels', 'board_level', 'board_people', 'board_stages', 'board_time_pauses', 'boards', 'customer_list', 'order_machine_status', 'order_summary', 'service_call_info'], load)
 
   useEffect(() => {
     // load() only sets state after the database answers.
