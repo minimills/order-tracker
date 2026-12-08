@@ -10,6 +10,7 @@ import { useDepartments } from '../../lib/useDepartments'
 import { useTsPeople } from '../../lib/timesheets'
 import { confirmAction } from '../../lib/confirm'
 import SearchSelect from '../../components/SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 const small = 'rounded border border-slate-300 bg-white px-2 py-1 text-xs hover:bg-slate-50 disabled:opacity-40'
 
@@ -22,6 +23,7 @@ export default function DepartmentsPage() {
   const [showArchived, setShowArchived] = useState(false)
   const people = useTsPeople()
 
+  const liveVersion = useLiveVersion(['user_departments'])
   useEffect(() => {
     supabase
       ?.from('user_departments')
@@ -31,7 +33,7 @@ export default function DepartmentsPage() {
         for (const r of (data as { department_id: string }[]) ?? []) c[r.department_id] = (c[r.department_id] ?? 0) + 1
         setCounts(c)
       })
-  }, [departments])
+  }, [departments, liveVersion])
 
   const active = departments.filter((d) => !d.archived)
   const shown = showArchived ? departments : active

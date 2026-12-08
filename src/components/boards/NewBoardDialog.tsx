@@ -1,3 +1,4 @@
+// @live-exempt a short Create Board window; templates are read when it opens.
 // @permission-scope boards.create
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'

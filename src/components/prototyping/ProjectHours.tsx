@@ -23,6 +23,7 @@ import { hoursText, LEVEL, loadHours, sumHours, totalsBy, type HoursRow, type My
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
 import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 export default function ProjectHours({ project, level, team, tasks }: { project: Project; level: number; team: TeamMember[]; tasks: MyProject['tasks'] }) {
   const { session } = useAuth()
@@ -42,6 +43,7 @@ export default function ProjectHours({ project, level, team, tasks }: { project:
   }
 
   const load = useCallback(async () => setRows(await loadHours(project.id, from, to, person || null)), [project.id, from, to, person])
+  useLiveReload(['proto_hours'], load)
   useEffect(() => {
     load()
   }, [load])

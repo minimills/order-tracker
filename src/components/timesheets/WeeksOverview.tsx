@@ -14,6 +14,7 @@ import { confirmAction } from '../../lib/confirm'
 import Can from '../Can'
 import FillEveryoneDialog from './FillEveryoneDialog'
 import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 const th = 'px-2 py-1.5 text-left font-medium'
 const td = 'px-2 py-1.5'
@@ -34,11 +35,12 @@ export default function WeeksOverview() {
   const [version, setVersion] = useState(0)
   const [filling, setFilling] = useState(false)
 
+  const liveVersion = useLiveVersion(['timesheet_week_rows'])
   useEffect(() => {
     loadWeekRows(ws, ws)
       .then(setRows)
       .catch((e) => toast.error(friendlyError(e)))
-  }, [ws, version])
+  }, [ws, version, liveVersion])
 
   const byEmp = new Map(rows.map((r) => [r.employee_id, r]))
   const managed = new Set(departments.filter((d) => !d.archived && !!me && (d.managers ?? []).includes(me)).map((d) => d.id))

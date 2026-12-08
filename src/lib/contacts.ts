@@ -3,6 +3,7 @@
  * secure view `contact_list` (emails, phones and addresses only with
  * "customer.contact"), written through save_contact / archive_contact.
  */
+import { useLiveVersion } from './live'
 import { useCallback, useEffect, useState } from 'react'
 import { fetchAll } from './fetchAll'
 import { supabase } from './supabase'
@@ -74,6 +75,7 @@ export type Tag = { value: string; colour: string | null; archived: boolean }
 export function useContactTags() {
   const [tags, setTags] = useState<Tag[]>([])
   const [tick, setTick] = useState(0)
+  const liveVersion = useLiveVersion(['option_lists'])
   useEffect(() => {
     if (!supabase) return
     let live = true
@@ -87,7 +89,7 @@ export function useContactTags() {
     return () => {
       live = false
     }
-  }, [tick])
+  }, [tick, liveVersion])
   const reload = useCallback(() => setTick((t) => t + 1), [])
   return { tags, reload }
 }

@@ -1,3 +1,4 @@
+// @live-exempt an edit window for one phone calendar event; the calendar page behind it reloads live.
 // @permission-scope service.calendar
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'

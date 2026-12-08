@@ -31,6 +31,7 @@ import { supabase } from '../lib/supabase'
 import { useOptionList } from '../lib/useOptionList'
 import PrintButton from '../components/print/PrintButton'
 import SearchSelect from '../components/SearchSelect'
+import { isLiveReload, useLiveReload } from '../lib/live'
 
 const EMPTY: BoardData = { notices: [], audience: [], reads: [], reactions: [], comments: [] }
 
@@ -74,13 +75,14 @@ export default function NoticeBoardPage() {
     }
     setLoading(false)
   }, [tab, can])
+  useLiveReload(['notice_audience', 'notice_comments', 'notice_reactions', 'notice_reads', 'notices'], load)
 
   // Scheduled notices and reminders are also sent by the database every minute;
   // opening the board sends any that are due straight away.
   useEffect(() => {
     if (view !== 'team') return
     // oxlint-disable-next-line react/set-state-in-effect
-    setLoading(true)
+    if (!isLiveReload()) setLoading(true)
     void (supabase?.rpc('notice_board_tick') ?? Promise.resolve()).then(() => load())
   }, [view, load])
 

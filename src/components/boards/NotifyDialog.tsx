@@ -9,6 +9,7 @@ import Can from '../Can'
 import { buttonClass, narrowInputClass, Modal, secondaryButtonClass } from '../form'
 import TargetPicker, { type Target } from './TargetPicker'
 import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 /** Which events on this board notify whom (shown in the bell; email later). */
 export default function NotifyDialog({ board, stages, onClose }: { board: Board; stages: Stage[]; onClose: () => void }) {
@@ -23,6 +24,7 @@ export default function NotifyDialog({ board, stages, onClose }: { board: Board;
     const { data } = await supabase!.from('board_notify_rules').select('*').eq('board_id', board.id).order('created_at')
     setRules((data as NotifyRule[]) ?? [])
   }, [board.id])
+  useLiveReload(['board_notify_rules'], load)
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect
     load()

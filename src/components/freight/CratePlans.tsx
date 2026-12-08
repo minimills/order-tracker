@@ -14,6 +14,7 @@ import { supabase } from '../../lib/supabase'
 import { showNumber } from '../../lib/units'
 import { ACTION, MESSAGE } from '../../lib/wording'
 import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type TemplateRow = Pick<PlanTemplate, 'id' | 'machine_type_id' | 'name' | 'planned_sheets' | 'planned_hours' | 'updated_at' | 'archived'> & {
   cut_list: unknown[]
@@ -52,6 +53,7 @@ export default function CratePlans() {
     setPlans(p.data)
     setTemplates((t.data as unknown as TemplateRow[] | null) ?? [])
   }, [])
+  useLiveReload(['crate_plan_list', 'crate_plan_templates'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

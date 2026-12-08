@@ -10,6 +10,7 @@ import { supabase } from '../../lib/supabase'
 import { useDepartments } from '../../lib/useDepartments'
 import { loadSetting } from '../../lib/useSchedule'
 import SearchSelect from '../../components/SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type TemplateStage = { id: string; name: string; step: string; department_id: string | null; sort_order: number; archived: boolean }
 type Settings = { office_department_id: string | null; colour: string; share_level: 'view' | 'edit' | 'manage' }
@@ -49,6 +50,7 @@ export default function ProductionPage() {
     if (error) toast.error(friendlyError(error))
     setStages((data as TemplateStage[]) ?? [])
   }, [])
+  useLiveReload(['production_stage_template'], load)
 
   useEffect(() => {
     // load() only sets state after the database answers.

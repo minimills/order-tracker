@@ -30,6 +30,7 @@ import {
   type CompanyInfo,
 } from '../lib/service'
 import { supabase } from '../lib/supabase'
+import { useLiveReload } from '../lib/live'
 
 type Editable = Pick<Certificate, 'title' | 'part1' | 'part2' | 'machines' | 'start_date' | 'end_date' | 'site_address' | 'tech_name'>
 type Send = { id: string; to_emails: string[]; cc_emails?: string[] | null; bcc_emails?: string[] | null; subject?: string | null; status: 'sent' | 'failed'; error: string | null; sent_by: string | null; sent_at: string }
@@ -92,6 +93,11 @@ export default function CertificatePage() {
     setSends((s.data as Send[] | null) ?? [])
     setSigs({ tech, customer })
   }, [id])
+  // Text being edited here is never replaced by a change made elsewhere (a notice instead).
+  useLiveReload(['certificate_sends', 'service_certificates', 'files'], load, {
+    dirty: !!cert && !!edit && JSON.stringify(edit) !== JSON.stringify(pick(cert)),
+    what: 'Certificate',
+  })
 
   useEffect(() => {
     // load() only sets state after the database answers.

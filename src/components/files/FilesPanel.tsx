@@ -1,3 +1,4 @@
+// @live-exempt the files come from useRecordFiles (src/lib/files.ts), which reloads live; this only signs view links.
 /**
  * THE photo and file box, used everywhere files are allowed (see CLAUDE.md →
  * FILE AND PHOTO STORAGE): drag and drop, Take Photo on a phone, several files

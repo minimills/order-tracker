@@ -12,6 +12,7 @@ import { supabase } from '../../lib/supabase'
 import { fileLinks } from '../../lib/files'
 import { ACTION } from '../../lib/wording'
 import type { TrackingView } from '../../lib/customerTracking'
+import { useLiveVersion } from '../../lib/live'
 
 const long = (iso: string | null) => (iso ? showDate(iso, 'MMMM d, yyyy') : '')
 
@@ -20,6 +21,7 @@ export default function TrackingPreviewDialog({ orderId, onClose }: { orderId: s
   const [problem, setProblem] = useState<string | null>(null)
   const [links, setLinks] = useState<Record<string, string>>({})
 
+  const liveVersion = useLiveVersion(['tracking_preview'])
   useEffect(() => {
     supabase?.rpc('tracking_preview', { p_order: orderId }).then(async ({ data, error }) => {
       if (error) return setProblem(friendlyError(error))
@@ -28,7 +30,7 @@ export default function TrackingPreviewDialog({ orderId, onClose }: { orderId: s
       const ids = v.updates.map((u) => u.file_id).filter((x): x is string => Boolean(x))
       if (ids.length) setLinks(await fileLinks(ids).catch(() => ({})))
     })
-  }, [orderId])
+  }, [orderId, liveVersion])
 
   return (
     <Modal

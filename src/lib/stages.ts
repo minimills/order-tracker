@@ -1,3 +1,4 @@
+import { onLive } from './live'
 import { useEffect, useSyncExternalStore } from 'react'
 import { supabase } from './supabase'
 import { STAGES, type Stage } from './types'
@@ -66,10 +67,19 @@ export function stageLabel(stage: string | null | undefined) {
 }
 
 /** Re-renders when the names change. Returns stageLabel. */
+let liveStarted = false
 export function useStageLabels() {
   useSyncExternalStore(subscribe, () => labels)
   useEffect(() => {
     loadStageLabels()
+    // Renamed in Admin → Stage names by anyone: every screen follows at once.
+    if (liveStarted) return
+    liveStarted = true
+    onLive(['app_settings'], (changes) => {
+      if (!changes.some((c) => c.catchUp || !c.record || c.record.key === 'stage_labels')) return
+      loading = false
+      void loadStageLabels()
+    })
   }, [])
   return stageLabel
 }

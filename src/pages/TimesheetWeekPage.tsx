@@ -29,6 +29,7 @@ import {
 import { ACTION } from '../lib/wording'
 import PrintButton from '../components/print/PrintButton'
 import SearchSelect from '../components/SearchSelect'
+import { useLiveReload } from '../lib/live'
 
 type Draft = {
   key: string
@@ -132,6 +133,11 @@ export default function TimesheetWeekPage() {
     } else setEvents([])
     setBalances(await loadBalances(id, Number(ws.slice(0, 4))))
   }, [id, ws])
+  // Hours being typed are never replaced by a change made elsewhere (a notice instead).
+  useLiveReload(['banked_hours', 'employee_balances', 'employees', 'time_entries', 'timesheet_weeks', 'timesheet_week_events', 'timesheet_week_rows'], load, {
+    dirty: JSON.stringify(drafts) !== loadedJson,
+    what: 'Timesheet week',
+  })
 
   useEffect(() => {
     // load() only sets state after the database answers.

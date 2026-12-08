@@ -10,6 +10,7 @@ import { serviceDates, type ServiceInfo } from '../../lib/service'
 import { supabase } from '../../lib/supabase'
 import TrainingDoneButton from './TrainingDoneButton'
 import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 const FIELD_KEYS = ['order.field.training_needed', 'order.field.training_days', 'order.field.travel_days', 'order.field.technician', 'order.field.service_dates']
 
@@ -36,6 +37,7 @@ export default function OrderServiceSection({ orderId }: { orderId: string }) {
     const { data } = await supabase.from('order_service_info').select('*').eq('order_id', orderId).maybeSingle()
     setInfo((data as ServiceInfo | null) ?? null)
   }, [orderId])
+  useLiveReload(['order_service_info'], load)
 
   useEffect(() => {
     // load() only sets state after the database answers.

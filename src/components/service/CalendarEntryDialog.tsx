@@ -13,6 +13,7 @@ import { supabase } from '../../lib/supabase'
 import ContactPicker from '../contacts/ContactPicker'
 import { contactLabel } from '../../lib/contactPicker'
 import SearchSelect from '../SearchSelect'
+import { useEditGuard, useLiveVersion } from '../../lib/live'
 
 export type EntryKind = 'onsite' | 'travel' | 'training' | 'other'
 export type Share = { type: 'user' | 'group' | 'department'; target: string; name?: string }
@@ -107,6 +108,7 @@ export default function CalendarEntryDialog({
         : `Department: ${choices.departments.find((d) => d.id === x.target)?.name ?? ''}`) ??
     x.target
 
+  const liveVersion = useLiveVersion(['calendar_settings', 'calendar_share_choices', 'order_service_info'])
   useEffect(() => {
     if (!supabase) return
     supabase.rpc('calendar_share_choices').then(({ data }) => data && setChoices(data as Choices))
@@ -129,7 +131,7 @@ export default function CalendarEntryDialog({
             ),
           ),
         )
-  }, [service])
+  }, [service, liveVersion])
 
   /** Changing the kind of a new entry: service kinds are shared with the team, others start private. */
   function setKind(k: EntryKind) {
@@ -139,10 +141,15 @@ export default function CalendarEntryDialog({
     } else setF({ ...f, kind: k })
   }
 
+  // Someone else saves this while the window is open: a notice, and a choice before saving over it
+  // ("Use Their Version" closes the window; the page behind it already shows their version).
+  const guard = useEditGuard({ table: 'tech_calendar_entries', id: entry?.id, loaded: entry?.id, dirty: true, what: undefined, reload: onClose })
+
   async function save() {
     if (!supabase) return
     if (!f.start_date || !f.end_date) return toast.error('Enter the dates.')
     if (f.end_date < f.start_date) return toast.error('The end date must be on or after the start date.')
+    if (!(await guard.beforeSave())) return
     const startsAt = f.all_day ? null : hfxToIso(f.start_date, inputToMinutes(f.start_time))
     const endsAt = f.all_day ? null : hfxToIso(f.end_date, inputToMinutes(f.end_time))
     if (startsAt && endsAt && endsAt <= startsAt) return toast.error('The end time must be after the start time.')

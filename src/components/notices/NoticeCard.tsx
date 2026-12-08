@@ -1,3 +1,4 @@
+// @live-exempt only saves; the notices come from the Notice Board page, which reloads live.
 // @permission-scope notices
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
@@ -27,6 +28,7 @@ import Icon from '../Icon'
 import RichText from '../RichText'
 import { narrowInputClass } from '../form'
 import Avatar from '../Avatar'
+import { liveNewClass } from '../../lib/live'
 
 type Props = {
   notice: Notice
@@ -136,7 +138,7 @@ export default function NoticeCard(props: Props) {
       style={style}
       className={`keep-light relative flex flex-col rounded-sm border px-4 pb-3 pt-5 text-slate-800 ${boardLook} ${
         n.priority === 'urgent' ? 'ring-2 ring-red-500/70' : ''
-      } ${highlight ? 'outline outline-3 outline-offset-4 outline-blue-500' : ''} ${scheduled ? 'opacity-80' : ''}`}
+      } ${highlight ? 'outline outline-3 outline-offset-4 outline-blue-500' : ''} ${scheduled ? 'opacity-80' : ''} ${liveNewClass('notices', n.id)}`}
     >
       {/* Pin or tape at the top */}
       {layout === 'board' &&

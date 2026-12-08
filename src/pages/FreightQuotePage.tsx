@@ -37,6 +37,7 @@ import { usePermissions } from '../lib/permissions'
 import { usePreferences } from '../lib/preferences'
 import { supabase } from '../lib/supabase'
 import SearchSelect from '../components/SearchSelect'
+import { useLiveReload } from '../lib/live'
 
 type OrderChoice = { id: string; order_code: string; customer_name: string | null }
 type Sent = { id: string; agent_name: string | null; to_emails: string[]; subject: string; status: 'sent' | 'failed'; error: string | null; sent_by: string | null; sent_at: string }
@@ -82,6 +83,7 @@ export default function FreightQuotePage() {
     const { data } = await supabase.from('freight_quote_requests').select('id, agent_name, to_emails, subject, status, error, sent_by, sent_at').eq('order_id', orderId).order('sent_at', { ascending: false })
     setSent((data as Sent[] | null) ?? [])
   }, [orderId])
+  useLiveReload(['freight_quote_requests'], loadSent)
 
   useEffect(() => {
     if (!supabase) return

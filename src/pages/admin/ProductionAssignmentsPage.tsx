@@ -9,6 +9,7 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { useDepartments } from '../../lib/useDepartments'
 import SearchSelect from '../../components/SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type TemplateStage = { id: string; name: string; step: string; sort_order: number }
 type Rule = { id: string; stage_template_id: string; machine_type_id: string | null; assignee_type: 'user' | 'department'; user_email: string | null; department_id: string | null; applies_to: 'card' | 'tasks' | 'both' }
@@ -49,6 +50,7 @@ export default function ProductionAssignmentsPage() {
     setPeople(((p.data as Person[]) ?? []).sort((a, b) => a.name.localeCompare(b.name)))
     setTypes((t.data as MachineType[]) ?? [])
   }, [])
+  useLiveReload(['machine_types', 'people_choices', 'production_assignments', 'production_stage_template'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

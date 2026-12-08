@@ -1,3 +1,4 @@
+// @live-exempt a search through the activity log; activity_log is not readable directly, so it is not published.
 // @permission-scope admin.activity
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -11,6 +12,7 @@ import { supabase } from '../../lib/supabase'
 import Can from '../../components/Can'
 import PrintButton from '../../components/print/PrintButton'
 import SearchSelect from '../../components/SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 type Entry = ActivityEntry & { order_id: string | null }
 
@@ -55,6 +57,7 @@ export default function ActivityPage() {
   const [more, setMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const liveVersion = useLiveVersion(['allowed_users', 'departments', 'machine_types'])
   useEffect(() => {
     if (!supabase) return
     supabase
@@ -69,7 +72,7 @@ export default function ActivityPage() {
         setTypeNames(new Map([...((t.data as { id: string; name: string }[]) ?? []), ...depts].map((x) => [x.id, x.name])))
       },
     )
-  }, [])
+  }, [liveVersion])
 
   const search = useCallback(
     async (offset: number) => {

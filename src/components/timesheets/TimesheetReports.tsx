@@ -12,6 +12,7 @@ import { loadBalances, loadWeekRows, showHours, useEmployees, type Balances, typ
 import { useDepartments } from '../../lib/useDepartments'
 import WeeklyPayroll from './WeeklyPayroll'
 import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 const VIEWS = [
   { key: 'week', label: 'Weekly Payroll' },
@@ -67,11 +68,13 @@ export default function TimesheetReports() {
     setParams(p, { replace: true })
   }
 
+  const liveVersion = useLiveVersion(['timesheet_week_rows'])
   useEffect(() => {
     loadWeekRows(from, to)
       .then(setRows)
       .catch((e) => toast.error(friendlyError(e)))
-  }, [from, to])
+  }, [from, to, liveVersion])
+  const liveVersion2 = useLiveVersion(['banked_hours_ledger'])
   useEffect(() => {
     if (view !== 'banked' || !supabase) return
     supabase
@@ -80,7 +83,7 @@ export default function TimesheetReports() {
       .order('work_date')
       .order('created_at')
       .then(({ data }) => setLedger(((data as Ledger[]) ?? []).map((l) => ({ ...l, hours: Number(l.hours), change: Number(l.change) }))))
-  }, [view])
+  }, [view, liveVersion2])
 
   const empName = new Map(employees.map((e) => [e.id, e.name]))
   const empDept = new Map(employees.map((e) => [e.id, e.department_id]))
@@ -105,11 +108,12 @@ export default function TimesheetReports() {
 
   const leaveYears = [...new Set(shown.map((r) => r.week_start.slice(0, 4)))].sort()
   const leaveKey = `${leaveYears.join(',')}|${[...new Set(shown.map((r) => r.employee_id))].join(',')}`
+  const liveVersion3 = useLiveVersion(['employee_balances'])
   useEffect(() => {
     if (view !== 'leave') return
     const pairs = leaveKey.split('|')[1].split(',').filter(Boolean).flatMap((e) => leaveKey.split('|')[0].split(',').filter(Boolean).map((y) => [e, Number(y)] as const))
     Promise.all(pairs.map(async ([e, y]) => [`${e}|${y}`, await loadBalances(e, y)] as const)).then((list) => setBalances(Object.fromEntries(list.filter(([, b]) => b)) as Record<string, Balances>))
-  }, [view, leaveKey])
+  }, [view, leaveKey, liveVersion3])
 
   function exportCsv() {
     const stamp = `${from}_to_${to}`

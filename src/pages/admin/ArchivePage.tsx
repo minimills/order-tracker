@@ -9,6 +9,7 @@ import { showDate } from '../../lib/dates'
 import { fetchAll } from '../../lib/fetchAll'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
+import { useLiveReload } from '../../lib/live'
 
 type Item = {
   table: 'orders' | 'customers' | 'order_machines'
@@ -72,6 +73,7 @@ export default function ArchivePage() {
     setItems(all)
     setLoading(false)
   }, [])
+  useLiveReload(['customers', 'order_machines', 'order_summary'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

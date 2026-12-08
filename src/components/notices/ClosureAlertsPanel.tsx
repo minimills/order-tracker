@@ -9,6 +9,7 @@ import { supabase } from '../../lib/supabase'
 import Can from '../Can'
 import Icon from '../Icon'
 import ClosureAlertDialog from './ClosureAlertDialog'
+import { useLiveVersion } from '../../lib/live'
 
 const KIND_WORD: Record<ClosureUpdate['kind'], string> = { posted: 'Posted', update: 'Update', ended: 'Ended' }
 
@@ -19,6 +20,7 @@ export default function ClosureAlertsPanel({ highlightId, newAlert, onNewDone }:
   const [updates, setUpdates] = useState<ClosureUpdate[]>([])
   const [editing, setEditing] = useState<ClosureAlert | null>(null)
 
+  const liveVersion = useLiveVersion(['closure_alert_updates'])
   useEffect(() => {
     if (!supabase || !alerts.length) return
     supabase
@@ -27,7 +29,7 @@ export default function ClosureAlertsPanel({ highlightId, newAlert, onNewDone }:
       .in('alert_id', alerts.map((a) => a.id))
       .order('created_at', { ascending: false })
       .then(({ data }) => setUpdates((data as ClosureUpdate[]) ?? []))
-  }, [alerts])
+  }, [alerts, liveVersion])
 
   useEffect(() => {
     if (highlightId) window.setTimeout(() => document.getElementById(`closure-${highlightId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 150)

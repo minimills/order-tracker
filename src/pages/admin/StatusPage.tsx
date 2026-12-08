@@ -13,6 +13,7 @@ import { showDate, todayISO } from '../../lib/dates'
 import { callFunction } from '../../lib/edgeFunction'
 import { usageState } from '../../lib/fileRules'
 import UsageBar, { type Usage } from '../../components/files/UsageBar'
+import { useLiveReload } from '../../lib/live'
 
 type Health = 'operational' | 'degraded' | 'down' | 'not_set_up'
 type Job = { name: string; schedule: string; active: boolean; last_run: string | null; last_status: string | null; last_message: string | null; failed_24h: number }
@@ -188,6 +189,7 @@ export default function StatusPage() {
     setAt(new Date())
     setBusy(false)
   }, [])
+  useLiveReload(['file_storage_usage', 'system_status'], check)
   useEffect(() => {
     // check() only sets state after the answers arrive.
     // oxlint-disable-next-line react/set-state-in-effect

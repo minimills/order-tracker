@@ -10,6 +10,7 @@ import { supabase } from '../../lib/supabase'
 import { ACTION, MESSAGE } from '../../lib/wording'
 import { showNumber } from '../../lib/units'
 import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 type OrderChoice = { id: string; order_code: string; order_number: number }
 type MachineChoice = { id: string; serial_number: string | null; machine_type_id: string | null; needs_crate: boolean; type_name: string }
@@ -43,6 +44,7 @@ export default function NewCratePlanDialog({
 
   // Orders to choose from (only when the dialog was not opened for one order):
   // crated orders in the queue.
+  const liveVersion = useLiveVersion(['orders'])
   useEffect(() => {
     if (orderId || !supabase) return
     supabase
@@ -54,8 +56,9 @@ export default function NewCratePlanDialog({
       .in('stage', ['Confirmed', 'In production', 'Ready', 'Ready to ship'])
       .order('order_number')
       .then(({ data }) => setOrders((data as OrderChoice[] | null) ?? []))
-  }, [orderId])
+  }, [orderId, liveVersion])
 
+  const liveVersion2 = useLiveVersion(['order_machines'])
   useEffect(() => {
     if (!order || !supabase) return
     supabase
@@ -71,7 +74,7 @@ export default function NewCratePlanDialog({
         }))
         setMachines(list.filter((m) => m.needs_crate || m.id === machineId))
       })
-  }, [order, machineId])
+  }, [order, machineId, liveVersion2])
 
   const typeId = useMemo(() => machines?.find((m) => m.id === chosen[0])?.machine_type_id ?? '', [machines, chosen])
   useEffect(() => {

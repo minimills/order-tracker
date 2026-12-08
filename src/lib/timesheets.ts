@@ -1,3 +1,4 @@
+import { useLiveReload, useLiveVersion } from './live'
 import { useCallback, useEffect, useState } from 'react'
 import { addDaysISO } from './dates'
 import { supabase } from './supabase'
@@ -62,9 +63,10 @@ export async function loadPayrollSettings(): Promise<PayrollSettings> {
 
 export function usePayrollSettings() {
   const [s, setS] = useState<PayrollSettings>(DEFAULT_PAYROLL)
+  const live = useLiveVersion(['app_settings'])
   useEffect(() => {
     loadPayrollSettings().then(setS)
-  }, [])
+  }, [live])
   return s
 }
 
@@ -243,6 +245,7 @@ export function useEmployees(includeArchived = false) {
     setEmployees((data as Employee[]) ?? [])
     setLoading(false)
   }, [includeArchived])
+  useLiveReload(['employees'], reload)
   useEffect(() => {
     // reload() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -270,9 +273,10 @@ export async function loadBalances(employee: string, year: number): Promise<Bala
 export type Person = { email: string; name: string }
 export function useTsPeople() {
   const [people, setPeople] = useState<Person[]>([])
+  const live = useLiveVersion(['ts_people'])
   useEffect(() => {
     supabase?.rpc('ts_people').then(({ data }) => setPeople((data as Person[]) ?? []))
-  }, [])
+  }, [live])
   return people
 }
 

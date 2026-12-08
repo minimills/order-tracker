@@ -8,6 +8,7 @@ import { supabase } from '../../lib/supabase'
 import { fillHours, loadPayrollSettings, minimumProblems, showHours, type PayrollSettings, type Tier } from '../../lib/timesheets'
 import { ACTION } from '../../lib/wording'
 import SearchSelect from '../../components/SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 const card = 'space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-sm'
 const n = (v: string) => (v.trim() === '' || Number.isNaN(Number(v)) ? 0 : Number(v))
@@ -40,12 +41,13 @@ export default function PayrollSettingsPage() {
   const [s, setS] = useState<PayrollSettings | null>(null)
   const [saved, setSaved] = useState('')
   const [busy, setBusy] = useState(false)
+  const liveVersion = useLiveVersion(['payroll_settings'], { dirty: saved !== '' && JSON.stringify(s) !== saved, what: 'Payroll settings' })
   useEffect(() => {
     loadPayrollSettings().then((v) => {
       setS(v)
       setSaved(JSON.stringify(v))
     })
-  }, [])
+  }, [liveVersion])
   if (!s) return <p className="text-sm text-slate-500">Loading…</p>
   const dirty = JSON.stringify(s) !== saved
   const problems = minimumProblems(s)

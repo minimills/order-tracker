@@ -25,6 +25,7 @@ import {
   type Units,
 } from '../lib/units'
 import SearchSelect from '../components/SearchSelect'
+import { useLiveVersion } from '../lib/live'
 
 type Stat = { avg: number; min: number; max: number; n: number } | null
 
@@ -76,6 +77,7 @@ export default function CratingReportPage() {
   const [types, setTypes] = useState<{ id: string; name: string }[]>([])
   const [loading, setLoading] = useState(true)
 
+  const liveVersion = useLiveVersion(['crate_report', 'machine_types'])
   useEffect(() => {
     if (!supabase) return
     let cancelled = false
@@ -94,7 +96,7 @@ export default function CratingReportPage() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [liveVersion])
 
   // Only offer machine types that have been crated at least once.
   const typeChoices = useMemo(() => {

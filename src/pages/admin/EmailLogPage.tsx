@@ -1,3 +1,4 @@
+// @live-exempt the email log changes with every email sent and is not published; the page has Refresh.
 // @permission-scope admin.email_log
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'

@@ -11,6 +11,7 @@ import { loadBalances, minimumFor, showHours, usePayrollSettings, type Balances,
 import { useDepartments } from '../../lib/useDepartments'
 import { ACTION } from '../../lib/wording'
 import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type Rate = { id: string; effective_from: string; pay_type: string; hourly_rate: number | null; annual_salary: number | null; reason: string | null; created_by_name: string | null; created_at: string }
 type LeaveChange = { id: string; kind: string; year: number | null; days: number | null; reason: string; created_by_name: string | null; created_at: string }
@@ -53,6 +54,7 @@ export default function EmployeeDialog({ employee, userEmail, userName, onClose,
       .then(({ data }) => setChanges((data as LeaveChange[]) ?? []))
     setBal(await loadBalances(empId, year))
   }, [year])
+  useLiveReload(['employee_balances', 'leave_entitlement_changes', 'pay_rate_history'], () => id && loadExtra(id), { enabled: Boolean(id) })
   useEffect(() => {
     // loadExtra() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

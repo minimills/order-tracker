@@ -9,6 +9,7 @@ import { activityTime } from '../../lib/activity'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 type Status = {
   crating: boolean
@@ -36,6 +37,7 @@ export default function CratingHandoff({ orderId, version }: { orderId: string; 
   const [people, setPeople] = useState<{ email: string; name: string }[]>([])
   const [again, setAgain] = useState(0)
 
+  const liveVersion = useLiveVersion(['crating_handoff_status'])
   useEffect(() => {
     if (!supabase) return
     let off = false
@@ -51,11 +53,12 @@ export default function CratingHandoff({ orderId, version }: { orderId: string; 
       off = true
       window.clearTimeout(t)
     }
-  }, [orderId, version, again])
+  }, [orderId, version, again, liveVersion])
 
+  const liveVersion2 = useLiveVersion(['crating_people'])
   useEffect(() => {
     supabase?.rpc('crating_people').then(({ data }) => setPeople((data as { email: string; name: string }[] | null) ?? []))
-  }, [])
+  }, [liveVersion2])
 
   async function assign(email: string) {
     if (!supabase) return

@@ -9,6 +9,7 @@ import { loadLifecycleSettings, type ItemKind, type LifecycleSettings } from '..
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
 import SearchSelect from '../../components/SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 const STEPS = [
   { value: 'other', label: 'Other work' },
@@ -35,6 +36,7 @@ export default function MachineLifecyclePage() {
     const { data } = await supabase.from('refurb_checklist_items').select('id, machine_type_id, stage, item_text, sort_order, archived').eq('archived', false).order('stage').order('sort_order')
     setItems((data as Item[]) ?? [])
   }, [])
+  useLiveReload(['refurb_checklist_items'], loadItems)
   useEffect(() => {
     loadLifecycleSettings().then(setS)
     supabase

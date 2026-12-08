@@ -12,6 +12,7 @@ import { buttonClass, Field, inputClass, secondaryButtonClass } from '../form'
 import Icon from '../Icon'
 import { loadOrderCrating } from '../../lib/crates'
 import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 /** What the user asked for: a new stage and/or a new place on the board. */
 export type MoveRequest = {
@@ -64,6 +65,7 @@ export default function MoveDialog({ request: asked, onClose, onDone }: Props) {
   const joining = asked.order.board_position === null && asked.stage !== null && BOARD_STAGES.includes(asked.stage) && !asked.anchor
   const [queue, setQueue] = useState<QueueOrder[]>([])
   const [aboveId, setAboveId] = useState('')
+  const liveVersion = useLiveVersion(['order_summary'])
   useEffect(() => {
     if (!supabase || !joining || !canDo('orders.board.reorder', 'edit')) return
     supabase
@@ -72,7 +74,7 @@ export default function MoveDialog({ request: asked, onClose, onDone }: Props) {
       .not('board_position', 'is', null)
       .order('board_position')
       .then(({ data }) => setQueue((data as QueueOrder[] | null) ?? []))
-  }, [joining, canDo])
+  }, [joining, canDo, liveVersion])
   const request = useMemo<MoveRequest>(() => {
     const above = queue.find((o) => o.id === aboveId)
     return above ? { ...asked, anchor: above as OrderSummaryRow, place: 'before' } : asked
@@ -101,6 +103,7 @@ export default function MoveDialog({ request: asked, onClose, onDone }: Props) {
   const [saving, setSaving] = useState(false)
   const confirmRef = useRef<HTMLButtonElement>(null)
 
+  const liveVersion2 = useLiveVersion(['preview_board_change'])
   useEffect(() => {
     if (!supabase) return
     let cancelled = false
@@ -112,8 +115,9 @@ export default function MoveDialog({ request: asked, onClose, onDone }: Props) {
     return () => {
       cancelled = true
     }
-  }, [request])
+  }, [request, liveVersion2])
 
+  const liveVersion3 = useLiveVersion(['machine_crating', 'orders'])
   useEffect(() => {
     if (!supabase || !toShipped || !warnCrating) return
     let cancelled = false
@@ -131,8 +135,9 @@ export default function MoveDialog({ request: asked, onClose, onDone }: Props) {
     return () => {
       cancelled = true
     }
-  }, [request, toShipped, warnCrating])
+  }, [request, toShipped, warnCrating, liveVersion3])
 
+  const liveVersion4 = useLiveVersion(['checklist_gate_problems'])
   useEffect(() => {
     if (!supabase || !gateMove) return
     let cancelled = false
@@ -142,8 +147,9 @@ export default function MoveDialog({ request: asked, onClose, onDone }: Props) {
     return () => {
       cancelled = true
     }
-  }, [request, gateMove])
+  }, [request, gateMove, liveVersion4])
 
+  const liveVersion5 = useLiveVersion(['machine_checklist_status'])
   useEffect(() => {
     if (!supabase || !toReady || !can('checklist.ready_reminder')) return
     let cancelled = false
@@ -164,7 +170,7 @@ export default function MoveDialog({ request: asked, onClose, onDone }: Props) {
     return () => {
       cancelled = true
     }
-  }, [request, toReady, can])
+  }, [request, toReady, can, liveVersion5])
 
   useEffect(() => {
     if (preview) confirmRef.current?.focus()

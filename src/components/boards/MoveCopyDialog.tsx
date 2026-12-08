@@ -8,6 +8,7 @@ import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
 import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../form'
 import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 type Mode = 'move' | 'copy'
 
@@ -47,13 +48,14 @@ export default function MoveCopyDialog({
   const mayOtherBoard = mode === 'copy' || can('boards.card.move_board', 'edit')
   const staysOnBoard = mode === 'move' && card && card.card_kind !== 'task'
 
+  const liveVersion = useLiveVersion(['boards', 'my_editable_boards'])
   useEffect(() => {
     // Boards the person can put cards on (the database checks again).
     supabase?.rpc('my_editable_boards').then(({ data, error }) => {
       if (error) loadBoardChoices().then(setBoards)
       else setBoards((data as BoardChoice[]) ?? [])
     })
-  }, [])
+  }, [liveVersion])
   useEffect(() => {
     if (!supabase || !target) return
     supabase

@@ -24,6 +24,7 @@ import Icon from '../Icon'
 import RichText from '../RichText'
 import { Modal, secondaryButtonClass } from '../form'
 import EventDialog from './EventDialog'
+import { useLiveReload } from '../../lib/live'
 
 type EventAudience = { event_id: string; target_type: Audience['target_type']; target: string }
 
@@ -48,6 +49,7 @@ export default function EventsPanel({ highlightId, onMissing }: { highlightId: s
       setList([])
     }
   }, [])
+  useLiveReload(['company_event_audience', 'my_company_events'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -321,6 +323,7 @@ export function PastEvents({ search, highlightId }: { search: string; highlightI
       setList([])
     }
   }, [])
+  useLiveReload(['company_event_audience', 'my_company_events'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

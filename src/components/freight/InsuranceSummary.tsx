@@ -10,6 +10,7 @@ import { FREIGHT_DEFAULTS, loadFreightSettings, type Breakdown, type FreightSett
 import { supabase } from '../../lib/supabase'
 import Can from '../Can'
 import { inputClass, secondaryButtonClass } from '../form'
+import { useLiveVersion } from '../../lib/live'
 
 type Line = { label: string; shipments: number; cargo: number; freight: number; insured: number; insurance: number }
 const empty = (label: string): Line => ({ label, shipments: 0, cargo: 0, freight: 0, insured: 0, insurance: 0 })
@@ -40,6 +41,7 @@ export default function InsuranceSummary() {
       { replace: true },
     )
 
+  const liveVersion = useLiveVersion(['freight_breakdowns', 'freight_settings'])
   useEffect(() => {
     if (!supabase) return
     loadFreightSettings().then(setSettings)
@@ -48,7 +50,7 @@ export default function InsuranceSummary() {
       setRows(r.data)
       setLoading(false)
     })
-  }, [])
+  }, [liveVersion])
 
   const inRange = useMemo(() => rows.filter((r) => r.ship_date && r.ship_date >= from && r.ship_date <= to), [rows, from, to])
   const noDate = rows.filter((r) => !r.ship_date).length

@@ -22,6 +22,7 @@ import { supabase } from '../../lib/supabase'
 import { useOptionList } from '../../lib/useOptionList'
 import { ACTION, confirmText } from '../../lib/wording'
 import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 const TEXTS: { key: 'goal' | 'uncertainty' | 'approach' | 'advancement'; label: string; hint: string }[] = [
   { key: 'goal', label: 'Goal', hint: 'What the project is meant to achieve, in plain words.' },
@@ -40,6 +41,7 @@ export default function ProjectDetails({ project, level, team, reload }: { proje
   const [events, setEvents] = useState<Event[]>([])
   const { options: programs } = useOptionList('proto_program')
   useEffect(() => setDraft(project), [project])
+  const liveVersion = useLiveVersion(['proto_events'])
   useEffect(() => {
     supabase
       ?.from('proto_events')
@@ -48,7 +50,7 @@ export default function ProjectDetails({ project, level, team, reload }: { proje
       .order('at', { ascending: false })
       .limit(200)
       .then(({ data }) => setEvents((data as Event[] | null) ?? []))
-  }, [project])
+  }, [project, liveVersion])
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(project)
   async function save() {
@@ -258,9 +260,10 @@ export default function ProjectDetails({ project, level, team, reload }: { proje
 function TeamSection({ project, manage, team, reload }: { project: Project; manage: boolean; team: TeamMember[]; reload: () => void }) {
   const [people, setPeople] = useState<{ email: string; name: string }[]>([])
   const [add, setAdd] = useState('')
+  const liveVersion2 = useLiveVersion(['proto_people'])
   useEffect(() => {
     if (manage) supabase?.rpc('proto_people').then(({ data }) => setPeople((data as { email: string; name: string }[] | null) ?? []))
-  }, [manage])
+  }, [manage, liveVersion2])
   async function change(addList: { email: string; role: string }[], remove: string[]) {
     if (!supabase) return
     const { error } = await supabase.rpc('set_proto_members', { p_project: project.id, p_add: addList, p_remove: remove })

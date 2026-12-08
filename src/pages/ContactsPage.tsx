@@ -18,6 +18,7 @@ import { friendlyError } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import { ACTION } from '../lib/wording'
 import SearchSelect from '../components/SearchSelect'
+import { liveNewClass, useLiveReload } from '../lib/live'
 
 const VIEW_KEY = 'bmm.contacts.view'
 const PAGE = 120
@@ -86,6 +87,7 @@ export default function ContactsPage() {
     setError(r.error)
     setLoading(false)
   }, [])
+  useLiveReload(['contact_list'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -102,7 +104,9 @@ export default function ContactsPage() {
           (!tag || c.tags.includes(tag)) &&
           (!country || c.country === country) &&
           matchesSearch(c, q),
-      ),
+      )
+      // A contact someone else just added shows at the top while it glows (liveNewClass).
+      .sort((a, b) => Number(Boolean(liveNewClass('customers', b.id))) - Number(Boolean(liveNewClass('customers', a.id)))),
     [all, archived, type, tag, country, q],
   )
   const byId = useMemo(() => new Map(all.map((c) => [c.id, c])), [all])
@@ -260,7 +264,7 @@ export default function ContactsPage() {
         {view === 'cards' ? (
           <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))]">
             {rows.slice(0, shown).map((c) => (
-              <li key={c.id} className="relative min-w-0">
+              <li key={c.id} className={`relative min-w-0 rounded-lg ${liveNewClass('customers', c.id)}`}>
                 <Link to={`/contacts/${c.id}`} className="flex h-full gap-3 rounded-lg border border-slate-200 bg-white p-3 hover:border-slate-400">
                   <ContactAvatar c={c} />
                   <span className="min-w-0 flex-1 text-sm">
@@ -327,7 +331,7 @@ export default function ContactsPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {rows.slice(0, shown).map((c) => (
-                    <tr key={c.id} className="cursor-pointer hover:bg-slate-50" onClick={() => navigate(`/contacts/${c.id}`)}>
+                    <tr key={c.id} className={`cursor-pointer hover:bg-slate-50 ${liveNewClass('customers', c.id)}`} onClick={() => navigate(`/contacts/${c.id}`)}>
                       <td className="px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
                         <Can anyOf={['contacts.merge', 'contacts.archive', 'contacts.export']} level="view">
                           <input type="checkbox" aria-label={`${ACTION.select} ${c.name}`} checked={selected.has(c.id)} onChange={(e) => toggle(c.id, e.target.checked)} />

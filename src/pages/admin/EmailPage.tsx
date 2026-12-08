@@ -14,6 +14,7 @@ import { SEND_EMAIL_VERSION } from '../../lib/sender'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { loadSetting } from '../../lib/useSchedule'
+import { useLiveReload } from '../../lib/live'
 
 type Status = {
   smtp_host: boolean
@@ -72,6 +73,7 @@ export default function EmailPage() {
     const { data, error } = await supabase.rpc('email_schedule_status')
     if (!error) setSchedule(data as Schedule)
   }, [])
+  useLiveReload(['email_schedule_status'], loadSchedule)
   useEffect(() => {
     // These only set state after the server answers.
     // oxlint-disable-next-line react/set-state-in-effect

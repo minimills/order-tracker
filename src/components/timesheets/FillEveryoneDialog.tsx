@@ -1,3 +1,4 @@
+// @live-exempt a preview of one fill, worked out when the window opens.
 // @permission-scope timesheets.fill_all
 /* Opened only from the button inside <Can permission="timesheets.fill_all" level="edit">; fill_week_for_everyone checks it again. */
 import { useEffect, useState } from 'react'

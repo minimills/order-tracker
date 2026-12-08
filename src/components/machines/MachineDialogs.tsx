@@ -12,6 +12,7 @@ import { ACTION } from '../../lib/wording'
 import SearchSelect from '../SearchSelect'
 import ContactPicker from '../contacts/ContactPicker'
 import { usePermissions } from '../../lib/permissions'
+import { useLiveVersion } from '../../lib/live'
 
 type MachineType = { id: string; name: string; code: string | null }
 
@@ -45,6 +46,7 @@ export function AddMachineDialog({
   const { options: conditions, create: createCondition } = useOptionList('machine_condition', f.condition)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const liveVersion = useLiveVersion(['machine_types'])
   useEffect(() => {
     supabase
       ?.from('machine_types')
@@ -52,7 +54,7 @@ export function AddMachineDialog({
       .eq('archived', false)
       .order('name')
       .then(({ data }) => setTypes((data as MachineType[]) ?? []))
-  }, [])
+  }, [liveVersion])
   const set = (k: keyof typeof f, v: string | boolean) => setF((x) => ({ ...x, [k]: v }))
 
   async function save() {
@@ -362,6 +364,7 @@ export function BuyBackDialog({ machine, onClose, onDone }: { machine: { id: str
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }))
+  const liveVersion2 = useLiveVersion(['incoming_shipments', 'people_choices'])
   useEffect(() => {
     supabase
       ?.from('incoming_shipments')
@@ -371,7 +374,7 @@ export function BuyBackDialog({ machine, onClose, onDone }: { machine: { id: str
       .limit(100)
       .then(({ data }) => setShipments((data as Shipment[]) ?? []))
     supabase?.rpc('people_choices').then(({ data }) => setPeople(((data as Person[]) ?? []).map((p) => ({ email: p.email, name: p.name }))))
-  }, [])
+  }, [liveVersion2])
 
   async function save() {
     if (!supabase) return

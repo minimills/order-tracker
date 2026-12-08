@@ -15,6 +15,7 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { MESSAGE } from '../../lib/wording'
 import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 /**
  * Freight → Ready to Crate: every machine of crated orders that is ready for
@@ -49,6 +50,7 @@ export default function ReadyToCrate() {
     if (r.error) toast.error(friendlyError(r.error))
     setRows(r.rows)
   }, [])
+  useLiveReload(['ready_to_crate'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

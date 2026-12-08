@@ -7,6 +7,7 @@ import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
 import Can from '../Can'
 import { buttonClass, Modal, secondaryButtonClass } from '../form'
+import { useLiveVersion } from '../../lib/live'
 
 /** Who has and hasn't acknowledged a notice, with "Remind the Rest". */
 export default function AckDialog({ notice, onClose }: { notice: Notice; onClose: () => void }) {
@@ -14,12 +15,13 @@ export default function AckDialog({ notice, onClose }: { notice: Notice; onClose
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
+  const liveVersion = useLiveVersion(['notice_ack_status'])
   useEffect(() => {
     supabase?.rpc('notice_ack_status', { p_notice: notice.id }).then(({ data, error: e }) => {
       if (e) setError(friendlyError(e))
       else setRows((data as AckRow[]) ?? [])
     })
-  }, [notice.id])
+  }, [notice.id, liveVersion])
 
   const done = rows?.filter((r) => r.acknowledged_at) ?? []
   const waiting = rows?.filter((r) => !r.acknowledged_at) ?? []

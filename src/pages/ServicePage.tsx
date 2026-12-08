@@ -15,6 +15,7 @@ import { supabase } from '../lib/supabase'
 import { buttonClass, secondaryButtonClass } from '../components/form'
 import PrintButton from '../components/print/PrintButton'
 import ServiceSummary from '../components/service/ServiceSummary'
+import { useLiveVersion } from '../lib/live'
 
 const LISTS: { state: ServiceState; title: string; permission: string; empty: string }[] = [
   { state: 'in_progress', title: 'In Progress', permission: 'service.list.in_progress', empty: 'No training is in progress.' },
@@ -39,6 +40,7 @@ export default function ServicePage() {
   const [board, setBoard] = useState<string | null>(null)
   const seesCalls = can('service.calls')
 
+  const liveVersion = useLiveVersion(['boards', 'service_call_info'])
   useEffect(() => {
     if (!supabase || !seesCalls) return
     fetchAll<ServiceCallInfo>(() => supabase!.from('service_call_info').select('*').eq('archived', false).order('card_id')).then(({ data, error }) => {
@@ -51,7 +53,7 @@ export default function ServicePage() {
       .eq('purpose', 'service')
       .maybeSingle()
       .then(({ data }) => setBoard((data?.id as string | undefined) ?? null))
-  }, [seesCalls])
+  }, [seesCalls, liveVersion])
 
   async function newCall() {
     if (!supabase) return
@@ -65,13 +67,14 @@ export default function ServicePage() {
     navigate(`/service/calls/${data as string}`)
   }
 
+  const liveVersion2 = useLiveVersion(['order_service_info'])
   useEffect(() => {
     loadServiceInfo().then(({ data, error }) => {
       if (error) toast.error(friendlyError(error))
       setRows(data.filter(needsService))
       setLoading(false)
     })
-  }, [])
+  }, [liveVersion2])
 
   const set = (key: string, value: string) =>
     setParams(

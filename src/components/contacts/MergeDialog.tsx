@@ -1,3 +1,4 @@
+// @live-exempt a preview of one merge, worked out when it opens.
 // @permission-scope contacts.merge
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'

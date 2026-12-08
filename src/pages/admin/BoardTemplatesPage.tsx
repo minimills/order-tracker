@@ -7,6 +7,7 @@ import { buttonClass, Field, inputClass, secondaryButtonClass } from '../../comp
 import { BOARD_COLOURS, LABEL_COLOURS, textOn, type BoardTemplate } from '../../lib/boards'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
+import { useLiveReload } from '../../lib/live'
 
 type Draft = { id: string | null; name: string; description: string; colour: string; stages: string; labels: string; checklists: string }
 
@@ -56,6 +57,7 @@ export default function BoardTemplatesPage() {
     if (error) toast.error(friendlyError(error))
     setTemplates((data as BoardTemplate[]) ?? [])
   }, [])
+  useLiveReload(['board_templates'], load)
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect
     load()

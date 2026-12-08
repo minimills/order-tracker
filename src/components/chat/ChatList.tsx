@@ -12,6 +12,7 @@ import { friendlyError } from '../../lib/format'
 import { ACTION } from '../../lib/wording'
 import { supabase } from '../../lib/supabase'
 import Avatar from '../Avatar'
+import { useLiveVersion } from '../../lib/live'
 
 type Hit = { id: string; conversation_id: string; conversation_name: string | null; author_name: string | null; body_text: string; created_at: string }
 const ORDER: ConversationKind[] = ['direct', 'group', 'department', 'user_group', 'channel']
@@ -54,13 +55,14 @@ export default function ChatList({
   const canAct = can('chat.list_actions', 'edit')
 
   // My swipe choices (Settings → Chat).
+  const liveVersion = useLiveVersion(['chat_settings'])
   useEffect(() => {
     supabase
       ?.from('chat_settings')
       .select('swipe_left, swipe_right')
       .maybeSingle()
       .then(({ data }) => data && setSwipe({ left: (data.swipe_left as SwipeAction) ?? 'archive', right: (data.swipe_right as SwipeAction) ?? 'delete' }))
-  }, [])
+  }, [liveVersion])
 
   /** Delete for me / Clear chat after a full swipe wait a few seconds (Undo), so these rows are hidden or marked meanwhile. */
   const [waiting, setWaiting] = useState<Record<string, 'delete' | 'clear'>>({})

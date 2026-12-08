@@ -21,6 +21,7 @@ import { fileLinks, loadFileSettings, prepareFile, uploadFile } from '../../lib/
 import { STATE_TEXT, type CustomerUpdate, type TrackingInfo } from '../../lib/customerTracking'
 import TrackingEmailDialog from './TrackingEmailDialog'
 import TrackingPreviewDialog from './TrackingPreviewDialog'
+import { useLiveReload } from '../../lib/live'
 
 type UpdateFile = { id: string; record_id: string; name: string; content_type: string; is_photo: boolean }
 
@@ -70,6 +71,7 @@ export default function CustomerUpdatesSection({ orderId }: { orderId: string })
     const got = await fileLinks([...map.values()].map((x) => x.id)).catch(() => ({}))
     setLinks(got)
   }, [orderId])
+  useLiveReload(['customer_updates', 'files', 'order_tracking_info'], load)
 
   useEffect(() => {
     // load() only sets state after the database answers.

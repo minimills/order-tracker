@@ -1,5 +1,5 @@
 // @permission-scope admin.scheduling
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import AdminPageHeader from '../../components/admin/AdminPageHeader'
 import { Link } from 'react-router-dom'
@@ -10,6 +10,7 @@ import { DEFAULT_SCHEDULING, type SchedulingSettings } from '../../lib/schedule'
 import { supabase } from '../../lib/supabase'
 import { loadSetting } from '../../lib/useSchedule'
 import SearchSelect from '../../components/SearchSelect'
+import { useLiveForm } from '../../lib/live'
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
@@ -17,9 +18,7 @@ const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satur
 export default function SchedulingPage() {
   const [f, setF] = useState<SchedulingSettings>(DEFAULT_SCHEDULING)
   const [saving, setSaving] = useState(false)
-  useEffect(() => {
-    loadSetting('scheduling', DEFAULT_SCHEDULING).then(setF)
-  }, [])
+  const live = useLiveForm(['app_settings'], f, () => loadSetting('scheduling', DEFAULT_SCHEDULING), setF, 'Scheduling')
 
   async function save(e?: FormEvent, next = f) {
     e?.preventDefault()
@@ -33,6 +32,7 @@ export default function SchedulingPage() {
     const { error } = await supabase.from('app_settings').upsert({ key: 'scheduling', value })
     setSaving(false)
     if (error) return toast.error(friendlyError(error))
+    live.saved(next)
     toast.success('Scheduling saved. Suggested dates on orders update immediately; promised dates only change when accepted.')
   }
 

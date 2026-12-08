@@ -8,6 +8,7 @@ import { supabase } from '../../lib/supabase'
 import type { OptionItem, OptionListName } from '../../lib/types'
 import Icon from '../../components/Icon'
 import ColourPicker from '../../components/boards/ColourPicker'
+import { useLiveReload } from '../../lib/live'
 
 /** Preset chip colours for voltages (any other colour with the "+" button). */
 const VOLTAGE_COLOURS = ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#7c3aed', '#64748b']
@@ -190,6 +191,7 @@ export default function OptionListsPage() {
     if (error) toast.error(friendlyError(error))
     setItems((data as OptionItem[]) ?? [])
   }, [])
+  useLiveReload(['option_lists'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

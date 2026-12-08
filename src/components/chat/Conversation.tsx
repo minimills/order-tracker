@@ -1,4 +1,5 @@
 // @permission-scope chat
+import { onLive } from '../../lib/live'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { RealtimeChannel } from '@supabase/supabase-js'
@@ -137,23 +138,25 @@ export default function Conversation({
     })
     supabase.rpc('chat_my_targets').then(({ data }) => setMyGroups(new Set((data as string[] | null) ?? [])))
 
-    // Live: new / changed messages, reactions, read marks; typing as broadcasts. A 15-second check is the fallback.
+    // Live: new / changed messages, reactions and read marks through the shared connection (src/lib/live);
+    // typing as broadcasts on this conversation's own channel. A slow check is the fallback.
+    const stopLive = onLive(['chat_messages', 'chat_members', 'chat_reactions'], (changes) => {
+      if (changes.some((c) => c.catchUp || !c.record || c.table === 'chat_reactions' || c.record.conversation_id === id)) void load()
+    })
     const ch = supabase
       .channel(`chat:${id}`, { config: { private: true, broadcast: { self: false } } })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_messages', filter: `conversation_id=eq.${id}` }, () => void load())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_members', filter: `conversation_id=eq.${id}` }, () => void load())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_reactions' }, () => setMessages((m) => [...m]))
       .on('broadcast', { event: 'typing' }, ({ payload }) => {
         const who = String((payload as { email?: string }).email ?? '')
         if (who && who !== me) setTyping((t) => new Map(t).set(who, Date.now()))
       })
       .subscribe()
     channel.current = ch
-    const poll = window.setInterval(() => void load(), 15_000)
+    const poll = window.setInterval(() => void load(), 60_000)
     const tidy = window.setInterval(() => setTyping((t) => new Map([...t].filter(([, at]) => Date.now() - at < 5000))), 2000)
     return () => {
       window.clearInterval(poll)
       window.clearInterval(tidy)
+      stopLive()
       void supabase?.removeChannel(ch)
     }
   }, [id, me, load])

@@ -8,6 +8,7 @@ import { supabase } from '../../lib/supabase'
 import Can from '../Can'
 import { inputClass, narrowInputClass, secondaryButtonClass, Switch } from '../form'
 import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type Settings = {
   morning_enabled: boolean
@@ -74,6 +75,7 @@ export default function DailySummary() {
     for (const r of (m.data as { kind: string; channel: string; mode: string }[] | null) ?? []) out[`${r.kind}:${r.channel}`] = r.mode
     setModes(out)
   }, [me])
+  useLiveReload(['notification_kinds', 'notification_settings', 'summary_settings'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

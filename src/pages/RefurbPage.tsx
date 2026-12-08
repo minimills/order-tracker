@@ -16,6 +16,7 @@ import { supabase } from '../lib/supabase'
 import { useOptionList } from '../lib/useOptionList'
 import { ACTION } from '../lib/wording'
 import SearchSelect from '../components/SearchSelect'
+import { useLiveReload } from '../lib/live'
 
 type Job = {
   id: string
@@ -116,6 +117,17 @@ export default function RefurbPage() {
       setLabour(((l.data as Labour[]) ?? []).map((x) => ({ ...x, hours: Number(x.hours), cost: x.cost != null ? Number(x.cost) : null })))
     }
   }, [id, costs])
+  // The conditions being typed are never replaced by a change made elsewhere (a notice instead).
+  useLiveReload(['refurb_cost_summary', 'refurb_costs', 'refurb_job_info', 'refurb_labour', 'refurb_notes', 'refurb_parts', 'refurb_parts_list', 'files'], load, {
+    dirty:
+      !!info &&
+      !!cond &&
+      (cond.condition_before !== (info.job.condition_before ?? '') ||
+        cond.condition_after !== (info.job.condition_after ?? '') ||
+        cond.before_notes !== (info.job.before_notes ?? '') ||
+        cond.after_notes !== (info.job.after_notes ?? '')),
+    what: 'Refurbishment',
+  })
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

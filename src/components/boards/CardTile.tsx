@@ -25,6 +25,7 @@ import Icon from '../Icon'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import Avatar from '../Avatar'
+import { liveNewClass } from '../../lib/live'
 
 type Props = {
   card: Card
@@ -109,7 +110,7 @@ export default function CardTile(p: Props) {
       onDragOver={p.onDragOver}
       className={`group relative rounded-md border p-2.5 text-sm shadow-sm ${
         card.card_kind === 'leftover' ? 'border-dashed border-amber-400 bg-amber-50' : 'border-slate-200 bg-white'
-      } ${p.canOpen ? 'cursor-pointer hover:border-slate-400' : ''} ${p.dragging ? 'opacity-40' : ''}`}
+      } ${p.canOpen ? 'cursor-pointer hover:border-slate-400' : ''} ${p.dragging ? 'opacity-40' : ''} ${liveNewClass('board_cards', card.id)}`}
       aria-label={`Card: ${card.title}`}
     >
       {p.dropHint === 'before' && <div className="absolute -top-1.5 right-0 left-0 h-1 rounded bg-blue-500" />}

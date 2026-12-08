@@ -34,6 +34,7 @@ import {
 import { supabase } from '../lib/supabase'
 import { ACTION } from '../lib/wording'
 import SearchSelect from '../components/SearchSelect'
+import { useLiveReload } from '../lib/live'
 
 export default function PrototypingPage() {
   const [params, setParams] = useSearchParams()
@@ -95,6 +96,7 @@ function ProjectList({ params, set }: { params: URLSearchParams; set: (k: string
     if (error) toast.error(friendlyError(error))
     setRows((data as ProjectListRow[] | null) ?? [])
   }, [archived])
+  useLiveReload(['proto_project_list'], load)
   useEffect(() => {
     load()
   }, [load])
@@ -266,6 +268,7 @@ function MyHours({ params, set }: { params: URLSearchParams; set: (k: string, v:
     setRows(h)
     setProjects(p)
   }, [monday, me])
+  useLiveReload(['proto_hours', 'proto_my_projects'], load)
   useEffect(() => {
     load()
   }, [load])

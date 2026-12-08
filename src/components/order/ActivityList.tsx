@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { friendlyError } from '../../lib/format'
 import { activityTime, activityWho, describeActivity, type ActivityEntry } from '../../lib/activity'
 import { supabase } from '../../lib/supabase'
+import { useLiveVersion } from '../../lib/live'
 
 /** Everything that happened to one order, newest first. */
 export default function ActivityList({ orderId, reloadKey }: { orderId: string; reloadKey: number }) {
@@ -10,6 +11,8 @@ export default function ActivityList({ orderId, reloadKey }: { orderId: string; 
   const [typeNames, setTypeNames] = useState(new Map<string, string>())
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  // The log itself is not published (read through activity_feed); the order's own changes are what add lines.
+  const liveVersion = useLiveVersion(['activity_feed', 'orders', 'order_machines', 'payments', 'crates', 'customer_updates', 'ship_date_changes', 'order_number_history'])
 
   useEffect(() => {
     if (!supabase) return
@@ -33,7 +36,7 @@ export default function ActivityList({ orderId, reloadKey }: { orderId: string; 
     return () => {
       cancelled = true
     }
-  }, [orderId, reloadKey])
+  }, [orderId, reloadKey, liveVersion])
 
   if (loading) return <p className="text-sm text-slate-500">Loading…</p>
   if (error) return <p className="text-sm text-red-700">{error}</p>

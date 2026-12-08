@@ -12,6 +12,7 @@ import SerialNumber from '../SerialNumber'
 import SignatureInput, { type SignatureInputHandle } from '../SignatureInput'
 import { Field, Modal, buttonClass, inputClass, secondaryButtonClass } from '../form'
 import CeDeclarationsTable from './CeDeclarationsTable'
+import { useLiveVersion } from '../../lib/live'
 
 type Machine = { id: string; machine_type: string; serial_number: string | null }
 
@@ -59,6 +60,7 @@ export default function CeIssueDialog({ orderId, machineIds, onClose, onIssued }
   const options = useMemo(() => ({ place, date, signer }), [place, date, signer])
 
   // Directives and missing details of every machine, shown before generating.
+  const liveVersion = useLiveVersion(['ce_declaration_data'])
   useEffect(() => {
     if (!supabase || !machines.length) return
     let stop = false
@@ -70,7 +72,7 @@ export default function CeIssueDialog({ orderId, machineIds, onClose, onIssued }
     return () => {
       stop = true
     }
-  }, [machines])
+  }, [machines, liveVersion])
   const selected = machines.filter((m) => chosen.has(m.id))
 
   /** What each chosen machine's declaration would say (and what is missing). */

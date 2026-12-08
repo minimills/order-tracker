@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode, useRef } from 'react'
 import { useBreadcrumbs } from '../lib/breadcrumbs'
 import ShipDateHistory from '../components/order/ShipDateHistory'
 import QueuePlaceDialog from '../components/order/QueuePlaceDialog'
@@ -48,6 +48,7 @@ import CeRegister from '../components/ce/CeRegister'
 import PrintButton from '../components/print/PrintButton'
 import OrderNavigator from '../components/order/OrderNavigator'
 import SearchSelect from '../components/SearchSelect'
+import { useEditGuard, useLiveReload } from '../lib/live'
 
 type Machine = {
   id: string
@@ -159,6 +160,8 @@ function OrderPageBody() {
   const [savingNotes, setSavingNotes] = useState(false)
   // Bumped to reset the note editor (Undo).
   const [notesVersion, setNotesVersion] = useState(0)
+  const notesDirtyRef = useRef(false)
+  const shownNotesRef = useRef<string | null>(null)
 
   const load = useCallback(async () => {
     if (!supabase || !id) return
@@ -188,7 +191,12 @@ function OrderPageBody() {
     const firstError = c.error ?? m.error ?? p.error ?? cr.error
     if (firstError) toast.error(friendlyError(firstError))
     setOrder(o)
-    setNotes(o.notes ?? '')
+    // Notes being typed are never replaced; when they are not being edited, the box follows the saved notes.
+    if (!notesDirtyRef.current) {
+      setNotes(o.notes ?? '')
+      if ((o.notes ?? '') !== shownNotesRef.current) setNotesVersion((v) => v + 1)
+      shownNotesRef.current = o.notes ?? ''
+    }
     setCustomer((c.data as Customer) ?? null)
     setMachines(
       ((m.data as unknown as Machine[]) ?? []).sort(
@@ -217,6 +225,24 @@ function OrderPageBody() {
     setLoading(false)
     setReloadKey((k) => k + 1)
   }, [id, seesPayments, seesCrating, seesChecks, seesProduction, can])
+  useLiveReload(['board_cards', 'boards', 'crate_report', 'customer_list', 'machine_checklist_status', 'machine_production_progress', 'order_machines', 'order_summary', 'orders', 'payment_overview', 'payments', 'crates', 'customers'], load)
+  const notesDirty = !!order && notes !== (order.notes ?? '')
+  useEffect(() => {
+    notesDirtyRef.current = notesDirty
+  })
+  // Someone else saves this order while its notes are being edited: a notice, and a choice before saving over them.
+  const guard = useEditGuard({
+    table: 'orders',
+    id: order?.id,
+    loaded: order?.id,
+    dirty: notesDirty,
+    what: order ? `Order ${order.order_code}` : undefined,
+    reload: async () => {
+      notesDirtyRef.current = false
+      shownNotesRef.current = null
+      await load()
+    },
+  })
 
   useEffect(() => {
     // load() only sets state after the database answers.
@@ -278,11 +304,14 @@ function OrderPageBody() {
 
   async function saveNotes() {
     if (!supabase || !order) return
+    if (!(await guard.beforeSave())) return
     setSavingNotes(true)
     const { error: e } = await supabase.from('orders').update({ notes: notes || null }).eq('id', order.id)
     setSavingNotes(false)
     if (e) return toast.error(friendlyError(e))
     toast.success('Notes saved.')
+    notesDirtyRef.current = false
+    shownNotesRef.current = notes
     load()
   }
 

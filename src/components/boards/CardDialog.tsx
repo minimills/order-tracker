@@ -1,6 +1,6 @@
 // @permission-scope boards.card.open
 import FilesPanel from '../files/FilesPanel'
-import { Fragment, useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useAuth } from '../../lib/auth'
@@ -50,6 +50,7 @@ import { askText, confirmAction } from '../../lib/confirm'
 import Icon from '../Icon'
 import SearchSelect from '../SearchSelect'
 import Avatar from '../Avatar'
+import { useEditGuard, useLiveReload } from '../../lib/live'
 
 type Props = { cardId: string; data: BoardData; level: BoardLevel; onClose: () => void; onChanged: () => void; onOpenCard?: (id: string) => void }
 
@@ -116,6 +117,33 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
     setTimes((t.data as TaskTime[]) ?? [])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cardId, card?.title, items.length, can])
+  useLiveReload(['board_card_events', 'board_comments', 'board_task_times'], loadDetails)
+
+  // Live (the board reloads the card): the title box follows a change by someone else unless it is being edited here.
+  const shownTitle = useRef(card?.title ?? '')
+  useEffect(() => {
+    if (!card) return
+    if (title === shownTitle.current && card.title !== shownTitle.current) setTitle(card.title)
+    shownTitle.current = card.title
+    // Only when the saved title changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card?.title])
+  // Someone else saves this card while its title or description is being edited: a notice, and a choice before saving over it.
+  const guard = useEditGuard({
+    table: 'board_cards',
+    id: cardId,
+    loaded: cardId,
+    dirty: desc !== null || (!!card && title.trim() !== card.title),
+    what: card?.title,
+    reload: async () => {
+      if (!supabase) return
+      const { data: row } = await supabase.from('board_cards').select('title, description').eq('id', cardId).maybeSingle()
+      if (!row) return
+      setTitle(row.title as string)
+      shownTitle.current = row.title as string
+      if (desc !== null) setDesc((row.description as string | null) ?? '')
+    },
+  })
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect
@@ -269,7 +297,7 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
             value={title}
             disabled={!mayEdit}
             onChange={(e) => setTitle(e.target.value)}
-            onBlur={() => title.trim() && title.trim() !== card.title && updateCard({ title: title.trim() })}
+            onBlur={async () => title.trim() && title.trim() !== card.title && (await guard.beforeSave()) && updateCard({ title: title.trim() })}
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
           />
         </Can>
@@ -441,7 +469,7 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
                       type="button"
                       className={buttonClass}
                       disabled={busy}
-                      onClick={async () => (await updateCard({ description: desc || null })) && setDesc(null)}
+                      onClick={async () => (await guard.beforeSave()) && (await updateCard({ description: desc || null })) && setDesc(null)}
                     >
                       Save Changes
                     </button>

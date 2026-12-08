@@ -13,6 +13,7 @@ import { buttonClass, Field, inputClass, Modal, narrowInputClass, secondaryButto
 import RichText from '../RichText'
 import RichTextEditor from '../RichTextEditor'
 import { isEmptyRichText } from '../../lib/richText'
+import { useLiveReload } from '../../lib/live'
 
 const NOTE_WIDTH = 240 // px
 const COLUMNS = 'id, title, body, colour, checklist, pos_x, pos_y, z, remind_at, reminded_at, updated_at, archived, archived_at'
@@ -56,6 +57,7 @@ export default function MyNotes({ highlightId }: { highlightId: string | null })
     if (error) return toast.error(friendlyError(error))
     setAll((data as PersonalNote[]) ?? [])
   }, [])
+  useLiveReload(['personal_notes'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

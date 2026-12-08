@@ -9,6 +9,7 @@ import { supabase } from '../../lib/supabase'
 import { HEALTH_DEFAULTS, HEALTH_DIRECTIONS, healthFor, healthValueText, healthWidgets, healthWords, type Health } from '../../lib/widgets'
 import { ACTION } from '../../lib/wording'
 import SearchSelect from '../../components/SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 const GAUGES = CHARTS.filter((c) => c.types.includes('gauge_targets'))
 const blank: Target = { good: 'low', green: 0, amber: 0, max: 100 }
@@ -19,12 +20,13 @@ export default function DashboardChartsPage() {
   const [s, setS] = useState<ChartSettings | null>(null)
   const [saved, setSaved] = useState('')
   const [busy, setBusy] = useState(false)
+  const liveVersion = useLiveVersion(['app_settings'], { dirty: saved !== '' && JSON.stringify(s) !== saved, what: 'Dashboard chart settings' })
   useEffect(() => {
     loadChartSettings().then((v) => {
       setS(v)
       setSaved(JSON.stringify(v))
     })
-  }, [])
+  }, [liveVersion])
   if (!s) return <p className="text-sm text-slate-500">Loading…</p>
 
   const setHealth = (key: string, h: Health | null) => {

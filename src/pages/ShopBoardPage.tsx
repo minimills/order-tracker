@@ -20,6 +20,7 @@ import type { OrderSummaryRow } from '../lib/types'
 import SerialNumber from '../components/SerialNumber'
 import Icon from '../components/Icon'
 import SearchSelect from '../components/SearchSelect'
+import { useLiveVersion } from '../lib/live'
 
 type Machine = {
   id: string
@@ -68,6 +69,7 @@ export default function ShopBoardPage() {
   const fStage = params.get('stage') ?? ''
   const fQ = params.get('q') ?? ''
 
+  const liveVersion = useLiveVersion(['crate_report', 'order_machines', 'order_summary', 'orders'])
   useEffect(() => {
     if (!supabase) return
     let cancelled = false
@@ -101,7 +103,7 @@ export default function ShopBoardPage() {
     return () => {
       cancelled = true
     }
-  }, [reloadKey, seesCrating])
+  }, [reloadKey, seesCrating, liveVersion])
 
   const machinesByOrder = new Map<string, Machine[]>()
   for (const m of machines) {

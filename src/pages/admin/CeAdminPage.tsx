@@ -14,6 +14,7 @@ import { supabase } from '../../lib/supabase'
 import SearchSelect from '../../components/SearchSelect'
 import PlaceholderChips from '../../components/email/PlaceholderChips'
 import { chipsFrom, senderChips, usePlaceholderTargets } from '../../lib/placeholders'
+import { useLiveVersion } from '../../lib/live'
 
 type Template = { id: string; key: 'ce_ec' | 'ce_eu'; name: string; title: string; part1: string; part2: string }
 
@@ -37,6 +38,7 @@ export default function CeAdminPage() {
   const [previewMachine, setPreviewMachine] = useState('')
 
   // Machines to preview with (newest first).
+  const liveVersion = useLiveVersion(['order_machine_status'])
   useEffect(() => {
     supabase
       ?.from('order_machine_status')
@@ -47,10 +49,14 @@ export default function CeAdminPage() {
       .then(({ data }) => {
         const list = (data as { id: string; machine_type: string; serial_number: string }[]) ?? []
         setMachines(list)
-        if (list[0]) setPreviewMachine(list[0].id)
+        setPreviewMachine((cur) => (cur && list.some((m) => m.id === cur) ? cur : (list[0]?.id ?? '')))
       })
-  }, [])
+  }, [liveVersion])
 
+  const ceVersion = useLiveVersion(['app_settings', 'document_templates'], {
+    dirty: (!!s && !!saved && JSON.stringify(s) !== JSON.stringify(saved)) || JSON.stringify(templates) !== JSON.stringify(savedTpl),
+    what: 'Declaration of Conformity settings',
+  })
   useEffect(() => {
     loadCeSettings().then((v) => {
       setS(v)
@@ -65,7 +71,7 @@ export default function CeAdminPage() {
         setTemplates((data as Template[]) ?? [])
         setSavedTpl((data as Template[]) ?? [])
       })
-  }, [])
+  }, [ceVersion])
 
   if (!s || !saved) return <p className="p-6 text-center text-slate-500">Loading…</p>
   const set = (k: keyof CeSettings) => (e: { target: { value: string } }) => setS({ ...s, [k]: e.target.value })

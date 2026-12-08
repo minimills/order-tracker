@@ -4,6 +4,7 @@ import { usePermissions } from '../lib/permissions'
 import { supabase } from '../lib/supabase'
 import Can from './Can'
 import Icon from './Icon'
+import { useLiveVersion } from '../lib/live'
 
 type NewOrder = { id: string; order_code: string; customer_name: string; customer_company: string | null; shownAt: number }
 const SHOW_MS = 60_000
@@ -20,6 +21,7 @@ export default function NewOrderBanner() {
   const seen = useRef(new Set<string>())
   const [list, setList] = useState<NewOrder[]>([])
 
+  const liveVersion = useLiveVersion(['order_summary'])
   useEffect(() => {
     if (!enabled || !supabase) return
     // Only orders added after the page opened (a refresh starts again).
@@ -43,7 +45,7 @@ export default function NewOrderBanner() {
       window.clearInterval(t)
       window.clearInterval(tidy)
     }
-  }, [enabled])
+  }, [enabled, liveVersion])
 
   if (!list.length) return null
   return (

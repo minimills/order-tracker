@@ -31,6 +31,7 @@ import {
   type PaymentFilters,
 } from '../lib/paymentFilters'
 import PrintButton from '../components/print/PrintButton'
+import { liveNewClass, useLiveReload } from '../lib/live'
 
 type GroupKey = 'overdue' | 'week' | 'later' | 'paid'
 
@@ -90,6 +91,7 @@ export default function PaymentsPage() {
     setAll(data)
     setLoading(false)
   }, [])
+  useLiveReload(['payment_overview'], load)
 
   useEffect(() => {
     // load() only sets state after the database answers.
@@ -336,7 +338,7 @@ export default function PaymentsPage() {
                 {grouped[g.key].map((p) => (
                   <li
                     key={p.id}
-                    className="grid gap-x-4 gap-y-2 px-4 py-3 text-sm lg:grid-cols-[8.5rem_minmax(0,1fr)_auto_auto_auto] lg:items-center"
+                    className={`${liveNewClass('payments', p.id)} grid gap-x-4 gap-y-2 px-4 py-3 text-sm lg:grid-cols-[8.5rem_minmax(0,1fr)_auto_auto_auto] lg:items-center`}
                   >
                     <div>
                       <div className="font-medium">{showDate(p.due_date)}</div>

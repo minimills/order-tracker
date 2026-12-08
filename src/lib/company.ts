@@ -1,3 +1,4 @@
+import { useLiveVersion } from './live'
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 
@@ -20,6 +21,7 @@ export const EMPTY_COMPANY: Company = { name: 'Belfast Mini Mills', address: '',
 
 export function useCompany() {
   const [company, setCompany] = useState<Company>(EMPTY_COMPANY)
+  const live = useLiveVersion(['app_settings'])
   useEffect(() => {
     supabase
       ?.from('app_settings')
@@ -27,7 +29,7 @@ export function useCompany() {
       .eq('key', 'company')
       .maybeSingle()
       .then(({ data }) => data?.value && setCompany({ ...EMPTY_COMPANY, ...(data.value as Partial<Company>) }))
-  }, [])
+  }, [live])
   return company
 }
 

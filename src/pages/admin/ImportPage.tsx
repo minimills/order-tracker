@@ -17,6 +17,7 @@ import { checkImport, type ExistingOrder, type ImportContext, type ImportType } 
 import { downloadWorkbook, readWorkbook } from '../../lib/sheetImport/xlsx'
 import { supabase } from '../../lib/supabase'
 import SearchSelect from '../../components/SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type Filter = 'all' | 'attention' | 'errors'
 type Summary = Record<string, number | Record<string, number>>
@@ -66,6 +67,7 @@ export default function ImportPage() {
     }
     setOptions(lists)
   }, [])
+  useLiveReload(['machine_types', 'option_lists'], loadTypes)
   useEffect(() => {
     // loadTypes() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

@@ -17,6 +17,7 @@ import { supabase } from '../../lib/supabase'
 import { useOptionList } from '../../lib/useOptionList'
 import { ACTION } from '../../lib/wording'
 import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 export type Incoming = {
   id: string
@@ -81,6 +82,7 @@ export default function IncomingShipments() {
     if (r.error) toast.error(friendlyError(r.error))
     setRows(r.data)
   }, [])
+  useLiveReload(['incoming_shipments'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

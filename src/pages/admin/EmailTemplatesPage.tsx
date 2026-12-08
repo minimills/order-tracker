@@ -10,6 +10,7 @@ import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
 import PlaceholderChips from '../../components/email/PlaceholderChips'
 import { chipsFrom, senderChips, usePlaceholderTargets } from '../../lib/placeholders'
+import { useLiveVersion } from '../../lib/live'
 
 const PLACEHOLDERS = '{customer_company}, {customer_name}, {order_number}, {title}, {company_name}'
 const REMINDER_CHIPS = [{ title: 'Order and customer', items: chipsFrom(REMINDER_PLACEHOLDERS) }, senderChips()]
@@ -35,12 +36,14 @@ export default function EmailTemplatesPage() {
   const [busy, setBusy] = useState(false)
   const targets = usePlaceholderTargets()
 
+  // Live: saved by someone else → reloaded, or a notice while these templates have unsaved changes.
+  const liveVersion = useLiveVersion(['app_settings'], { dirty: saved !== '' && JSON.stringify(t) !== saved, what: 'Email templates' })
   useEffect(() => {
     loadEmailTemplates().then((v) => {
       setT(v)
       setSaved(JSON.stringify(v))
     })
-  }, [])
+  }, [liveVersion])
 
   async function save() {
     if (!supabase || !t) return

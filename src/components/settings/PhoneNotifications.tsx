@@ -7,6 +7,7 @@ import { friendlyError } from '../../lib/format'
 import { currentSubscription, disablePushHere, enablePushHere, pushSupport } from '../../lib/push'
 import { supabase } from '../../lib/supabase'
 import { buttonClass, secondaryButtonClass } from '../form'
+import { useLiveReload } from '../../lib/live'
 
 type Device = { id: string; endpoint: string; device_name: string | null; created_at: string; last_used_at: string | null }
 
@@ -24,6 +25,7 @@ export default function PhoneNotifications() {
     setDevices((data as Device[]) ?? [])
     setHere((await currentSubscription())?.endpoint ?? null)
   }, [])
+  useLiveReload(['push_subscriptions'], load)
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect
     load()

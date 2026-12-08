@@ -1,3 +1,4 @@
+// @live-exempt only saves; the permissions it edits come from Admin → Users, which reloads live.
 // @permission-scope admin.users
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'

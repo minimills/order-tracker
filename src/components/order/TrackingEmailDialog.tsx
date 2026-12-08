@@ -22,6 +22,7 @@ import { customerSendProblem } from '../../lib/sender'
 import { isEmptyRichText } from '../../lib/richText'
 import { mySenderValues } from '../../lib/placeholders'
 import { fillTrackingMessage, type TrackingInfo } from '../../lib/customerTracking'
+import { useLiveVersion } from '../../lib/live'
 
 type Sent = { id: string; to_emails: string[]; subject: string; status: 'sent' | 'failed'; sent_by_name: string | null; sent_at: string }
 
@@ -38,6 +39,7 @@ export default function TrackingEmailDialog({ info, onClose, onSent }: { info: T
   const [sent, setSent] = useState<Sent[]>([])
   const [busy, setBusy] = useState(false)
 
+  const liveVersion = useLiveVersion(['my_placeholder_values', 'order_tracking_sends'])
   useEffect(() => {
     void mySenderValues().then(setMine)
     supabase
@@ -47,7 +49,7 @@ export default function TrackingEmailDialog({ info, onClose, onSent }: { info: T
       .order('sent_at', { ascending: false })
       .limit(5)
       .then(({ data }) => setSent((data as Sent[] | null) ?? []))
-  }, [info.order_id])
+  }, [info.order_id, liveVersion])
 
   const values = useMemo(
     () => ({

@@ -1,5 +1,5 @@
 // @permission-scope admin.alerts
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { buttonClass, Field } from '../components/form'
@@ -7,6 +7,7 @@ import { DEFAULT_THRESHOLDS, useAlerts, type AlertThresholds } from '../lib/aler
 import { usePermissions } from '../lib/permissions'
 import { friendlyError } from '../lib/format'
 import { supabase } from '../lib/supabase'
+import { useLiveForm } from '../lib/live'
 
 type Draft = Record<keyof AlertThresholds, string>
 
@@ -26,18 +27,18 @@ export default function AlertSettingsPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
-    if (!supabase) return
-    supabase
-      .from('app_settings')
-      .select('value')
-      .eq('key', 'alerts')
-      .maybeSingle()
-      .then(({ data }) => {
-        setDraft(toDraft({ ...DEFAULT_THRESHOLDS, ...((data?.value as Partial<AlertThresholds>) ?? {}) }))
-        setLoading(false)
-      })
-  }, [])
+  const live = useLiveForm(
+    ['app_settings'],
+    draft,
+    async () => {
+      if (!supabase) return null
+      const { data } = await supabase.from('app_settings').select('value').eq('key', 'alerts').maybeSingle()
+      setLoading(false)
+      return toDraft({ ...DEFAULT_THRESHOLDS, ...((data?.value as Partial<AlertThresholds>) ?? {}) })
+    },
+    setDraft,
+    'Alert settings',
+  )
 
   function check(d: Draft) {
     const e: Partial<Draft> = {}
@@ -65,6 +66,7 @@ export default function AlertSettingsPage() {
     const { error } = await supabase.from('app_settings').upsert({ key: 'alerts', value })
     setSaving(false)
     if (error) return toast.error(friendlyError(error))
+    live.saved(draft)
     toast.success('Alert settings saved.')
     refresh()
   }

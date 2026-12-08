@@ -1,23 +1,27 @@
 // @permission-scope admin.company
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import AdminPageHeader from '../../components/admin/AdminPageHeader'
 import { buttonClass, Field, inputClass } from '../../components/form'
 import { EMPTY_COMPANY, shrinkImage, type Company } from '../../lib/company'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
+import { useLiveForm } from '../../lib/live'
 
 export default function CompanyPage() {
   const [f, setF] = useState<Company>(EMPTY_COMPANY)
   const [saving, setSaving] = useState(false)
-  useEffect(() => {
-    supabase
-      ?.from('app_settings')
-      .select('value')
-      .eq('key', 'company')
-      .maybeSingle()
-      .then(({ data }) => data?.value && setF({ ...EMPTY_COMPANY, ...(data.value as Partial<Company>) }))
-  }, [])
+  // Loaded, and reloaded live when someone else saves (a notice instead while this form has changes).
+  const live = useLiveForm(
+    ['app_settings'],
+    f,
+    async () => {
+      const { data } = (await supabase?.from('app_settings').select('value').eq('key', 'company').maybeSingle()) ?? { data: null }
+      return data?.value ? { ...EMPTY_COMPANY, ...(data.value as Partial<Company>) } : null
+    },
+    setF,
+    'Company details',
+  )
 
   const set = (key: keyof Company) => (e: { target: { value: string } }) => setF({ ...f, [key]: e.target.value })
 
@@ -49,6 +53,7 @@ export default function CompanyPage() {
     const { error } = await supabase.from('app_settings').upsert({ key: 'company', value })
     setSaving(false)
     if (error) return toast.error(friendlyError(error))
+    live.saved(f)
     toast.success('Company details saved.')
   }
 

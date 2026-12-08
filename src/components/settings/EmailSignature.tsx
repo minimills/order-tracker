@@ -12,6 +12,7 @@ import { friendlyError } from '../../lib/format'
 import { forgetSender } from '../../lib/sender'
 import { supabase } from '../../lib/supabase'
 import { ACTION, MESSAGE } from '../../lib/wording'
+import { useLiveReload } from '../../lib/live'
 
 /**
  * Settings → Email Signature: the signature added after every email the
@@ -27,18 +28,26 @@ export default function EmailSignature() {
   // The result of Send Me a Sample Email, shown next to the button (a toast alone was easy to miss).
   const [sampleState, setSampleState] = useState<{ sending: boolean; ok?: boolean; text?: string }>({ sending: false })
 
+  const [ownSaved, setOwnSaved] = useState('')
   const load = useCallback(async () => {
     if (!supabase) return
     const { data: d, error } = await supabase.rpc('my_email_signature')
     if (error) return toast.error(friendlyError(error))
     const s = d as MySignature
     setData(s)
-    setOwn({
+    const mine = {
       html: s.own.body ?? '', logo: s.own.logo, logo_position: s.own.logo_position ?? 'below', logo_height: s.own.logo_height ?? 48,
       job_title: s.own.job_title ?? '', phone: s.own.phone ?? '',
-    })
+    } as typeof own
+    setOwn(mine)
+    setOwnSaved(JSON.stringify(mine))
     setUse(s.current.source === 'given' || s.current.source === 'chosen' ? (s.current.template_id ?? 'own') : (s.own.use_template ?? 'own'))
   }, [])
+  // A signature being written is never replaced by a change made elsewhere (a notice instead).
+  useLiveReload(['my_email_signature', 'email_signature_templates', 'email_signature_template_targets'], load, {
+    dirty: ownSaved !== '' && JSON.stringify(own) !== ownSaved,
+    what: 'Email signature',
+  })
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

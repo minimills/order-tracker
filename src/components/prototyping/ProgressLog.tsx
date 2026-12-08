@@ -24,6 +24,7 @@ import { supabase } from '../../lib/supabase'
 import { useOptionList } from '../../lib/useOptionList'
 import { ACTION, confirmText } from '../../lib/wording'
 import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 const COLUMNS =
   'id, project_id, entry_date, kind, title, card_id, hypothesis, work, results, worked, not_worked, next_steps, author_email, author_name, created_at, edited_at, edited_by_name, edit_count, archived'
@@ -48,6 +49,7 @@ export default function ProgressLog({ project, level, tasks }: { project: Projec
     const { data } = await q
     setRows((data as LogEntry[] | null) ?? [])
   }, [project.id, showArchived])
+  useLiveReload(['proto_log_entries'], load)
   useEffect(() => {
     load()
   }, [load])

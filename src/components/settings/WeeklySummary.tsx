@@ -6,6 +6,7 @@ import { supabase } from '../../lib/supabase'
 import Can from '../Can'
 import { narrowInputClass, secondaryButtonClass, Switch } from '../form'
 import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type Block = { key: string; title: string; description: string; allowed: boolean }
 type Data = {
@@ -44,6 +45,7 @@ export default function WeeklySummary() {
     setModes(out)
     setMe(u.data.user?.email?.toLowerCase() ?? '')
   }, [])
+  useLiveReload(['my_weekly_summary', 'notification_kinds', 'notification_settings'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

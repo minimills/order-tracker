@@ -43,6 +43,8 @@ const EXEMPT = {
   'src/components/RequireAuth.tsx': 'sign-in check (before permissions are known)',
   'src/components/AuthProvider.tsx': 'sign-in state',
   'src/components/PermissionsProvider.tsx': 'loads permissions',
+  'src/components/live/LiveProvider.tsx': 'live updates: the Realtime connection and the shared data layer (shows nothing itself; RLS decides what each person receives)',
+  'src/components/live/LiveIndicator.tsx': 'layout chrome: "Reconnecting…" / "Offline", shown to everyone signed in only when the connection is lost',
   'src/components/Layout.tsx': 'menu is built from NAV_ITEMS (each item has a permission); menu button and sign-out are for everyone',
   'src/components/ConfirmHost.tsx': 'the shared Confirm / Cancel box; every place that opens it is checked',
   'src/components/PlaceholderPage.tsx': 'layout helper; where it is used is checked',

@@ -12,6 +12,7 @@ import { supabase } from '../lib/supabase'
 import { hoursText } from '../lib/timers'
 import { ACTION } from '../lib/wording'
 import SearchSelect from '../components/SearchSelect'
+import { useLiveReload } from '../lib/live'
 
 type PlanItem = {
   id: string
@@ -109,6 +110,7 @@ export default function WeekPlanPage() {
     setCandidates((c.data as Candidate[] | null) ?? [])
     setPeople((pp.data as Person[] | null) ?? [])
   }, [week, who, me])
+  useLiveReload(['plan_candidates', 'plan_people', 'week_plan'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

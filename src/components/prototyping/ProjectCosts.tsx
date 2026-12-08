@@ -20,6 +20,7 @@ import { useOptionList } from '../../lib/useOptionList'
 import { useRecordFiles } from '../../lib/files'
 import { ACTION, confirmText } from '../../lib/wording'
 import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 const COLUMNS =
   'id, project_id, purchased_on, item, supplier, quantity, unit, unit_cost, cost, currency, exchange_rate, cost_cad, category, card_id, notes, created_by_name, created_at, updated_by_name, archived'
@@ -37,6 +38,7 @@ export default function ProjectCosts({ project, level, tasks }: { project: Proje
     const { data } = await q
     setRows(((data as Material[] | null) ?? []).map((m) => ({ ...m, cost: Number(m.cost), cost_cad: Number(m.cost_cad), quantity: Number(m.quantity) })))
   }, [project.id, showArchived])
+  useLiveReload(['proto_materials'], load)
   useEffect(() => {
     load()
   }, [load])

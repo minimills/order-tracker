@@ -14,6 +14,7 @@ import Can from '../Can'
 import RichTextEditor from '../RichTextEditor'
 import { buttonClass, Field, inputClass, Modal, narrowInputClass, secondaryButtonClass } from '../form'
 import SearchSelect from '../SearchSelect'
+import { useEditGuard } from '../../lib/live'
 
 type Target = Pick<Audience, 'target_type' | 'target'>
 
@@ -44,10 +45,15 @@ export default function NoticeDialog({ notice, audience, onClose, onSaved }: { n
   const allowedPriority = { normal: true, important: can('notices.priority.important', 'edit'), urgent: can('notices.priority.urgent', 'edit') }
   const priorities = (['normal', 'important', 'urgent'] as Priority[]).filter((p) => allowedPriority[p] || p === notice?.priority)
 
+  // Someone else saves this while the window is open: a notice, and a choice before saving over it
+  // ("Use Their Version" closes the window; the page behind it already shows their version).
+  const guard = useEditGuard({ table: 'notices', id: notice?.id, loaded: notice?.id, dirty: true, what: notice?.title, reload: onClose })
+
   async function save() {
     if (!supabase) return
     if (!title.trim()) return setError('Enter a title.')
     if (!everyone && targets.length === 0) return setError('Choose who the notice is for.')
+    if (!(await guard.beforeSave())) return
     if (showUntil && showUntil < showFrom) return setError('The "show until" date must be on or after the "show from" date.')
     setBusy(true)
     setError(null)

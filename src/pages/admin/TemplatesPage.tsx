@@ -15,6 +15,7 @@ import { confirmAction } from '../../lib/confirm'
 import { supabase } from '../../lib/supabase'
 import PlaceholderChips from '../../components/email/PlaceholderChips'
 import { usePlaceholderTargets } from '../../lib/placeholders'
+import { useLiveVersion } from '../../lib/live'
 
 type Template = { id: string; key: string; name: string; title: string; part1: string; part2: string; updated_at: string }
 
@@ -29,6 +30,10 @@ export default function TemplatesPage() {
   const company = useCompany()
   const today = todayISO()
 
+  const liveVersion = useLiveVersion(['document_templates'], {
+    dirty: !!t && !!saved && (t.title !== saved.title || t.part1 !== saved.part1 || t.part2 !== saved.part2),
+    what: 'Template',
+  })
   useEffect(() => {
     supabase
       ?.from('document_templates')
@@ -41,7 +46,7 @@ export default function TemplatesPage() {
         setT(data as Template | null)
         setVersion((v) => v + 1)
       })
-  }, [key])
+  }, [key, liveVersion])
 
   if (!t || !saved) return <p className="p-6 text-center text-slate-500">Loading…</p>
   const dirty = t.title !== saved.title || t.part1 !== saved.part1 || t.part2 !== saved.part2

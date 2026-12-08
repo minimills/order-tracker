@@ -18,6 +18,7 @@ import { useStageLabels } from '../lib/stages'
 import { supabase } from '../lib/supabase'
 import { BOARD_STAGES, type OrderSummaryRow, type Stage } from '../lib/types'
 import PrintButton from '../components/print/PrintButton'
+import { useLiveReload } from '../lib/live'
 
 type Column = { stage: Stage; title: string; hint?: string; permission: string }
 
@@ -123,6 +124,7 @@ export default function OrdersBoardPage() {
     setOrders(all)
     setLoading(false)
   }, [seesChips, can])
+  useLiveReload(['machine_production_progress', 'machine_types', 'order_machine_status', 'order_summary'], load)
 
   useEffect(() => {
     // load() only sets state after the database answers.

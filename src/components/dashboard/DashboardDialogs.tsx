@@ -15,6 +15,7 @@ import { CHART_SETTINGS_DEFAULT, loadChartSettings } from '../../lib/dashboardCh
 import { HEALTH_DIRECTIONS, healthFor, healthValueText, healthWidgets, healthWords, WIDGET_COLOURS, WIDGETS, widgetAllowed, widgetDef, widgetTitle, type Health, type Widget } from '../../lib/widgets'
 import { ACTION } from '../../lib/wording'
 import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 /** Add Widget: only the widgets this person is allowed to see (the template editor offers all). */
 export function WidgetLibraryDialog({ onAdd, onClose, showAll }: { have?: string[]; onAdd: (key: string) => void; onClose: () => void; showAll?: boolean }) {
@@ -91,9 +92,10 @@ export function WidgetSettingsDialog({
   const [sz, setSz] = useState({ w: size?.w ?? def?.w ?? 4, h: size?.h ?? def?.h ?? 3 })
   const { departments } = useDepartments()
   const [company, setCompany] = useState<Record<string, Health>>(CHART_SETTINGS_DEFAULT.health)
+  const liveVersion = useLiveVersion(['app_settings'])
   useEffect(() => {
     loadChartSettings().then((v) => setCompany(v.health ?? {}))
-  }, [])
+  }, [liveVersion])
   const judged = healthWidgets().some((h) => h.key === widget.key)
   const shared = healthFor({ key: widget.key }, company)
   const [opts, setOpts] = useState<{ types: string[]; countries: string[]; boards: { id: string; name: string }[] }>({ types: [], countries: [], boards: [] })
@@ -304,9 +306,10 @@ export function ShareDashboardDialog({ dashboardId, name, onClose }: { dashboard
   const [people, setPeople] = useState<{ email: string; name: string }[]>([])
   const [chosen, setChosen] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
+  const liveVersion2 = useLiveVersion(['dashboard_share_people'])
   useEffect(() => {
     supabase?.rpc('dashboard_share_people').then(({ data }) => setPeople((data as { email: string; name: string }[]) ?? []))
-  }, [])
+  }, [liveVersion2])
   async function share() {
     if (!supabase) return
     setBusy(true)

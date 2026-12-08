@@ -14,6 +14,7 @@ import { showHours, usePayrollSettings } from '../../lib/timesheets'
 import { useDepartments } from '../../lib/useDepartments'
 import PrintButton from '../print/PrintButton'
 import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 type CostRow = {
   employee_id: string
@@ -87,6 +88,7 @@ export default function LabourCost({ print = false }: { print?: boolean }) {
     setParams(p, { replace: true })
   }
 
+  const liveVersion = useLiveVersion(['labour_cost_weeks'])
   useEffect(() => {
     if (!supabase) return
     const from = `${Math.min(year, compare ?? year)}-01-01`
@@ -96,7 +98,7 @@ export default function LabourCost({ print = false }: { print?: boolean }) {
       setRows(((data as CostRow[]) ?? []).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v) && k !== 'week_start' ? Number(v) : v])) as CostRow))
       setLoading(false)
     })
-  }, [year, compare])
+  }, [year, compare, liveVersion])
 
   const inDept = (r: CostRow) => !dept || r.department_id === dept
   const yearRows = rows.filter((r) => r.week_start.startsWith(String(year)) && inDept(r))

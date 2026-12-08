@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import Can from '../components/Can'
@@ -28,6 +28,7 @@ import { ACTION, confirmText } from '../lib/wording'
 import AddPersonDialog from '../components/contacts/AddPersonDialog'
 import SearchSelect from '../components/SearchSelect'
 import ContactPicker from '../components/contacts/ContactPicker'
+import { useEditGuard, useLiveReload } from '../lib/live'
 
 type Draft = {
   name: string
@@ -104,6 +105,10 @@ export default function ContactPage() {
   const [loading, setLoading] = useState(!isNew)
   const [editing, setEditing] = useState(isNew)
   const [draft, setDraft] = useState<Draft>(() => toDraft(null, params.get('company') ?? ''))
+  const editingRef = useRef(editing)
+  useEffect(() => {
+    editingRef.current = editing
+  })
   const [saving, setSaving] = useState(false)
   const [people, setPeople] = useState<Contact[]>([])
   const [links, setLinks] = useState<Links | null>(null)
@@ -129,7 +134,8 @@ export default function ContactPage() {
     setContact(c)
     setLoading(false)
     if (!c) return
-    setDraft(toDraft(c))
+    // Never replace what someone is typing: the form follows the record only while it is not being edited.
+    if (!editingRef.current) setDraft(toDraft(c))
     const [p, l, t] = await Promise.all([c.is_company ? loadPeople(c.id) : Promise.resolve([]), loadLinks(c.id, (k) => can(k)), loadTimeline(c.id)])
     setPeople(p)
     setLinks(l)
@@ -138,6 +144,22 @@ export default function ContactPage() {
     // can() is stable for a visit
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [routeId])
+  useLiveReload(['contact_family', 'contact_list', 'contact_machines', 'contact_timeline', 'freight_breakdowns', 'order_summary', 'service_call_info', 'service_certificates'], load)
+  // Someone else saves this contact while it is being edited: a notice, and a choice before saving over it.
+  const guard = useEditGuard({
+    table: 'customers',
+    id: isNew ? null : routeId,
+    loaded: contact,
+    dirty: editing,
+    what: contact?.name,
+    reload: async () => {
+      if (!routeId) return
+      const c = await loadContact(routeId)
+      if (!c) return
+      setContact(c)
+      setDraft(toDraft(c))
+    },
+  })
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -152,42 +174,60 @@ export default function ContactPage() {
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }))
   const setAddress = (k: AddressKind, f: keyof Address, v: string) => setDraft((d) => ({ ...d, addresses: { ...d.addresses, [k]: { ...(d.addresses[k] ?? {}), [f]: v } } }))
 
-  async function save() {
-    if (!draft.name.trim()) return toast.error('Enter a name.')
-    setSaving(true)
-    const p: Record<string, unknown> = { id: routeId ?? null }
+  // The form as it was when Edit was pressed: saving sends only what this person changed,
+  // so a field someone else changed meanwhile is not put back (CLAUDE.md → LIVE UPDATES).
+  const startDraft = useRef<Draft | null>(null)
+  useEffect(() => {
+    if (editing && !startDraft.current) startDraft.current = draft
+    if (!editing) startDraft.current = null
+  }, [editing, draft])
+
+  function payloadOf(d: Draft): Record<string, unknown> {
+    const p: Record<string, unknown> = {}
     if (isNew || canEdit) {
       Object.assign(p, {
-        name: draft.name,
-        is_company: draft.is_company,
-        parent_id: draft.is_company ? null : draft.parent_id || null,
-        job_title: draft.is_company ? null : draft.job_title,
-        website: draft.website,
-        country: draft.country,
-        state_province: draft.state_province,
-        tax_region: draft.tax_region || null,
-        language: draft.language || null,
-        tags: draft.tags,
-        notes: isEmptyRichText(draft.notes) ? '' : draft.notes,
+        name: d.name,
+        is_company: d.is_company,
+        parent_id: d.is_company ? null : d.parent_id || null,
+        job_title: d.is_company ? null : d.job_title,
+        website: d.website,
+        country: d.country,
+        state_province: d.state_province,
+        tax_region: d.tax_region || null,
+        language: d.language || null,
+        tags: d.tags,
+        notes: isEmptyRichText(d.notes) ? '' : d.notes,
       })
     }
     if (canContact) {
       // Empty address parts are left out.
       const addresses = Object.fromEntries(
-        Object.entries(draft.addresses)
+        Object.entries(d.addresses)
           .map(([k, a]) => [k, Object.fromEntries(Object.entries(a ?? {}).filter(([, v]) => String(v ?? '').trim()))])
           .filter(([, a]) => Object.keys(a as object).length),
       )
       Object.assign(p, {
-        emails: draft.emails.map((e) => e.trim()).filter(Boolean),
-        phones: draft.phones.filter((x) => x.number.trim()),
+        emails: d.emails.map((e) => e.trim()).filter(Boolean),
+        phones: d.phones.filter((x) => x.number.trim()),
         addresses,
       })
     }
+    return p
+  }
+
+  async function save() {
+    if (!draft.name.trim()) return toast.error('Enter a name.')
+    if (!isNew && !(await guard.beforeSave())) return
+    setSaving(true)
+    const all = payloadOf(draft)
+    const before = !isNew && startDraft.current ? payloadOf(startDraft.current) : null
+    const p: Record<string, unknown> = { id: routeId ?? null }
+    for (const [k, v] of Object.entries(all)) if (!before || JSON.stringify(before[k]) !== JSON.stringify(v)) p[k] = v
     const r = await saveContact(p)
     setSaving(false)
     if (r.error) return toast.error(r.error)
     toast.success(isNew ? 'Contact created.' : 'Changes saved.')
+    editingRef.current = false
     setEditing(false)
     if (isNew) navigate(`/contacts/${r.id}`, { replace: true })
     else void load()

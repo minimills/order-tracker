@@ -3,6 +3,7 @@ import { useAuth } from '../lib/auth'
 import { allowedBy, PermissionsContext, type Perms } from '../lib/permissions'
 import type { Level } from '../lib/permissions/catalog'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { useLiveReload } from '../lib/live'
 
 /** Loads the signed-in person's permissions (admins can do everything). */
 export default function PermissionsProvider({ children }: { children: ReactNode }) {
@@ -21,6 +22,10 @@ export default function PermissionsProvider({ children }: { children: ReactNode 
       cancelled = true
     }
   }, [email, role, reloadKey])
+  // Permission changes for this person apply at once (Admin → Users, departments, presets).
+  useLiveReload(['my_permissions', 'user_permissions', 'user_departments', 'departments', 'permission_templates'], () =>
+    setReloadKey((k) => k + 1),
+  )
 
   // Without a database (first set-up) everything shows, so the warning can be read.
   const isAdmin = role === 'admin' || !isSupabaseConfigured

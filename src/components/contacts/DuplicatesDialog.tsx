@@ -6,10 +6,12 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
 import { Modal, secondaryButtonClass } from '../form'
+import { useLiveVersion } from '../../lib/live'
 
 /** "Find Duplicates": pairs that share an email, or the same name, company and country. */
 export default function DuplicatesDialog({ byId, onClose, onReview }: { byId: Map<string, Contact>; onClose: () => void; onReview: (pair: Contact[]) => void }) {
   const [pairs, setPairs] = useState<{ keep_id: string; other_id: string; reason: string }[] | null>(null)
+  const liveVersion = useLiveVersion(['contact_duplicates'])
   useEffect(() => {
     supabase?.rpc('contact_duplicates').then(({ data, error }) => {
       if (error) {
@@ -17,7 +19,7 @@ export default function DuplicatesDialog({ byId, onClose, onReview }: { byId: Ma
         setPairs([])
       } else setPairs((data as { keep_id: string; other_id: string; reason: string }[] | null) ?? [])
     })
-  }, [])
+  }, [liveVersion])
   const rows = (pairs ?? []).filter((p) => byId.has(p.keep_id) && byId.has(p.other_id))
   return (
     <Modal

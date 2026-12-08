@@ -9,6 +9,7 @@ import { clock, hfxTime, REASON_TEXT, timerName, touchActivity, type RunningTime
 import { ACTION } from '../../lib/wording'
 import Can from '../Can'
 import Icon from '../Icon'
+import { useLiveReload } from '../../lib/live'
 
 /**
  * Top bar: the person's running timer(s) and any "Still working on …?"
@@ -31,6 +32,7 @@ export default function TimerBar() {
     setChecks(((c.data as TimerCheck[] | null) ?? []).filter((x) => x.open))
     setLoadedAt(Date.now())
   }, [])
+  useLiveReload(['my_running_timers', 'my_timer_checks'], load)
 
   useEffect(() => {
     // load() only sets state after the database answers.

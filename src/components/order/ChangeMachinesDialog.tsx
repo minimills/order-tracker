@@ -7,6 +7,7 @@ import type { MachineType } from '../../lib/types'
 import ChangeList, { type SerialChange } from '../admin/ChangeList'
 import MachineTypeSearch from './MachineTypeSearch'
 import { buttonClass, inputClass, Modal, secondaryButtonClass } from '../form'
+import { useLiveVersion } from '../../lib/live'
 
 type Row = { key: number; typeId: string; quantity: string; serial: string }
 type Preview = {
@@ -41,6 +42,7 @@ export default function ChangeMachinesDialog({ orderId, orderCode, stage, mode, 
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
+  const liveVersion = useLiveVersion(['machine_types'])
   useEffect(() => {
     if (mode.kind !== 'add') return
     supabase
@@ -49,7 +51,7 @@ export default function ChangeMachinesDialog({ orderId, orderCode, stage, mode, 
       .eq('archived', false)
       .order('name')
       .then(({ data }) => setTypes((data as MachineType[]) ?? []))
-  }, [mode.kind])
+  }, [mode.kind, liveVersion])
 
   const args = () => {
     if (mode.kind === 'remove') return { p_add: [], p_remove: [mode.machineId] }
