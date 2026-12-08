@@ -42,6 +42,7 @@ import Icon from '../components/Icon'
 import OrderFreightSection from '../components/freight/OrderFreightSection'
 import ReminderDialog from '../components/reminders/ReminderDialog'
 import OrderServiceSection from '../components/service/OrderServiceSection'
+import CustomerUpdatesSection from '../components/order/CustomerUpdatesSection'
 import CeIssueDialog from '../components/ce/CeIssueDialog'
 import CeRegister from '../components/ce/CeRegister'
 import PrintButton from '../components/print/PrintButton'
@@ -825,6 +826,11 @@ function OrderPageBody() {
               {/* ---------- Service ---------- */}
               <Can permission="order.section.service">
                 <OrderServiceSection orderId={order.id} />
+              </Can>
+
+              {/* ---------- Customer tracking page: code and shared photos / videos / links ---------- */}
+              <Can anyOf={['order.tracking.code', 'order.section.customer_updates']}>
+                <CustomerUpdatesSection orderId={order.id} />
               </Can>
 
               {/* ---------- Notes ---------- */}

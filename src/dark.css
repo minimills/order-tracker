@@ -9,7 +9,7 @@
   html.dark :is(.ring-slate-300):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { --tw-ring-color: #334155; }
   html.dark :is(.ring-slate-900):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { --tw-ring-color: #e2e8f0; }
   html.dark :is(.ring-violet-300):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { --tw-ring-color: color-mix(in srgb, oklch(60.6% 0.25 292.717) 45%, #131c2e); }
-  html.dark :is(.ring-blue-200, .ring-blue-300):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { --tw-ring-color: color-mix(in srgb, oklch(62.3% 0.214 259.815) 45%, #131c2e); }
+  html.dark :is(.ring-blue-100, .ring-blue-200, .ring-blue-300):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { --tw-ring-color: color-mix(in srgb, oklch(62.3% 0.214 259.815) 45%, #131c2e); }
   html.dark :is(.ring-red-200, .ring-red-300):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { --tw-ring-color: color-mix(in srgb, oklch(63.7% 0.237 25.331) 45%, #131c2e); }
   html.dark :is(.ring-rose-300):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { --tw-ring-color: color-mix(in srgb, oklch(64.5% 0.246 16.439) 45%, #131c2e); }
   html.dark :is(.ring-emerald-300):not(:is(.keep-light, .keep-light *, .keep-dark, .keep-dark *)) { --tw-ring-color: color-mix(in srgb, oklch(69.6% 0.17 162.48) 45%, #131c2e); }
