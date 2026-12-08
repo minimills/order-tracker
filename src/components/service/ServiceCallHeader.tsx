@@ -11,6 +11,7 @@ import { showDate } from '../../lib/dates'
 import { friendlyError } from '../../lib/format'
 import { serviceDates, type ServiceCallInfo } from '../../lib/service'
 import { supabase } from '../../lib/supabase'
+import ContactPicker from '../contacts/ContactPicker'
 import SearchSelect from '../SearchSelect'
 
 type Stage = { id: string; name: string; sort_order: number }
@@ -117,8 +118,6 @@ function ServiceCallDialog({ call, onClose, onSaved }: { call: ServiceCallInfo; 
   const [customer, setCustomer] = useState<CustomerHit | null>(
     call.customer_id ? { id: call.customer_id, name: call.customer_name ?? '', company: call.customer_company, country: call.customer_country } : null,
   )
-  const [query, setQuery] = useState('')
-  const [hits, setHits] = useState<CustomerHit[]>([])
   const [machines, setMachines] = useState<CustomerMachine[]>([])
   const [picked, setPicked] = useState<Set<string>>(new Set(call.machines.map((m) => m.machine_id)))
   const [tech, setTech] = useState(call.technician_email ?? '')
@@ -130,22 +129,6 @@ function ServiceCallDialog({ call, onClose, onSaved }: { call: ServiceCallInfo; 
   useEffect(() => {
     supabase?.rpc('technician_choices').then(({ data }) => setPeople((data as { email: string; name: string }[] | null) ?? []))
   }, [])
-
-  const cleaned = query.replace(/[,()%*\\]/g, ' ').trim()
-  useEffect(() => {
-    if (!supabase || !cleaned) return
-    const timer = setTimeout(async () => {
-      const { data } = await supabase!
-        .from('customer_list')
-        .select('id, name, company, country')
-        .eq('archived', false)
-        .or(`name.ilike.%${cleaned}%,company.ilike.%${cleaned}%`)
-        .order('name')
-        .limit(8)
-      setHits((data as CustomerHit[] | null) ?? [])
-    }, 250)
-    return () => clearTimeout(timer)
-  }, [cleaned])
 
   useEffect(() => {
     if (!supabase || !customer) return
@@ -199,49 +182,15 @@ function ServiceCallDialog({ call, onClose, onSaved }: { call: ServiceCallInfo; 
     >
       <div className="space-y-4">
         <Field label="Customer" htmlFor="sc-customer">
-          {customer ? (
-            <div className="flex items-center justify-between gap-2 rounded-md border border-slate-300 px-3 py-2 text-sm">
-              <span>
-                {customer.name}
-                {customer.company ? ` · ${customer.company}` : ''}
-                {customer.country ? ` · ${countryFlag(customer.country)} ${customer.country}` : ''}
-              </span>
-              <button
-                type="button"
-                className="text-xs underline"
-                onClick={() => {
-                  setCustomer(null)
-                  setPicked(new Set())
-                }}
-              >
-                Change
-              </button>
-            </div>
-          ) : (
-            <>
-              <input
-                id="sc-customer"
-                type="search"
-                className={inputClass}
-                placeholder="Type a name or company"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-              {cleaned && (
-                <ul className="mt-1 divide-y divide-slate-100 rounded-md border border-slate-200 text-sm">
-                  {hits.length === 0 && <li className="px-3 py-2 text-slate-500">No customers match.</li>}
-                  {hits.map((h) => (
-                    <li key={h.id}>
-                      <button type="button" className="w-full px-3 py-2 text-left hover:bg-slate-50" onClick={() => setCustomer(h)}>
-                        {h.name}
-                        {h.company ? <span className="text-slate-500"> · {h.company}</span> : null}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
+          <ContactPicker
+            id="sc-customer"
+            aria-label="Customer"
+            value={customer?.id ?? ''}
+            onChange={(id, c) => {
+              setPicked(new Set())
+              setCustomer(id && c ? { id, name: c.name, company: c.is_company ? null : c.parent_name || c.company, country: c.country } : null)
+            }}
+          />
         </Field>
         {customer && (
           <div>

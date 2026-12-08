@@ -1,42 +1,18 @@
 // @permission-scope boards.card.customer_label
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { customerLabelText, type Card } from '../../lib/boards'
-import { supabase } from '../../lib/supabase'
+import ContactPicker from '../contacts/ContactPicker'
 import Can from '../Can'
 import Icon from '../Icon'
 import { inputClass } from '../form'
 
-type Customer = { id: string; name: string; company: string | null; state_province: string | null; country: string | null }
-
 /**
  * The customer label on a card: "Company (or the person's name) – State, Country".
- * Pick a customer from the list (it fills in the text) or type any text.
+ * Pick a contact (the shared ContactPicker; it fills in the text) or type any text.
  */
 export default function CustomerLabelPicker({ card, editable, busy, onSave }: { card: Card; editable: boolean; busy: boolean; onSave: (text: string | null) => void }) {
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState(card.customer_label ?? '')
-  const [customers, setCustomers] = useState<Customer[]>([])
-
-  // The customer list is loaded once, when someone starts changing the label.
-  useEffect(() => {
-    if (!editing || !supabase || customers.length) return
-    supabase
-      .from('customer_list')
-      .select('id, name, company, state_province, country')
-      .eq('archived', false)
-      .order('company', { nullsFirst: false })
-      .order('name')
-      .limit(1000)
-      .then(({ data }) => setCustomers((data as Customer[]) ?? []))
-  }, [editing, customers.length])
-
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean)
-  const matches = customers
-    .filter((c) => {
-      const hay = `${c.company ?? ''} ${c.name} ${c.state_province ?? ''} ${c.country ?? ''}`.toLowerCase()
-      return words.every((w) => hay.includes(w))
-    })
-    .slice(0, 8)
 
   if (!editing)
     return (
@@ -76,12 +52,23 @@ export default function CustomerLabelPicker({ card, editable, busy, onSave }: { 
   return (
     <Can permission="boards.card.customer_label" level="edit">
       <div className="space-y-1.5">
+        <ContactPicker
+          aria-label="Choose a contact for the label"
+          className={`${inputClass} py-1`}
+          placeholder="Find a contact: name, company, email, phone or city"
+          value=""
+          create={false}
+          onChange={(_id, c) => {
+            if (!c) return
+            onSave(customerLabelText({ name: c.name, company: c.is_company ? null : c.parent_name || c.company, state_province: c.state_province, country: c.country }))
+            setEditing(false)
+          }}
+        />
         <input
           aria-label="Customer label"
           className={`${inputClass} py-1`}
-          placeholder="Search customers or type a label"
+          placeholder="Or type any label"
           value={text}
-          autoFocus
           maxLength={200}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
@@ -92,24 +79,6 @@ export default function CustomerLabelPicker({ card, editable, busy, onSave }: { 
             }
           }}
         />
-        <ul className="max-h-44 overflow-y-auto rounded border border-slate-200 text-sm">
-          {customers.length === 0 && <li className="px-2 py-1 text-xs text-slate-500">Loading customers…</li>}
-          {customers.length > 0 && matches.length === 0 && <li className="px-2 py-1 text-xs text-slate-500">No matching customer. Save the text as typed.</li>}
-          {matches.map((c) => (
-            <li key={c.id}>
-              <button
-                type="button"
-                className="w-full px-2 py-1 text-left hover:bg-slate-50"
-                onClick={() => {
-                  onSave(customerLabelText(c))
-                  setEditing(false)
-                }}
-              >
-                {customerLabelText(c)}
-              </button>
-            </li>
-          ))}
-        </ul>
         <div className="flex gap-2">
           <button
             type="button"

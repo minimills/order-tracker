@@ -10,48 +10,8 @@ import { supabase } from '../../lib/supabase'
 import { useOptionList } from '../../lib/useOptionList'
 import { ACTION } from '../../lib/wording'
 import SearchSelect from '../SearchSelect'
-
-type CustomerRow = { id: string; name: string; company: string | null; country: string | null }
-const custName = (c: CustomerRow) => `${c.company || c.name}${c.company ? ` (${c.name})` : ''}${c.country ? ` · ${c.country}` : ''}`
-
-function useCustomers() {
-  const [customers, setCustomers] = useState<CustomerRow[]>([])
-  useEffect(() => {
-    supabase
-      ?.from('customer_list')
-      .select('id, name, company, country')
-      .eq('archived', false)
-      .order('name')
-      .limit(2000)
-      .then(({ data }) => setCustomers((data as CustomerRow[]) ?? []))
-  }, [])
-  return customers
-}
-
-/** A customer chooser: type to narrow the list. */
-/* @layout-helper */
-function CustomerSelect({ id, label, value, onChange, exclude, extra }: { id: string; label: string; value: string; onChange: (v: string) => void; exclude?: string | null; extra?: { value: string; label: string }[] }) {
-  const customers = useCustomers()
-  const [find, setFind] = useState('')
-  const shown = customers.filter((c) => custName(c).toLowerCase().includes(find.toLowerCase())).slice(0, 60)
-  return (
-    <div className="space-y-1">
-      <input aria-label={`${label}: find`} className={inputClass} placeholder="Find a customer…" value={find} onChange={(e) => setFind(e.target.value)} />
-      <SearchSelect id={id} aria-label={label} size={5} className={inputClass} value={value} onChange={(e) => onChange(e.target.value)}>
-        {extra?.map((x) => (
-          <option key={x.value} value={x.value}>
-            {x.label}
-          </option>
-        ))}
-        {shown.map((c) => (
-          <option key={c.id} value={c.id} disabled={c.id === exclude}>
-            {custName(c)}
-          </option>
-        ))}
-      </SearchSelect>
-    </div>
-  )
-}
+import ContactPicker from '../contacts/ContactPicker'
+import { usePermissions } from '../../lib/permissions'
 
 type MachineType = { id: string; name: string; code: string | null }
 
@@ -207,12 +167,12 @@ export function AddMachineDialog({
           {!edit && (
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Original customer" htmlFor="am-orig">
-                <CustomerSelect id="am-orig" label="Original customer" value={f.original_customer_id} onChange={(v) => set('original_customer_id', v)} extra={[{ value: '', label: 'Not known' }]} />
+                <ContactPicker id="am-orig" aria-label="Original customer" value={f.original_customer_id} onChange={(v) => set('original_customer_id', v)} extra={[{ value: '', label: 'Not known' }]} />
               </Field>
               <Field label="Current owner" htmlFor="am-cur">
-                <CustomerSelect
+                <ContactPicker
                   id="am-cur"
-                  label="Current owner"
+                  aria-label="Current owner"
                   value={f.current}
                   onChange={(v) => set('current', v)}
                   extra={[
@@ -246,6 +206,7 @@ export function AddMachineDialog({
 export function ChangeOwnerDialog({ machine, onClose, onDone }: { machine: { id: string; serial: string | null; machine_type: string; current_owner: { id: string; name: string; company: string | null } | null }; onClose: () => void; onDone: () => void }) {
   const [how, setHow] = useState<string>('private_sale')
   const [customerId, setCustomerId] = useState('')
+  const { can } = usePermissions()
   const [isNew, setIsNew] = useState(false)
   const [nw, setNw] = useState({ name: '', company: '', country: '', email: '' })
   const [date, setDate] = useState(todayISO())
@@ -315,31 +276,50 @@ export function ChangeOwnerDialog({ machine, onClose, onDone }: { machine: { id:
               </label>
             ))}
           </fieldset>
-          <div className="flex gap-4">
-            <label className="flex items-center gap-2">
-              <input type="radio" name="co-who" className="h-4 w-4" checked={!isNew} onChange={() => setIsNew(false)} /> An existing customer
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="radio" name="co-who" className="h-4 w-4" checked={isNew} onChange={() => setIsNew(true)} /> A new customer
-            </label>
-          </div>
           {isNew ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Name" htmlFor="co-name">
-                <input id="co-name" className={inputClass} value={nw.name} onChange={(e) => setNw({ ...nw, name: e.target.value })} />
-              </Field>
-              <Field label="Company (optional)" htmlFor="co-company">
-                <input id="co-company" className={inputClass} value={nw.company} onChange={(e) => setNw({ ...nw, company: e.target.value })} />
-              </Field>
-              <Field label="Country" htmlFor="co-country">
-                <input id="co-country" className={inputClass} value={nw.country} onChange={(e) => setNw({ ...nw, country: e.target.value })} />
-              </Field>
-              <Field label="Email (optional)" htmlFor="co-email">
-                <input id="co-email" type="email" className={inputClass} value={nw.email} onChange={(e) => setNw({ ...nw, email: e.target.value })} />
-              </Field>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-medium text-slate-700">New owner (a new customer)</p>
+                <button type="button" className="text-sm underline" onClick={() => setIsNew(false)}>
+                  Choose a Saved Contact Instead
+                </button>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Name" htmlFor="co-name">
+                  <input id="co-name" className={inputClass} value={nw.name} onChange={(e) => setNw({ ...nw, name: e.target.value })} />
+                </Field>
+                <Field label="Company (optional)" htmlFor="co-company">
+                  <input id="co-company" className={inputClass} value={nw.company} onChange={(e) => setNw({ ...nw, company: e.target.value })} />
+                </Field>
+                <Field label="Country" htmlFor="co-country">
+                  <input id="co-country" className={inputClass} value={nw.country} onChange={(e) => setNw({ ...nw, country: e.target.value })} />
+                </Field>
+                <Field label="Email (optional)" htmlFor="co-email">
+                  <input id="co-email" type="email" className={inputClass} value={nw.email} onChange={(e) => setNw({ ...nw, email: e.target.value })} />
+                </Field>
+              </div>
             </div>
           ) : (
-            <CustomerSelect id="co-cust" label="New owner" value={customerId} onChange={setCustomerId} exclude={machine.current_owner?.id} />
+            <Field label="New owner" htmlFor="co-cust" hint="Search every contact: people and companies, by name, company, email, phone or city.">
+              <ContactPicker
+                id="co-cust"
+                aria-label="New owner"
+                value={customerId}
+                onChange={(v) => setCustomerId(v)}
+                exclude={machine.current_owner?.id}
+                // Without "Create contacts", people allowed to add a customer on an order still type one in here.
+                create={
+                  can('contacts.create', 'edit')
+                    ? 'dialog'
+                    : can('orders.new.customer.new', 'edit')
+                      ? (text) => {
+                          setNw({ ...nw, name: text })
+                          setIsNew(true)
+                        }
+                      : false
+                }
+              />
+            </Field>
           )}
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Date" htmlFor="co-date">

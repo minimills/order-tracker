@@ -9,6 +9,7 @@ import { showDate } from '../../lib/dates'
 import { friendlyError } from '../../lib/format'
 import { PHONE_EVENT_KINDS, showTime, type CalendarKind, type CalendarRow } from '../../lib/service'
 import { supabase } from '../../lib/supabase'
+import ContactPicker from '../contacts/ContactPicker'
 
 type Stored = { id: string; kind: CalendarKind; kind_set_by: string | null; customer_id: string | null; order_id: string | null }
 
@@ -16,9 +17,8 @@ type Stored = { id: string; kind: CalendarKind; kind_set_by: string | null; cust
 export default function PhoneEventDialog({ entry, onClose, onSaved }: { entry: CalendarRow; onClose: () => void; onSaved: () => void }) {
   const [stored, setStored] = useState<Stored | null>(null)
   const [kind, setKind] = useState<CalendarKind>(entry.kind)
-  const [customerText, setCustomerText] = useState('')
+  const [customerId, setCustomerId] = useState('')
   const [orderText, setOrderText] = useState('')
-  const [customers, setCustomers] = useState<{ id: string; name: string }[]>([])
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -33,26 +33,13 @@ export default function PhoneEventDialog({ entry, onClose, onSaved }: { entry: C
         setStored(s)
         if (!s) return
         setKind(s.kind)
+        setCustomerId(s.customer_id ?? '')
         if (s.order_id) {
           const { data: o } = await supabase!.from('orders').select('order_code').eq('id', s.order_id).maybeSingle()
           setOrderText((o?.order_code as string | undefined) ?? '')
         }
       })
-    supabase
-      .from('customer_list')
-      .select('id, name')
-      .eq('archived', false)
-      .order('name')
-      .limit(1000)
-      .then(({ data }) => setCustomers((data as { id: string; name: string }[] | null) ?? []))
   }, [entry.source_id])
-
-  useEffect(() => {
-    if (stored?.customer_id && customers.length && !customerText) {
-      // oxlint-disable-next-line react/set-state-in-effect
-      setCustomerText(customers.find((c) => c.id === stored.customer_id)?.name ?? '')
-    }
-  }, [stored, customers, customerText])
 
   async function save() {
     if (!supabase || !stored) return
@@ -62,10 +49,8 @@ export default function PhoneEventDialog({ entry, onClose, onSaved }: { entry: C
       if (!data) return toast.error(`Order ${orderText.trim()} was not found. Check the order number.`)
       orderId = data.id as string
     }
-    const customer = customers.find((c) => c.name.toLowerCase() === customerText.trim().toLowerCase())
-    if (customerText.trim() && !customer && !orderId) return toast.error('Pick the customer from the list, or leave it empty.')
     setSaving(true)
-    const { error } = await supabase.rpc('classify_phone_event', { p_id: stored.id, p_kind: kind, p_customer: customer?.id ?? null, p_order: orderId })
+    const { error } = await supabase.rpc('classify_phone_event', { p_id: stored.id, p_kind: kind, p_customer: customerId || null, p_order: orderId })
     setSaving(false)
     if (error) return toast.error(friendlyError(error))
     toast.success('Entry updated.')
@@ -154,12 +139,7 @@ export default function PhoneEventDialog({ entry, onClose, onSaved }: { entry: C
               <input id="pe-order" className={inputClass} placeholder="For example 76" value={orderText} onChange={(e) => setOrderText(e.target.value)} />
             </Field>
             <Field label="Customer" htmlFor="pe-customer" hint="Only when there is no order.">
-              <input id="pe-customer" list="pe-customers" className={inputClass} value={customerText} onChange={(e) => setCustomerText(e.target.value)} />
-              <datalist id="pe-customers">
-                {customers.map((c) => (
-                  <option key={c.id} value={c.name} />
-                ))}
-              </datalist>
+              <ContactPicker id="pe-customer" aria-label="Customer" value={customerId} onChange={(id) => setCustomerId(id)} />
             </Field>
           </div>
         </Can>

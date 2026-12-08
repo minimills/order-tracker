@@ -16,7 +16,7 @@ import { fold, matchOptions } from '../lib/searchSelect'
 
 export type SearchSelectChange = { target: { value: string }; currentTarget: { value: string } }
 
-type Opt = { value: string; label: string; disabled: boolean; group: string | null }
+type Opt = { value: string; label: string; disabled: boolean; group: string | null; search: string; hint: string; found: boolean }
 
 export type SearchSelectProps = {
   value: string | number | null | undefined
@@ -35,6 +35,16 @@ export type SearchSelectProps = {
   onCreate?: (text: string) => void | string | null | undefined | Promise<void | string | null | undefined>
   /** Words before the typed text on the create row (default "Create"). */
   createLabel?: string
+  /**
+   * The list is searched by the caller (for example on the server): called
+   * with the typed text on every change. Options marked data-found (what the
+   * search returned) are shown as given; the others (fixed choices such as
+   * "Not known", or the one already chosen) are narrowed here as usual.
+   * Used by ContactPicker.
+   */
+  onSearch?: (text: string) => void
+  /** With onSearch: the caller is still searching. */
+  searching?: boolean
 }
 
 function textOf(node: ReactNode): string {
@@ -45,14 +55,31 @@ function textOf(node: ReactNode): string {
   return ''
 }
 
+/** The options shown for what was typed (found ones always, with a search of the caller's own). */
+function narrow(options: Opt[], query: string, searched: boolean): Opt[] {
+  if (!searched) return matchOptions(options, query)
+  const local = new Set(matchOptions(options.filter((o) => !o.found), query))
+  return options.filter((o) => o.found || local.has(o))
+}
+
 /** The <option>s inside (also inside <optgroup>s, fragments and lists). */
 function readOptions(children: ReactNode, group: string | null = null, out: Opt[] = []): Opt[] {
   Children.forEach(children, (child) => {
     if (!isValidElement(child)) return
-    const props = child.props as { value?: unknown; children?: ReactNode; disabled?: boolean; label?: string }
+    const props = child.props as { value?: unknown; children?: ReactNode; disabled?: boolean; label?: string; 'data-search'?: string; 'data-hint'?: string; 'data-found'?: boolean }
     if (child.type === 'option') {
       const label = textOf(props.children)
-      out.push({ value: props.value === undefined ? label : String(props.value), label, disabled: !!props.disabled, group })
+      out.push({
+        value: props.value === undefined ? label : String(props.value),
+        label,
+        disabled: !!props.disabled,
+        group,
+        // Extra words that find this option (data-search) and a grey second line (data-hint).
+        search: props['data-search'] ?? '',
+        hint: props['data-hint'] ?? '',
+        // With onSearch: found by the caller's search, so shown as given (data-found).
+        found: !!props['data-found'],
+      })
     } else if (child.type === 'optgroup') readOptions(props.children, props.label ?? null, out)
     else if (child.type === Fragment) readOptions(props.children, group, out)
   })
@@ -72,6 +99,8 @@ export default function SearchSelect({
   placeholder,
   onCreate,
   createLabel = 'Create',
+  onSearch,
+  searching,
   'aria-label': ariaLabel,
   'aria-describedby': describedBy,
 }: SearchSelectProps) {
@@ -88,7 +117,7 @@ export default function SearchSelect({
   const listRef = useRef<HTMLUListElement>(null)
   const listId = useId()
 
-  const shown = useMemo(() => matchOptions(options, open ? query : ''), [options, query, open])
+  const shown = useMemo(() => narrow(options, open ? query : '', !!onSearch), [options, query, open, onSearch])
   const typed = query.trim()
   const canCreate = !!onCreate && typed !== '' && !options.some((o) => fold(o.label.trim()) === fold(typed))
   const rows = shown.length + (canCreate ? 1 : 0)
@@ -132,6 +161,7 @@ export default function SearchSelect({
   function openList() {
     if (disabled || open) return
     setQuery('')
+    onSearch?.('')
     const i = options.findIndex((o) => o === selected)
     setActive(i >= 0 ? i : Math.max(0, firstEnabled(options)))
     setOpen(true)
@@ -254,7 +284,8 @@ export default function SearchSelect({
         onChange={(e) => {
           if (!open) openList()
           setQuery(e.target.value)
-          setActive(Math.max(0, firstEnabled(matchOptions(options, e.target.value))))
+          onSearch?.(e.target.value)
+          setActive(Math.max(0, firstEnabled(narrow(options, e.target.value, !!onSearch))))
         }}
         onMouseDown={() => !open && openList()}
         onKeyDown={onKeyDown}
@@ -295,13 +326,14 @@ export default function SearchSelect({
                     } ${o.value === selected?.value ? 'font-semibold' : ''} ${o.value === '' ? 'text-slate-500' : ''}`}
                   >
                     {o.label || ' '}
+                    {o.hint && <span className="block text-xs font-normal text-slate-500">{o.hint}</span>}
                   </li>
                 </Fragment>
               )
             })}
             {!shown.length && !canCreate && (
               <li role="presentation" className="px-3 py-1.5 text-slate-500">
-                No matches.
+                {searching ? 'Searching…' : 'No matches.'}
               </li>
             )}
             {canCreate && (
