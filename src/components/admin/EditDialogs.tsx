@@ -11,6 +11,7 @@ import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../
 import { emailPattern, parseEmails } from '../order/customer'
 import RichTextEditor from '../RichTextEditor'
 import SearchSelect from '../SearchSelect'
+import ContactPicker from '../contacts/ContactPicker'
 
 type DialogProps = { onClose: () => void; onDone: (message: string) => void }
 
@@ -65,21 +66,11 @@ export function AdminOrderDialog({ order, onClose, onDone }: DialogProps & { ord
     freight_type: order.freight_type ?? '',
     notes: order.notes ?? '',
   })
-  const [customers, setCustomers] = useState<Pick<Customer, 'id' | 'name' | 'company' | 'archived'>[]>([])
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const voltage = useOptionList('voltage', order.voltage)
   const delivery = useOptionList('delivery_equipment', order.delivery_equipment)
   const freight = useOptionList('freight_type', order.freight_type)
-
-  useEffect(() => {
-    supabase
-      ?.from('customers')
-      .select('id, name, company, archived')
-      .order('name')
-      .limit(5000)
-      .then(({ data }) => setCustomers((data as typeof customers) ?? []))
-  }, [])
 
   const set = (key: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [key]: e.target.value })
 
@@ -93,6 +84,7 @@ export function AdminOrderDialog({ order, onClose, onDone }: DialogProps & { ord
     const total = keepTotal ? null : parseMoney(f.order_total)
     if (!keepTotal && (total === null || Number.isNaN(total))) return setError('Enter the order total as a number.')
     if (!f.order_date) return setError('Enter the order date.')
+    if (!f.customer_id) return setError('Choose the customer.')
     setSaving(true)
     const { error: e } = await supabase
       .from('orders')
@@ -132,16 +124,7 @@ export function AdminOrderDialog({ order, onClose, onDone }: DialogProps & { ord
           <input id="ao-split" inputMode="numeric" className={inputClass} value={f.split_number} onChange={set('split_number')} />
         </Field>
         <Field label="Customer" htmlFor="ao-customer" className="sm:col-span-2">
-          <SearchSelect id="ao-customer" className={inputClass} value={f.customer_id} onChange={set('customer_id')}>
-            {customers
-              .filter((c) => !c.archived || c.id === order.customer_id)
-              .map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                  {c.company ? ` · ${c.company}` : ''}
-                </option>
-              ))}
-          </SearchSelect>
+          <ContactPicker id="ao-customer" aria-label="Customer" value={f.customer_id} onChange={(v) => setF({ ...f, customer_id: v })} />
         </Field>
         <Field label="Stage" htmlFor="ao-stage" hint="Changing it here skips the serial number preview; the Orders Board shows it first.">
           <SearchSelect id="ao-stage" className={inputClass} value={f.stage} onChange={set('stage')}>

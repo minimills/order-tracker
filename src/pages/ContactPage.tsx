@@ -15,7 +15,7 @@ import { ContactAvatar } from './ContactsPage'
 import { useBreadcrumbs } from '../lib/breadcrumbs'
 import { confirmAction } from '../lib/confirm'
 import { ADDRESS_KINDS, addressLine, type Address, type AddressKind, type Phone } from '../lib/contactRules'
-import { loadContact, loadContacts, loadLinks, loadPeople, loadTimeline, saveContact, tagStyle, useContactTags, type Contact, type Links, type TimelineEvent } from '../lib/contacts'
+import { loadContact, loadLinks, loadPeople, loadTimeline, saveContact, tagStyle, useContactTags, type Contact, type Links, type TimelineEvent } from '../lib/contacts'
 import { countryFlag } from '../lib/country'
 import { showDate } from '../lib/dates'
 import { formatMoney, friendlyError } from '../lib/format'
@@ -27,6 +27,7 @@ import { useOptionList } from '../lib/useOptionList'
 import { ACTION, confirmText } from '../lib/wording'
 import AddPersonDialog from '../components/contacts/AddPersonDialog'
 import SearchSelect from '../components/SearchSelect'
+import ContactPicker from '../components/contacts/ContactPicker'
 
 type Draft = {
   name: string
@@ -104,7 +105,6 @@ export default function ContactPage() {
   const [editing, setEditing] = useState(isNew)
   const [draft, setDraft] = useState<Draft>(() => toDraft(null, params.get('company') ?? ''))
   const [saving, setSaving] = useState(false)
-  const [companies, setCompanies] = useState<Contact[]>([])
   const [people, setPeople] = useState<Contact[]>([])
   const [links, setLinks] = useState<Links | null>(null)
   const [openList, setOpenList] = useState<keyof Links | 'people' | null>(null)
@@ -148,16 +148,6 @@ export default function ContactPage() {
     const t = await loadTimeline(routeId)
     setTimeline(t.data)
   }, [routeId])
-
-  // Companies for "Works at", loaded when editing.
-  useEffect(() => {
-    if (!editing) return
-    let live = true
-    loadContacts().then((r) => live && setCompanies(r.data.filter((c) => c.is_company && !c.archived && c.id !== routeId)))
-    return () => {
-      live = false
-    }
-  }, [editing, routeId])
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }))
   const setAddress = (k: AddressKind, f: keyof Address, v: string) => setDraft((d) => ({ ...d, addresses: { ...d.addresses, [k]: { ...(d.addresses[k] ?? {}), [f]: v } } }))
@@ -222,7 +212,6 @@ export default function ContactPage() {
       toast.error(r.error ?? 'The company could not be created.')
       return
     }
-    setCompanies((list) => [...list, { id: r.id, name, is_company: true } as Contact].sort((a, b) => a.name.localeCompare(b.name)))
     toast.success(`Company ${name} created.`)
     return r.id
   }
@@ -417,20 +406,15 @@ export default function ContactPage() {
                       />
                       {!draft.is_company && (
                         <div className="grid gap-2 sm:grid-cols-2">
-                          <SearchSelect
+                          <ContactPicker
                             aria-label="Company"
-                            className={inputClass}
+                            kind="company"
                             value={draft.parent_id}
-                            onChange={(e) => set('parent_id', e.target.value)}
-                            onCreate={can('contacts.create', 'edit') ? createCompany : undefined}
-                          >
-                            <option value="">No company</option>
-                            {companies.map((co) => (
-                              <option key={co.id} value={co.id}>
-                                {co.name}
-                              </option>
-                            ))}
-                          </SearchSelect>
+                            exclude={routeId ?? null}
+                            extra={[{ value: '', label: 'No company' }]}
+                            onChange={(v) => set('parent_id', v)}
+                            create={can('contacts.create', 'edit') ? createCompany : false}
+                          />
                           <input aria-label="Job title" className={inputClass} placeholder="Job title" value={draft.job_title} onChange={(e) => set('job_title', e.target.value)} />
                         </div>
                       )}

@@ -10,6 +10,8 @@ import { todayISO } from '../../lib/dates'
 import { friendlyError } from '../../lib/format'
 import { usePermissions } from '../../lib/permissions'
 import { supabase } from '../../lib/supabase'
+import ContactPicker from '../contacts/ContactPicker'
+import { contactLabel } from '../../lib/contactPicker'
 import SearchSelect from '../SearchSelect'
 
 export type EntryKind = 'onsite' | 'travel' | 'training' | 'other'
@@ -78,6 +80,7 @@ export default function CalendarEntryDialog({
     visibility: entry?.visibility ?? ('private' as 'private' | 'shared'),
     order_id: entry?.order_id ?? '',
     title: entry?.title ?? '',
+    customer_id: entry?.customer_id ?? '',
     customer_text: entry?.customer_text ?? '',
     all_day: entry ? entry.all_day !== false : (preset?.all_day ?? true),
     start_date: entry?.starts_at && !entry.all_day ? hfxParts(entry.starts_at).date : (entry?.start_date ?? preset?.start_date ?? todayISO()),
@@ -86,7 +89,6 @@ export default function CalendarEntryDialog({
     end_time: minutesToInput(entry?.ends_at && !entry.all_day ? hfxParts(entry.ends_at).minutes : (preset?.end_min ?? 10 * 60)),
     notes: entry?.notes ?? '',
   })
-  const [customers, setCustomers] = useState<{ id: string; name: string }[]>([])
   const [saving, setSaving] = useState(false)
   const [shares, setShares] = useState<Share[]>(entry?.shares ?? [])
   // A new service or training entry starts shared with the Service / Training team.
@@ -137,16 +139,6 @@ export default function CalendarEntryDialog({
     } else setF({ ...f, kind: k })
   }
 
-  useEffect(() => {
-    supabase
-      ?.from('customer_list')
-      .select('id, name')
-      .eq('archived', false)
-      .order('name')
-      .limit(1000)
-      .then(({ data }) => setCustomers((data as { id: string; name: string }[] | null) ?? []))
-  }, [])
-
   async function save() {
     if (!supabase) return
     if (!f.start_date || !f.end_date) return toast.error('Enter the dates.')
@@ -155,7 +147,6 @@ export default function CalendarEntryDialog({
     const endsAt = f.all_day ? null : hfxToIso(f.end_date, inputToMinutes(f.end_time))
     if (startsAt && endsAt && endsAt <= startsAt) return toast.error('The end time must be after the start time.')
     if (f.visibility === 'shared' && !shares.length) return toast.error('Choose who the entry is shared with, or make it private.')
-    const match = customers.find((c) => c.name.toLowerCase() === f.customer_text.trim().toLowerCase())
     const row = {
       ...(entry ? { id: entry.id } : {}),
       visibility: f.visibility,
@@ -164,7 +155,7 @@ export default function CalendarEntryDialog({
       tech_email: f.tech_email,
       kind: f.kind,
       title: f.title.trim() || null,
-      customer_id: match?.id ?? null,
+      customer_id: f.customer_id || null,
       customer_text: f.customer_text.trim() || null,
       all_day: f.all_day,
       starts_at: startsAt,
@@ -263,20 +254,25 @@ export default function CalendarEntryDialog({
         <Field label="Title" htmlFor="ce-title" hint="Optional. Without a title the entry shows its kind and the customer.">
           <input id="ce-title" className={inputClass} maxLength={200} value={f.title} disabled={!mayEdit} onChange={(e) => setF({ ...f, title: e.target.value })} />
         </Field>
-        <Field label="Customer" htmlFor="ce-customer" hint="Pick from the list or type any name.">
-          <input
+        <Field label="Customer" htmlFor="ce-customer" hint="Find a contact, or type a name below when they are not in Contacts.">
+          <ContactPicker
             id="ce-customer"
-            list="ce-customers"
-            className={inputClass}
-            value={f.customer_text}
+            aria-label="Customer"
+            value={f.customer_id}
             disabled={!mayEdit}
-            onChange={(e) => setF({ ...f, customer_text: e.target.value })}
+            onChange={(id, c) => setF({ ...f, customer_id: id, customer_text: id && c ? contactLabel(c) : f.customer_text })}
           />
-          <datalist id="ce-customers">
-            {customers.map((c) => (
-              <option key={c.id} value={c.name} />
-            ))}
-          </datalist>
+          {!f.customer_id && (
+            <input
+              aria-label="Customer name (not in Contacts)"
+              className={`${inputClass} mt-1`}
+              placeholder="Or type a name"
+              maxLength={200}
+              value={f.customer_text}
+              disabled={!mayEdit}
+              onChange={(e) => setF({ ...f, customer_text: e.target.value })}
+            />
+          )}
         </Field>
         <div className="flex items-center justify-between gap-3">
           <span className="text-sm font-medium">
