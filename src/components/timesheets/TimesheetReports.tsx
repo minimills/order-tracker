@@ -11,6 +11,7 @@ import { supabase } from '../../lib/supabase'
 import { loadBalances, loadWeekRows, showHours, useEmployees, type Balances, type WeekRow } from '../../lib/timesheets'
 import { useDepartments } from '../../lib/useDepartments'
 import WeeklyPayroll from './WeeklyPayroll'
+import RangePayroll from './RangePayroll'
 import SearchSelect from '../SearchSelect'
 import { useLiveVersion } from '../../lib/live'
 
@@ -37,7 +38,7 @@ const HOUR_COLS = [
   ['vacation', 'Vacation'],
   ['sick', 'Sick'],
   ['stat', 'Stat holiday'],
-  ['unpaid', 'Unpaid'],
+  ['unpaid_days', 'Unpaid days off'],
 ] as const
 
 /**
@@ -138,7 +139,7 @@ export default function TimesheetReports() {
     } else {
       downloadCsv(
         `timesheet-leave-${stamp}.csv`,
-        ['Employee', 'Year', 'Vacation hours', 'Vacation days', 'Vacation entitlement', 'Sick hours', 'Sick days', 'Sick entitlement', 'Banked time used (hours)', 'Unpaid (hours)', 'Stat holiday (hours)'],
+        ['Employee', 'Year', 'Vacation hours', 'Vacation days', 'Vacation entitlement', 'Sick hours', 'Sick days', 'Sick entitlement', 'Banked time used (hours)', 'Unpaid days off', 'Stat holiday (hours)'],
         leaveRows.map((l) => [l.name, l.year, r2(l.vacation), r2(l.vacation / l.hpd), l.b?.vacation.entitlement ?? '', r2(l.sick), r2(l.sick / l.hpd), l.b?.sick.entitlement ?? '', r2(l.banked), r2(l.unpaid), r2(l.stat)]),
       )
     }
@@ -165,7 +166,7 @@ export default function TimesheetReports() {
       g.vacation += r.vacation
       g.sick += r.sick
       g.banked += r.banked_used
-      g.unpaid += r.unpaid
+      g.unpaid += r.unpaid_days
       g.stat += r.stat
       g.b = balances[k]
       if (g.b) g.hpd = Number(g.b.hours_per_day) || g.hpd
@@ -261,7 +262,38 @@ export default function TimesheetReports() {
         )}
       </div>
 
-      {view === 'week' && <WeeklyPayroll employees={employees} dept={deptFilter} employee={empFilter} />}
+      {view === 'week' && (
+        <>
+          <Can permission="timesheets.reports.range">
+            <div className="flex flex-wrap gap-1" role="tablist" aria-label="Payroll report period" data-print="hide">
+              {(
+                [
+                  ['', 'One Week'],
+                  ['range', 'Date Range'],
+                ] as const
+              ).map(([k, l]) => (
+                <button
+                  key={l}
+                  type="button"
+                  role="tab"
+                  aria-selected={(params.get('pmode') ?? '') === k}
+                  onClick={() => set('pmode', k)}
+                  className={`rounded-md border px-3 py-1 text-sm ${(params.get('pmode') ?? '') === k ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-700'}`}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+          </Can>
+          {params.get('pmode') === 'range' ? (
+            <Can permission="timesheets.reports.range" fallback={<WeeklyPayroll employees={employees} dept={deptFilter} employee={empFilter} />}>
+              <RangePayroll dept={deptFilter} employee={empFilter} />
+            </Can>
+          ) : (
+            <WeeklyPayroll employees={employees} dept={deptFilter} employee={empFilter} />
+          )}
+        </>
+      )}
 
       {view !== 'week' && (
         <>
@@ -403,7 +435,7 @@ export default function TimesheetReports() {
                     <th className={`${th} text-right`}>Sick days</th>
                     <th className={`${th} text-right`}>Sick days left</th>
                     <th className={`${th} text-right`}>Banked used (h)</th>
-                    <th className={`${th} text-right`}>Unpaid (h)</th>
+                    <th className={`${th} text-right`}>Unpaid (days)</th>
                     <th className={`${th} text-right`}>Stat holiday (h)</th>
                   </tr>
                 </thead>
@@ -424,7 +456,7 @@ export default function TimesheetReports() {
                       <td className={`${td} text-right tabular-nums`}>{showHours(l.sick / l.hpd)}</td>
                       <td className={`${td} text-right tabular-nums`}>{l.b ? `${showHours(l.b.sick.left)} of ${showHours(l.b.sick.entitlement)}` : '—'}</td>
                       <td className={`${td} text-right tabular-nums`}>{showHours(l.banked)}</td>
-                      <td className={`${td} text-right tabular-nums`}>{showHours(l.unpaid)}</td>
+                      <td className={`${td} text-right tabular-nums`}>{l.unpaid}</td>
                       <td className={`${td} text-right tabular-nums`}>{showHours(l.stat)}</td>
                     </tr>
                   ))}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { AlertsContext, alertText, type AlertRow } from '../../lib/alerts'
+import { AlertsContext, alertLink, alertText, type AlertRow } from '../../lib/alerts'
 import { usePermissions } from '../../lib/permissions'
 import { notificationPermission, readStorage, writeStorage } from '../../lib/browserNotifications'
 import { fetchAll } from '../../lib/fetchAll'
@@ -21,7 +21,7 @@ function sortAlerts(list: AlertRow[]) {
     (a, b) =>
       (a.severity === 'red' ? 0 : 1) - (b.severity === 'red' ? 0 : 1) ||
       (a.days ?? 9999) - (b.days ?? 9999) ||
-      a.order_code.localeCompare(b.order_code, undefined, { numeric: true }),
+      (a.order_code ?? a.title ?? '').localeCompare(b.order_code ?? b.title ?? '', undefined, { numeric: true }),
   )
 }
 
@@ -36,7 +36,11 @@ export default function AlertsProvider({ children }: { children: ReactNode }) {
   const { can } = usePermissions()
   const seesAlerts = can('alerts.bell')
   const popups = can('alerts.popups')
-  const opensOrders = can('order.page')
+  // Where an alert opens, when the person may open that page.
+  const openTo = useCallback((a: AlertRow) => {
+    const l = alertLink(a)
+    return l && can(l.permission) ? l.to : null
+  }, [can])
   const [alerts, setAlerts] = useState<AlertRow[]>([])
   const [loading, setLoading] = useState(true)
   const lastLoad = useRef(0)
@@ -59,12 +63,13 @@ export default function AlertsProvider({ children }: { children: ReactNode }) {
         writeStorage(TOASTED_KEY, '1', true)
         red.slice(0, MAX_OPENING_TOASTS).forEach((a, i) => {
           const t = alertText(a)
+          const to = openTo(a)
           setTimeout(
             () =>
               toast.error(t.title, {
                 description: t.detail,
                 duration: 10000,
-                action: opensOrders ? { label: 'Open', onClick: () => navigate(`/orders/${a.order_id}`) } : undefined,
+                action: to ? { label: 'Open', onClick: () => navigate(to) } : undefined,
               }),
             i * 300,
           )
@@ -95,7 +100,8 @@ export default function AlertsProvider({ children }: { children: ReactNode }) {
             const n = new Notification(t.title, { body: t.detail, tag: a.alert_key })
             n.onclick = () => {
               window.focus()
-              if (opensOrders) navigate(`/orders/${a.order_id}`)
+              const to = openTo(a)
+              if (to) navigate(to)
               n.close()
             }
           } catch {
@@ -109,7 +115,7 @@ export default function AlertsProvider({ children }: { children: ReactNode }) {
       writeStorage(NOTIFIED_KEY, JSON.stringify(keep.slice(-500)))
       firstLoadDone.current = true
     },
-    [navigate, popups, opensOrders],
+    [navigate, popups, openTo],
   )
 
   const load = useCallback(async () => {

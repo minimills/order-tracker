@@ -65,6 +65,7 @@ const ADMIN_INNER: SettingEntry[] = [
   inner('/admin/automations', 'Automation templates', 'au-templates', 'automation example template'),
   inner('/admin/dashboard-templates', 'Dashboard templates for people or departments', 'dt-name', 'dashboard template starting layout lock department'),
   inner('/admin/payroll', 'Weekday fill hours (Fill Weekdays start, end and break)', 'pr-fill', 'timesheet fill 8 4:30 break auto'),
+  inner('/admin/alerts', 'Alert for service work with no technician (days ahead)', 'service_unassigned_days', 'unassigned technician service call training travel 14 days warn'),
   inner('/admin/payroll', 'Overtime threshold (hours per week)', 'pr-overtime', 'overtime 44 hours week pei'),
   inner('/admin/payroll', 'Banked overtime: 1× or 1.5× the hours', 'pr-bank', 'bank banked time in lieu overtime'),
   inner('/admin/payroll', 'Vacation days by years of service', 'pr-vacation', 'vacation holidays weeks entitlement'),

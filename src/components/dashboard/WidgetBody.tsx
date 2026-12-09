@@ -20,6 +20,8 @@ import WhosOff from '../timesheets/WhosOff'
 import CompareChart from '../freight/CompareChart'
 import ChartView from './ChartView'
 import MyWorkWidget from './MyWorkWidget'
+import PayrollHoursWidget from './PayrollHoursWidget'
+import UnassignedWork from '../service/UnassignedWork'
 import { HealthColour } from '../../lib/healthColour'
 
 /** Tells the frame the number its good / bad colours judge (null = none). */
@@ -128,6 +130,10 @@ export default function WidgetBody({
       return <Labour widget={widget} data={data} />
     case 'work':
       return <MyWorkWidget widget={widget} data={data} print={print} />
+    case 'service_unassigned':
+      return <UnassignedWork compact limit={widget.limit ?? def?.limit ?? 6} />
+    case 'payroll_hours':
+      return <PayrollHoursWidget limit={widget.limit ?? def?.limit ?? 20} print={print} />
     case 'note':
       return <Note widget={widget} onNote={onNote} canEdit={!!canEditNote && !print} />
   }
