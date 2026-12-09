@@ -21,6 +21,10 @@ export const RECORD_LABELS: Record<string, string> = {
   proto_log_entry: 'R&D progress log',
   profile: 'Profile photo',
   customer_update: 'Customer update',
+  build_checklist_item: 'Build checklist item',
+  build_checklist: 'Build checklist',
+  board_checklist_item: 'Card checklist item',
+  board_checklist: 'Card checklist',
 }
 
 export type FileSettings = {

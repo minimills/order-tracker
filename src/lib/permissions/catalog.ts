@@ -580,6 +580,9 @@ export const CATALOG: PermissionItem[] = [
       { key: 'boards.card.checklists', label: 'Checklists, sub-tasks and % done (edit: add tasks and sub-tasks, mark them complete, remove them)', levels: VE, requires: 'boards', db: true },
       { key: 'boards.task.assign', label: 'Who does a task or sub-task (edit: assign or change, also while it is running)', levels: VE, requires: 'boards.card.checklists', db: true },
       { key: 'boards.task.due', label: 'Due date of a task or sub-task (edit: set or change)', levels: VE, requires: 'boards.card.checklists', db: true },
+      { key: 'boards.task.details', label: 'Build checklist details on a task: quantity, unit, part number, material or finish notes (edit: change them on the card)', levels: VE, requires: 'boards.card.checklists', db: true },
+      { key: 'boards.task.files', label: 'Pictures, drawings and 3D files on checklist items, and “Should look like” comparisons (edit: add photos and files, compare when finishing)', levels: VE, requires: 'boards.card.checklists', db: true },
+      { key: 'boards.task.signoff', label: 'Sign off checklist items that need a sign-off (full name and time), and reopen signed items', levels: E, requires: 'boards.card.checklists', db: true },
       { key: 'boards.card.timing', label: 'Start / Pause / Resume / Finish, active time, pause history and the usual time (edit: press the buttons)', levels: VE, requires: 'boards.card.open', db: true },
       { key: 'boards.card.comments', label: 'Comments (edit: write comments)', levels: VE, requires: 'boards.card.open', db: true },
       { key: 'boards.card.history', label: 'Card history', levels: V, requires: 'boards.card.open', db: true },
@@ -756,6 +759,7 @@ export const CATALOG: PermissionItem[] = [
       { key: 'reports.department_delays.print', label: 'Print the department delays report', levels: V, requires: 'reports.department_delays' },
       { key: 'reports.department_delays.summary', label: 'Summary boxes: on time %, average days early, average days late, worst department this month', levels: V, requires: 'reports.department_delays' },
       { key: 'reports.department_delays.by_month', label: 'Table: by month', levels: V, requires: 'reports.department_delays' },
+      { key: 'reports.department_delays.items', label: 'Table: checklist item deadlines (on time, days late, overdue now)', levels: V, requires: 'reports.department_delays' },
       { key: 'reports.department_delays.period', label: 'Choose the period (last 3 / 6 / 12 months, all time)', levels: V, requires: 'reports.department_delays' },
     ],
     'Build times': [

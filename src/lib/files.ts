@@ -319,3 +319,41 @@ export function useRecordFiles(recordType: string, recordId: string | string[] |
   const add = useCallback((f: StoredFile) => setFiles((list) => (list.some((x) => x.id === f.id) ? list : [...list, f])), [])
   return { files, loading, error, reload, add }
 }
+
+/**
+ * Files picked by id (0073: the reference pictures, drawings and 3D files a
+ * card checklist got from its build checklist template). Archived files stay
+ * readable so a checklist in progress keeps what it was given.
+ */
+export function useFilesByIds(ids: string[]): RecordFiles {
+  const key = [...new Set(ids)].sort().join(',')
+  const [files, setFiles] = useState<StoredFile[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    if (!supabase || !key) {
+      setFiles([])
+      setLoading(false)
+      return
+    }
+    let live = true
+    supabase
+      .from('files')
+      .select(FILE_COLUMNS)
+      .in('id', key.split(','))
+      .order('created_at')
+      .then(({ data, error: e }) => {
+        if (!live) return
+        setFiles((data as StoredFile[] | null) ?? [])
+        setError(e ? e.message : null)
+        setLoading(false)
+      })
+    return () => {
+      live = false
+    }
+  }, [key, tick])
+  const reload = useCallback(() => setTick((t) => t + 1), [])
+  const add = useCallback((f: StoredFile) => setFiles((list) => (list.some((x) => x.id === f.id) ? list : [...list, f])), [])
+  return { files, loading, error, reload, add }
+}
