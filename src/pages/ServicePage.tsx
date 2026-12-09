@@ -15,6 +15,7 @@ import { supabase } from '../lib/supabase'
 import { buttonClass, secondaryButtonClass } from '../components/form'
 import PrintButton from '../components/print/PrintButton'
 import ServiceSummary from '../components/service/ServiceSummary'
+import UnassignedWork from '../components/service/UnassignedWork'
 import { useLiveVersion } from '../lib/live'
 
 const LISTS: { state: ServiceState; title: string; permission: string; empty: string }[] = [
@@ -140,6 +141,21 @@ export default function ServicePage() {
               {waiting.length} day {waiting.length === 1 ? 'entry is' : 'entries are'} not yet saved. They are kept on this device and are sent automatically when the connection is back.
             </p>
           )}
+        </Can>
+
+        <Can permission="service.unassigned">
+          <section id="unassigned" className="scroll-mt-4 rounded-lg border border-slate-200 bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+              <h2 className="font-semibold">Unassigned</h2>
+              <button type="button" className="text-sm text-blue-700 underline" onClick={() => set('unassigned', params.get('unassigned') === 'all' ? '' : 'all')}>
+                {params.get('unassigned') === 'all' ? 'Show the First 5' : 'Show All'}
+              </button>
+            </div>
+            <div className="p-4">
+              <p className="mb-3 text-sm text-slate-600">Service calls, training visits and travel days with no technician, by date.</p>
+              <UnassignedWork limit={params.get('unassigned') === 'all' ? undefined : 5} />
+            </div>
+          </section>
         </Can>
 
         <Can permission="service.summary">

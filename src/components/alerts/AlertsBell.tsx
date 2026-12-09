@@ -1,7 +1,7 @@
 // @permission-scope alerts.bell
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { alertText, useAlerts, type AlertRow } from '../../lib/alerts'
+import { alertLink, alertText, useAlerts, type AlertRow } from '../../lib/alerts'
 import { askNotificationPermission, notificationPermission } from '../../lib/browserNotifications'
 import { showDate } from '../../lib/dates'
 import Can from '../Can'
@@ -14,20 +14,24 @@ function AlertItem({ alert, onOpen }: { alert: AlertRow; onOpen: () => void }) {
   const t = alertText(alert)
   return (
     <li className={`border-l-4 px-3 py-2.5 ${alert.severity === 'red' ? 'border-red-500' : 'border-amber-400'}`}>
-      <Can
-        permission="order.page"
-        fallback={
-          <div>
+      {(() => {
+        const text = (
+          <>
             <div className={`text-sm font-medium ${alert.severity === 'red' ? 'text-red-800' : 'text-slate-900'}`}>{t.title}</div>
             <div className="text-xs text-slate-600">{t.detail}</div>
-          </div>
-        }
-      >
-        <Link to={`/orders/${alert.order_id}`} onClick={onOpen} className="block hover:underline">
-          <div className={`text-sm font-medium ${alert.severity === 'red' ? 'text-red-800' : 'text-slate-900'}`}>{t.title}</div>
-          <div className="text-xs text-slate-600">{t.detail}</div>
-        </Link>
-      </Can>
+          </>
+        )
+        const link = alertLink(alert)
+        return link ? (
+          <Can permission={link.permission} fallback={<div>{text}</div>}>
+            <Link to={link.to} onClick={onOpen} className="block hover:underline">
+              {text}
+            </Link>
+          </Can>
+        ) : (
+          <div>{text}</div>
+        )
+      })()}
       <Can permission="alerts.snooze" level="edit">
       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
         {alert.hidden ? (

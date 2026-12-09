@@ -15,6 +15,7 @@ const toDraft = (t: AlertThresholds): Draft => ({
   payment_warn_days: String(t.payment_warn_days),
   payment_urgent_days: String(t.payment_urgent_days),
   ship_warn_days: String(t.ship_warn_days),
+  service_unassigned_days: String(t.service_unassigned_days),
 })
 
 /** Settings > Alerts: how many days ahead to warn. Admins can change it. */
@@ -62,6 +63,7 @@ export default function AlertSettingsPage() {
       payment_warn_days: Number(draft.payment_warn_days),
       payment_urgent_days: Number(draft.payment_urgent_days),
       ship_warn_days: Number(draft.ship_warn_days),
+      service_unassigned_days: Number(draft.service_unassigned_days),
     }
     const { error } = await supabase.from('app_settings').upsert({ key: 'alerts', value })
     setSaving(false)
@@ -124,6 +126,14 @@ export default function AlertSettingsPage() {
           hint="Default 14. A ship date that has passed without being marked shipped is red."
         >
           {days('ship_warn_days')}
+        </Field>
+        <Field
+          label="Warn about service work with no technician that starts within"
+          htmlFor="service_unassigned_days"
+          error={errors.service_unassigned_days}
+          hint="Service calls, training visits and travel days on the Service / Training page that nobody is assigned to. Default 14. Red within 3 days. Only for people allowed to see unassigned work."
+        >
+          {days('service_unassigned_days')}
         </Field>
         {isAdmin && (
           <div className="flex justify-end">

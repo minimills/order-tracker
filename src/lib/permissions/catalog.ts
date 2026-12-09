@@ -151,6 +151,8 @@ export const CATALOG: PermissionItem[] = [
       { key: 'dashboard.widget.freight_totals', label: 'Freight and crating totals (plywood sheets, crates, crating hours)', levels: V, requires: 'dashboard', needs: ['crating'] },
       { key: 'dashboard.widget.labour_cost', label: 'Labour cost (total, overtime, cost per hour)', levels: V, requires: 'dashboard', needs: ['payroll.pay'], db: true },
       { key: 'dashboard.widget.note', label: 'Personal note (only they can see it)', levels: V, requires: 'dashboard' },
+      { key: 'dashboard.widget.service_unassigned', label: 'Unassigned service work: counts and the soonest service calls, training visits and travel days with no technician', levels: V, requires: 'dashboard', needs: ['service.unassigned'], db: true },
+      { key: 'dashboard.widget.payroll_hours', label: 'Payroll hours of last week: total paid hours per employee, with the week number', levels: V, requires: 'dashboard', needs: ['timesheets.reports'], db: true },
     ],
     Charts: [
       { key: 'dashboard.chart.delay_by_month', label: 'Average delay by month', levels: V, requires: 'dashboard' },
@@ -648,6 +650,10 @@ export const CATALOG: PermissionItem[] = [
       { key: 'service.summary', label: 'Summary boxes: travel, on-site training and service call days so far and scheduled, with dates', levels: V, requires: 'service', db: true },
       { key: 'service.training.done', label: 'Mark Training as Done on training orders (also completes the chosen board cards and the order’s calendar entries)', levels: E, requires: 'service', db: true },
     ],
+    'Unassigned work': [
+      { key: 'service.unassigned', label: 'Unassigned: service calls, training visits and travel days with no technician (card, list and an alert when the work is less than 14 days away; service calls also need “Service calls”)', levels: V, requires: 'service', db: true },
+      { key: 'service.unassigned.assign', label: 'Assign a technician and the dates (also puts the work on the technician’s calendar and tells them)', levels: E, requires: 'service.unassigned', db: true },
+    ],
     'Service log': [
       { key: 'service.log', label: 'Day log and timeline (edit: add and change days, machines worked on, notes)', levels: VE, requires: 'service', db: true },
       { key: 'service.log.by_machine', label: 'Notes per machine across all days', levels: V, requires: 'service.log' },
@@ -711,6 +717,7 @@ export const CATALOG: PermissionItem[] = [
       { key: 'timesheets.reports', label: 'Timesheet reports: hours per employee per week or month, overtime, banked hours, leave taken (all years, imported ones too)', levels: V, db: true },
       { key: 'timesheets.reports.export', label: 'Export reports as CSV or Excel for payroll', levels: V, requires: 'timesheets.reports' },
       { key: 'timesheets.reports.copy', label: 'Copy buttons on the weekly payroll report (each total, and “Copy All Totals” for the payroll app)', levels: V, requires: 'timesheets.reports' },
+      { key: 'timesheets.reports.range', label: 'Payroll report for any dates (from / to): total hours per employee with the same columns and copy buttons', levels: V, requires: 'timesheets.reports', db: true },
     ],
     Timers: [
       { key: 'timers', label: 'My Timers page: their running timers, “Still working?” questions, pauses and time per day (edit: correct their own paused time, with a note)', levels: VE, page: true, db: true },
