@@ -1,6 +1,6 @@
 // @permission-scope chat
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { ChatOpenLink, useChatNav } from '../../lib/chatNav'
 import { toast } from 'sonner'
 import Can from '../Can'
 import { buttonClass, inputClass } from '../form'
@@ -12,10 +12,11 @@ import { friendlyError } from '../../lib/format'
 import { ACTION } from '../../lib/wording'
 import { supabase } from '../../lib/supabase'
 import Avatar from '../Avatar'
+import Icon from '../Icon'
 import { useLiveVersion } from '../../lib/live'
 
 type Hit = { id: string; conversation_id: string; conversation_name: string | null; author_name: string | null; body_text: string; created_at: string }
-const ORDER: ConversationKind[] = ['direct', 'group', 'department', 'user_group', 'channel']
+const ORDER: ConversationKind[] = ['direct', 'group', 'task', 'department', 'user_group', 'channel']
 
 /** Status dot: green online, amber away (nothing when offline or hidden). */
 /* @layout-helper */
@@ -30,6 +31,30 @@ export function StatusDot({ status }: { status: Status | undefined }) {
   )
 }
 
+/** Task channels grouped under their task (each person only sees the channels they are in). */
+/* @rendered-inside-can */ function TaskGroups({ rows, item }: { rows: ConversationRow[]; item: (r: ConversationRow, label?: string) => React.ReactNode }) {
+  const tasks = new Map<string, ConversationRow[]>()
+  for (const r of rows) {
+    const k = r.task_id ?? r.id
+    tasks.set(k, [...(tasks.get(k) ?? []), r])
+  }
+  return (
+    <div>
+      <h2 className="px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">{KIND_LABEL.task}</h2>
+      {[...tasks.values()].map((list) => (
+        <div key={list[0].task_id ?? list[0].id}>
+          <div className="flex items-center gap-1.5 px-3 pt-1.5 text-xs font-semibold text-slate-700">
+            <Icon name="checklist" className="h-3.5 w-3.5 text-slate-400" />
+            <span className="truncate">{list[0].task_title ?? 'Task'}</span>
+            {list[0].task_closed && <span className="rounded bg-slate-100 px-1.5 text-[0.6875rem] font-medium text-slate-500">Closed</span>}
+          </div>
+          <ul className="pl-3">{list.map((r) => item(r, r.channel_name ?? undefined))}</ul>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /** The list of my conversations, grouped, with unread counts and search. */
 export default function ChatList({
   rows,
@@ -37,12 +62,18 @@ export default function ChatList({
   activeId,
   presence,
   onChanged,
+  compact,
+  headerExtra,
 }: {
   rows: ConversationRow[]
   loaded: boolean
   activeId: string | null
   presence: Map<string, Status>
   onChanged: () => void
+  /** In the floating window: no page title. */
+  compact?: boolean
+  /** More buttons next to New Chat (the Chat page: Minimise). */
+  headerExtra?: React.ReactNode
 }) {
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<Hit[] | null>(null)
@@ -51,7 +82,7 @@ export default function ChatList({
   const [openSection, setOpenSection] = useState<'archived' | 'hidden' | null>(null)
   const [swipe, setSwipe] = useState<{ left: SwipeAction; right: SwipeAction }>({ left: 'archive', right: 'delete' })
   const { can } = usePermissions()
-  const navigate = useNavigate()
+  const nav = useChatNav()
   const canAct = can('chat.list_actions', 'edit')
 
   // My swipe choices (Settings → Chat).
@@ -97,7 +128,7 @@ export default function ChatList({
           return n
         })
         if (!ok) return
-        if (action === 'delete' && r.id === activeId) navigate('/chat')
+        if (action === 'delete' && r.id === activeId) nav.open(null)
         onChanged()
       }, 5000)
       toast(action === 'delete' ? `“${name}” will be deleted for you.` : `The messages of “${name}” will be cleared for you.`, {
@@ -133,7 +164,7 @@ export default function ChatList({
             }
           : undefined,
     })
-    if (action === 'delete' && r.id === activeId) navigate('/chat')
+    if (action === 'delete' && r.id === activeId) nav.open(null)
     onChanged()
   }
 
@@ -156,19 +187,22 @@ export default function ChatList({
   const visible = rows.filter((r) => (showArchived || !r.archived) && !r.my_archived && !r.hidden && waiting[r.id] !== 'delete')
   const myArchived = rows.filter((r) => r.my_archived && !r.hidden && waiting[r.id] !== 'delete')
   const hiddenRows = rows.filter((r) => r.hidden && waiting[r.id] !== 'delete')
-  /* @rendered-inside-can */ const item = (r: ConversationRow) => (
-    <ConversationItem key={r.id} r={r} active={r.id === activeId} presence={presence} canAct={canAct} swipe={swipe} onAct={(a, full) => void act(r, a, full)} />
+  /* @rendered-inside-can */ const item = (r: ConversationRow, label?: string) => (
+    <ConversationItem key={r.id} r={r} label={label} active={r.id === activeId} presence={presence} canAct={canAct} swipe={swipe} onAct={(a, full) => void act(r, a, full)} />
   )
   return (
     <>
       <div className="space-y-2 border-b border-slate-200 p-3">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="text-xl font-semibold">Chat</h1>
-          <Can anyOf={['chat.direct', 'chat.groups']} level="edit">
-            <button type="button" className={buttonClass} onClick={() => setNewChat(true)}>
-              New Chat
-            </button>
-          </Can>
+          {compact ? <span /> : <h1 className="text-xl font-semibold">Chat</h1>}
+          <span className="flex items-center gap-2">
+            {headerExtra}
+            <Can anyOf={['chat.direct', 'chat.groups', 'chat.tasks']} level="edit">
+              <button type="button" className={buttonClass} onClick={() => setNewChat(true)}>
+                New Chat
+              </button>
+            </Can>
+          </span>
         </div>
         <Can permission="chat.search">
           <input
@@ -188,7 +222,7 @@ export default function ChatList({
             {hits.length === 0 && <li className="p-4 text-sm text-slate-500">No messages match.</li>}
             {hits.map((h) => (
               <li key={h.id}>
-                <Link to={`/chat/${h.conversation_id}?m=${h.id}`} className="block px-3 py-2 text-sm hover:bg-slate-50" onClick={() => setQ('')}>
+                <ChatOpenLink conversation={h.conversation_id} message={h.id} className="block px-3 py-2 text-sm hover:bg-slate-50" onClick={() => setQ('')}>
                   <div className="flex justify-between gap-2 text-xs text-slate-500">
                     <span className="truncate font-medium text-slate-700">{h.conversation_name}</span>
                     <span>{chatTime(h.created_at)}</span>
@@ -197,7 +231,7 @@ export default function ChatList({
                     <span className="text-slate-500">{h.author_name}: </span>
                     {h.body_text}
                   </div>
-                </Link>
+                </ChatOpenLink>
               </li>
             ))}
           </ul>
@@ -211,10 +245,11 @@ export default function ChatList({
             {ORDER.map((kind) => {
               const list = visible.filter((r) => r.kind === kind)
               if (!list.length) return null
+              if (kind === 'task') return <TaskGroups key={kind} rows={list} item={item} />
               return (
                 <div key={kind}>
                   <h2 className="px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">{KIND_LABEL[kind]}</h2>
-                  <ul>{list.map(item)}</ul>
+                  <ul>{list.map((r) => item(r))}</ul>
                 </div>
               )
             })}
@@ -234,7 +269,7 @@ export default function ChatList({
                   >
                     {openSection === key ? '▾' : '▸'} {label} ({list.length})
                   </button>
-                  {openSection === key && <ul>{list.map(item)}</ul>}
+                  {openSection === key && <ul>{list.map((r) => item(r))}</ul>}
                 </div>
               ) : null,
             )}
@@ -276,6 +311,7 @@ const TONE: Record<SwipeAction, string> = { archive: 'bg-slate-700', read_toggle
 /* @rendered-inside-can */
 function ConversationItem({
   r,
+  label: name,
   active,
   presence,
   canAct,
@@ -283,6 +319,8 @@ function ConversationItem({
   onAct,
 }: {
   r: ConversationRow
+  /** Shown instead of the conversation name (task channels: the channel's name). */
+  label?: string
   active: boolean
   presence: Map<string, Status>
   canAct: boolean
@@ -479,8 +517,8 @@ function ConversationItem({
             {btn(main, null, false)}
           </div>
         )}
-        <Link
-          to={`/chat/${r.id}`}
+        <ChatOpenLink
+          conversation={r.id}
           draggable={false}
           onDragStart={(e) => e.preventDefault()}
           style={dx ? { transform: `translateX(${dx}px)` } : undefined}
@@ -497,7 +535,7 @@ function ConversationItem({
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
               <Can permission="chat.presence">{r.other_email && <StatusDot status={presence.get(r.other_email)} />}</Can>
-              <span className={`truncate ${r.unread && r.notify !== 'mute' ? 'font-semibold' : 'font-medium'}`}>{r.name ?? 'Conversation'}</span>
+              <span className={`truncate ${r.unread && r.notify !== 'mute' ? 'font-semibold' : 'font-medium'}`}>{name ?? r.name ?? 'Conversation'}</span>
               {r.notify === 'mute' && <span className="text-xs text-slate-400">muted</span>}
               {r.archived && <span className="text-xs text-slate-400">archived</span>}
             </span>
@@ -517,7 +555,7 @@ function ConversationItem({
               </span>
             )}
           </span>
-        </Link>
+        </ChatOpenLink>
       </div>
       {canAct && dx === 0 && (
         <Can permission="chat.list_actions" level="edit">

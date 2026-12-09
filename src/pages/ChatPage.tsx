@@ -10,6 +10,8 @@ import { useAuth } from '../lib/auth'
 import { refreshChatUnread, usePresence, type ConversationRow } from '../lib/chat'
 import { friendlyError } from '../lib/format'
 import { usePermissions } from '../lib/permissions'
+import { CHAT_FLOAT_DEFAULT, usePreferences } from '../lib/preferences'
+import { secondaryButtonClass } from '../components/form'
 import { supabase } from '../lib/supabase'
 
 /**
@@ -57,6 +59,22 @@ export default function ChatPage() {
   useLiveReload(['my_chat_conversations'], load)
 
   const presence = usePresence(can('chat'), me, hidden)
+
+  // Minimise: the chat becomes a floating button (with this conversation open in its window) and the previous page comes back.
+  const { chatFloat, setLook } = usePreferences()
+  function minimise() {
+    void setLook({ chatFloat: { ...CHAT_FLOAT_DEFAULT, ...chatFloat, enabled: true, open: true, conversation: conversationId ?? null } })
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
+    if (idx > 0) navigate(-1)
+    else navigate('/')
+  }
+  const minimiseButton = (
+    <Can permission="chat.float">
+      <button type="button" className={secondaryButtonClass} onClick={minimise} title="Keep chat in a small window on every page">
+        Minimise
+      </button>
+    </Can>
+  )
   const current = rows.find((r) => r.id === conversationId) ?? null
   useBreadcrumbs(current && [{ label: 'Chat', to: '/chat' }, { label: current.name ?? 'Conversation' }])
 
@@ -77,7 +95,7 @@ export default function ChatPage() {
     <Can permission="chat">
       <div className="-m-4 flex h-[calc(100dvh-3.3rem)] overflow-hidden bg-white md:-m-8">
         <aside className={`${conversationId ? 'hidden md:flex' : 'flex'} w-full flex-col border-r border-slate-200 md:w-80 md:shrink-0`}>
-          <ChatList rows={rows} loaded={loaded} activeId={conversationId ?? null} presence={presence} onChanged={load} />
+          <ChatList rows={rows} loaded={loaded} activeId={conversationId ?? null} presence={presence} onChanged={load} headerExtra={minimiseButton} />
         </aside>
         <section
           className={`${conversationId ? 'fixed inset-0 z-30 flex md:static md:z-auto' : 'hidden md:flex'} min-w-0 flex-1 flex-col bg-white`}

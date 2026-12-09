@@ -8,6 +8,9 @@ import { applyTheme, readLocal, writeLocal, type GlassBase, type Theme } from '.
 import type { Units } from './units'
 
 export type ShopBoardView = 'rows' | 'list' | 'cards'
+/** The floating chat (0074): button shown, window open, distance of the button from the right / bottom edge (px), the open conversation. */
+export type ChatFloat = { enabled: boolean; open: boolean; x: number; y: number; conversation?: string | null }
+export const CHAT_FLOAT_DEFAULT: ChatFloat = { enabled: false, open: false, x: 24, y: 24, conversation: null }
 
 /**
  * Each person's own preferences (saved in the user_preferences table, and kept
@@ -33,6 +36,8 @@ type Prefs = {
   shopBoardSort: 'asc' | 'desc'
   /** Menu groups this person has open (null = not chosen yet: the group of the current page opens) (0067). */
   menuOpen: string[] | null
+  /** The floating chat button and window (0074). */
+  chatFloat: ChatFloat
   /** True once the database has answered. */
   loaded: boolean
 }
@@ -80,6 +85,7 @@ async function load(email: string) {
     shopBoardView: (p.data?.shop_board_view as ShopBoardView | undefined) ?? current.shopBoardView,
     shopBoardSort: (p.data?.shop_board_sort as 'asc' | 'desc' | undefined) ?? current.shopBoardSort,
     menuOpen: (p.data?.menu_open as string[] | null | undefined) ?? current.menuOpen,
+    chatFloat: p.data ? { ...CHAT_FLOAT_DEFAULT, ...((p.data.chat_float as ChatFloat | null | undefined) ?? {}) } : current.chatFloat,
     loaded: true,
   }
   byEmail.set(email, next)
@@ -106,6 +112,7 @@ function localPrefs(): Prefs {
     shopBoardView: (readLocal('bmm.shopview') as ShopBoardView | null) ?? 'rows',
     shopBoardSort: readLocal('bmm.shopsort') === 'desc' ? 'desc' : 'asc',
     menuOpen: localMenuOpen(),
+    chatFloat: localChatFloat(),
     loaded: false,
   }
 }
@@ -114,7 +121,15 @@ function localMenuOpen(): string[] | null {
   if (v === null) return null
   return v ? v.split(',') : []
 }
+function localChatFloat(): ChatFloat {
+  try {
+    return { ...CHAT_FLOAT_DEFAULT, ...(JSON.parse(readLocal('bmm.chatfloat') ?? '{}') as Partial<ChatFloat>) }
+  } catch {
+    return CHAT_FLOAT_DEFAULT
+  }
+}
 function rememberLook(p: Prefs) {
+  writeLocal('bmm.chatfloat', JSON.stringify(p.chatFloat))
   if (p.menuOpen) writeLocal('bmm.menuopen', p.menuOpen.join(','))
   writeLocal('bmm.theme', p.theme)
   writeLocal('bmm.glassbase', p.glassBase)
@@ -163,7 +178,7 @@ export function usePreferences() {
   }
 
   /** Saves theme / sidebar / desktop choices for me (shown straight away, then saved). */
-  async function setLook(patch: Partial<Pick<Prefs, 'theme' | 'glassBase' | 'sidebarCollapsed' | 'desktopNotifications' | 'shopBoardView' | 'shopBoardSort' | 'menuOpen'>>) {
+  async function setLook(patch: Partial<Pick<Prefs, 'theme' | 'glassBase' | 'sidebarCollapsed' | 'desktopNotifications' | 'shopBoardView' | 'shopBoardSort' | 'menuOpen' | 'chatFloat'>>) {
     const next = { ...prefs, ...patch }
     if (email) byEmail.set(email, next)
     else fallback = { ...fallback, ...patch }
@@ -178,6 +193,7 @@ export function usePreferences() {
     if (patch.shopBoardView) p.shop_board_view = patch.shopBoardView
     if (patch.shopBoardSort) p.shop_board_sort = patch.shopBoardSort
     if (patch.menuOpen) p.menu_open = patch.menuOpen
+    if (patch.chatFloat) p.chat_float = patch.chatFloat
     const { error } = await supabase.rpc('set_my_preferences', { p })
     if (error) toast.error(`Could not remember your choice: ${friendlyError(error)}`)
   }
@@ -191,6 +207,7 @@ export function usePreferences() {
     shopBoardView: prefs.shopBoardView,
     shopBoardSort: prefs.shopBoardSort,
     menuOpen: prefs.menuOpen,
+    chatFloat: prefs.chatFloat,
     setLook,
     myName: prefs.name ?? email,
     startPage: prefs.startPage,

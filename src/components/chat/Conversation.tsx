@@ -1,7 +1,7 @@
 // @permission-scope chat
 import { onLive } from '../../lib/live'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { ChatOpenLink, useChatNav } from '../../lib/chatNav'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { toast } from 'sonner'
 import Can from '../Can'
@@ -42,15 +42,17 @@ export default function Conversation({
   me,
   presence,
   onChanged,
+  compact,
 }: {
   id: string
   row: ConversationRow | null
   me: string
   presence: Map<string, Status>
   onChanged: () => void
+  /** In the floating window: the back button always shows. */
+  compact?: boolean
 }) {
-  const [params] = useSearchParams()
-  const focusId = params.get('m')
+  const focusId = useChatNav().focus
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [extra, setExtra] = useState<Map<string, ChatMessage>>(new Map())
   const [reactions, setReactions] = useState<Reaction[]>([])
@@ -252,13 +254,14 @@ export default function Conversation({
   return (
     <>
       <header className="flex items-center gap-2 border-b border-slate-200 px-3 py-2">
-        <Link to="/chat" className="rounded px-2 py-1 text-lg md:hidden" aria-label="Back to conversations">
+        <ChatOpenLink conversation={null} className={`rounded px-2 py-1 text-lg ${compact ? '' : 'md:hidden'}`} aria-label="Back to conversations">
           ←
-        </Link>
+        </ChatOpenLink>
         <div className="min-w-0 flex-1">
           <h2 className="flex items-center gap-2 truncate font-semibold">
             <Can permission="chat.presence">{row?.other_email && <StatusDot status={presence.get(row.other_email)} />}</Can>
             {row?.name ?? 'Conversation'}
+            {row?.task_closed && <span className="rounded bg-slate-100 px-1.5 text-xs font-medium text-slate-500">Task closed</span>}
           </h2>
           <p className="truncate text-xs text-slate-500">
             {row?.kind === 'direct'
@@ -468,13 +471,23 @@ export default function Conversation({
             </Can>
           ) : (
             <p className="border-t border-slate-200 p-3 text-center text-sm text-slate-500">
-              {row?.archived ? 'This conversation is archived.' : 'You can read this conversation but not write in it.'}
+              {row?.task_closed
+                ? 'This task is closed. Its chats can be read and searched.'
+                : row?.archived
+                  ? 'This conversation is archived.'
+                  : 'You can read this conversation but not write in it.'}
             </p>
           )}
         </div>
 
         {panel && (
-          <aside className="fixed inset-0 z-40 overflow-y-auto bg-white md:static md:z-auto md:w-72 md:border-l md:border-slate-200">
+          <aside
+            className={
+              compact
+                ? 'absolute inset-0 z-20 overflow-y-auto bg-white'
+                : 'fixed inset-0 z-40 overflow-y-auto bg-white md:static md:z-auto md:w-72 md:border-l md:border-slate-200'
+            }
+          >
             {panel === 'pins' ? (
               <div className="p-3">
                 <div className="mb-2 flex items-center justify-between">

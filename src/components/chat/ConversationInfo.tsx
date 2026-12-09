@@ -1,6 +1,7 @@
 // @permission-scope chat.members
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { ChatOpenLink, useChatNav } from '../../lib/chatNav'
+import { TaskPanel, useTaskInfo } from './TaskParts'
 import { toast } from 'sonner'
 import Can from '../Can'
 import { inputClass, secondaryButtonClass } from '../form'
@@ -33,7 +34,7 @@ export default function ConversationInfo({
   onClose: () => void
   onChanged: () => void
 }) {
-  const navigate = useNavigate()
+  const nav = useChatNav()
   const [adding, setAdding] = useState('')
   type Shared = { id: string; author_name: string | null; body_text: string; links: ChatLink[]; pinned_at: string | null; pinned_by: string | null; created_at: string }
   const [links, setLinks] = useState<Shared[]>([])
@@ -65,7 +66,13 @@ export default function ConversationInfo({
   const shared = links.flatMap((m) => m.links.map((l) => ({ ...l, at: m.created_at, by: m.author_name, msg: m.id })))
   const uniqueShared = shared.filter((l, i) => shared.findIndex((x) => x.type === l.type && x.id === l.id) === i)
   const isGroup = row.kind === 'group'
+  const isTask = row.kind === 'task'
+  const task = useTaskInfo(isTask ? row.task_id : null)
   const mineOwner = members.some((m) => m.user_email === me && m.role === 'owner')
+  // Group chats: whoever started it removes people. Task chats: whoever made the chat or the task.
+  const canRemove = isGroup ? mineOwner : isTask && !row.task_closed && (mineOwner || task.info?.created_by === me)
+  const manageKey = isTask ? 'chat.tasks' : 'chat.groups'
+  const renameFn = isTask ? 'update_chat_task_channel' : 'update_group_chat'
   const active = members
     .filter((m) => !m.removed)
     .sort((a, b) => (names.get(a.user_email) ?? a.user_email).localeCompare(names.get(b.user_email) ?? b.user_email))
@@ -78,16 +85,21 @@ export default function ConversationInfo({
   }
 
   async function rename() {
-    const name = await askText('Enter a new name for the group chat.', { initial: row.name ?? '', label: 'Name', confirmLabel: 'Rename' })
-    if (name?.trim()) void call(() => supabase!.rpc('update_group_chat', { p_conv: row.id, p_name: name.trim(), p_add: null, p_remove: null }), 'Renamed.')
+    const name = await askText(isTask ? 'Enter a new name for this chat of the task.' : 'Enter a new name for the group chat.', {
+      initial: (isTask ? row.channel_name : row.name) ?? '',
+      label: 'Name',
+      confirmLabel: 'Rename',
+    })
+    if (name?.trim()) void call(() => supabase!.rpc(renameFn, { p_conv: row.id, p_name: name.trim(), p_add: null, p_remove: null }), 'Renamed.')
   }
 
   async function leave() {
-    if (!(await confirmAction(`Leave “${row.name}”? You will no longer see its messages.`, { confirmLabel: 'Leave Group Chat', danger: true }))) return
+    if (!(await confirmAction(`Leave “${row.name}”? You will no longer see its messages.`, { confirmLabel: isTask ? 'Leave Chat' : 'Leave Group Chat', danger: true })))
+      return
     const { error } = await supabase!.rpc('leave_chat', { p_conv: row.id })
     if (error) return toast.error(friendlyError(error))
     onChanged()
-    navigate('/chat')
+    nav.open(null)
   }
 
   const candidates = people.filter((p) => !active.some((m) => m.user_email === p.email))
@@ -100,13 +112,27 @@ export default function ConversationInfo({
         </button>
       </div>
       <div className="text-slate-600">
-        <p>{KIND_LABEL[row.kind].replace(/s$/, '')}</p>
+        <p>{isTask ? 'Task chat' : KIND_LABEL[row.kind].replace(/s$/, '')}</p>
         {row.created_at && (
           <p className="text-xs">
             {row.created_by ? `Started by ${names.get(row.created_by) ?? row.created_by}` : 'Made automatically'} · {activityTime.format(new Date(row.created_at))}
           </p>
         )}
       </div>
+
+      {isTask && (
+        <Can permission="chat">
+          <TaskPanel
+            row={row}
+            info={task.info}
+            people={people}
+            onChanged={() => {
+              void task.reload()
+              onChanged()
+            }}
+          />
+        </Can>
+      )}
 
       <div>
         <label htmlFor="ci-notify" className="mb-1 block font-medium">
@@ -140,16 +166,14 @@ export default function ConversationInfo({
               <span className="min-w-0 flex-1 truncate">
                 {names.get(m.user_email) ?? m.user_email}
                 {m.user_email === me ? ' (you)' : ''}
-                {m.role === 'owner' ? <span className="text-xs text-slate-500"> · started the group</span> : null}
+                {m.role === 'owner' ? <span className="text-xs text-slate-500"> · {isTask ? 'made this chat' : 'started the group'}</span> : null}
               </span>
-              {isGroup && mineOwner && m.user_email !== me && (
-                <Can permission="chat.groups" level="edit">
+              {canRemove && m.user_email !== me && (
+                <Can permission={manageKey} level="edit">
                   <button
                     type="button"
                     className="text-xs text-red-700 underline"
-                    onClick={() =>
-                      void call(() => supabase!.rpc('update_group_chat', { p_conv: row.id, p_name: null, p_add: null, p_remove: [m.user_email] }), 'Removed.')
-                    }
+                    onClick={() => void call(() => supabase!.rpc(renameFn, { p_conv: row.id, p_name: null, p_add: null, p_remove: [m.user_email] }), 'Removed.')}
                   >
                     Remove
                   </button>
@@ -158,7 +182,7 @@ export default function ConversationInfo({
             </li>
           ))}
         </ul>
-        {!isGroup && row.kind !== 'direct' && (
+        {!isGroup && !isTask && row.kind !== 'direct' && (
           <p className="mt-1 text-xs text-slate-500">Members follow the department or group. An admin manages channels in Admin → Chat.</p>
         )}
       </div>
@@ -171,13 +195,13 @@ export default function ConversationInfo({
           <ul className="space-y-1.5">
             {pins.map((m) => (
               <li key={m.id}>
-                <Link to={`/chat/${row.id}?m=${m.id}`} className="block rounded border border-slate-200 p-2 hover:bg-slate-50">
+                <ChatOpenLink conversation={row.id} message={m.id} className="block rounded border border-slate-200 p-2 hover:bg-slate-50">
                   <span className="block text-xs text-slate-500">
                     {m.author_name} · {chatTime(m.created_at)}
                     {m.pinned_by && ` · pinned by ${m.pinned_by}`}
                   </span>
                   <span className="line-clamp-2">{m.body_text}</span>
-                </Link>
+                </ChatOpenLink>
               </li>
             ))}
           </ul>
@@ -195,17 +219,17 @@ export default function ConversationInfo({
                 <a href={linkHref(l)} className="min-w-0 truncate text-blue-700 underline">
                   {l.text}
                 </a>
-                <Link to={`/chat/${row.id}?m=${l.msg}`} className="shrink-0 text-xs text-slate-500 underline">
+                <ChatOpenLink conversation={row.id} message={l.msg} className="shrink-0 text-xs text-slate-500 underline">
                   {chatTime(l.at)}
-                </Link>
+                </ChatOpenLink>
               </li>
             ))}
           </ul>
         )}
       </div>
 
-      {isGroup && (
-        <Can permission="chat.groups" level="edit">
+      {(isGroup || (isTask && !row.task_closed)) && (
+        <Can permission={manageKey} level="edit">
           <div className="space-y-2 border-t border-slate-200 pt-3">
             <div className="flex gap-2">
               <SearchSelect aria-label="Add a person" className={inputClass} value={adding} onChange={(e) => setAdding(e.target.value)}>
@@ -221,7 +245,7 @@ export default function ConversationInfo({
                 className={secondaryButtonClass}
                 disabled={!adding}
                 onClick={() => {
-                  void call(() => supabase!.rpc('update_group_chat', { p_conv: row.id, p_name: null, p_add: [adding], p_remove: null }), 'Added.')
+                  void call(() => supabase!.rpc(renameFn, { p_conv: row.id, p_name: null, p_add: [adding], p_remove: null }), 'Added.')
                   setAdding('')
                 }}
               >
@@ -233,7 +257,7 @@ export default function ConversationInfo({
                 Rename
               </button>
               <button type="button" className="text-red-700 underline" onClick={leave}>
-                Leave Group Chat
+                {isTask ? 'Leave Chat' : 'Leave Group Chat'}
               </button>
             </div>
           </div>

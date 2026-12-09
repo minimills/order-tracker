@@ -1,0 +1,756 @@
+-- 0074 Chat: floating chat window and task chats.
+--
+-- 1. Floating chat: user_preferences.chat_float {enabled, open, x, y,
+--    conversation} = the floating chat button and window of each person
+--    (set_my_preferences accepts it).
+-- 2. Task chats: chat_tasks = a named topic, optionally linked to an order,
+--    a board card or a machine. A task has several separate channels
+--    (chat_conversations kind 'task'), each with its own members. Only a
+--    channel's members can see or open it (the usual chat_is_member rule);
+--    a task shows each person only the channels they are in. A closed task
+--    is read-only (no new messages, edits, reactions or pins) and still
+--    searchable.
+-- See CLAUDE.md → FLOATING CHAT AND TASK CHATS.
+
+-- ===========================================================================
+-- 1. Floating chat (per person)
+-- ===========================================================================
+alter table public.user_preferences add column if not exists chat_float jsonb;
+
+create or replace function public.set_my_preferences(p jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_me text := public.current_user_email();
+  v_menu text[];
+  v_float jsonb;
+begin
+  if not public.is_allowed_user() then
+    raise exception 'Please sign in again.' using errcode = '42501';
+  end if;
+  if p ? 'theme' or p ? 'glass_base' then
+    perform public.require_perm('settings.theme');
+    if p ? 'theme' and p ->> 'theme' not in ('light', 'dark', 'system', 'glass') then
+      raise exception 'Choose Light, Dark, System or Glass.' using errcode = '22023';
+    end if;
+    if p ? 'glass_base' and p ->> 'glass_base' not in ('light', 'dark', 'system') then
+      raise exception 'Choose Light, Dark or System for the glass colours.' using errcode = '22023';
+    end if;
+  end if;
+  if p ? 'shop_board_view' and p ->> 'shop_board_view' not in ('rows', 'list', 'cards') then
+    raise exception 'Choose Across, List or Cards.' using errcode = '22023';
+  end if;
+  if p ? 'shop_board_sort' and p ->> 'shop_board_sort' not in ('asc', 'desc') then
+    raise exception 'Choose lowest or highest order number first.' using errcode = '22023';
+  end if;
+  if p ? 'desktop_notifications' then
+    perform public.require_perm('settings.notifications', 'view');
+  end if;
+  if p ? 'menu_open' then
+    if jsonb_typeof(p -> 'menu_open') <> 'array' or jsonb_array_length(p -> 'menu_open') > 30 then
+      raise exception 'The open menu groups could not be remembered.' using errcode = '22023';
+    end if;
+    select coalesce(array_agg(distinct g), '{}') into v_menu
+      from jsonb_array_elements_text(p -> 'menu_open') g
+     where g ~ '^[a-z_]{1,30}$';
+  end if;
+  if p ? 'chat_float' then
+    perform public.require_perm('chat.float', 'view');
+    if jsonb_typeof(p -> 'chat_float') <> 'object' then
+      raise exception 'The floating chat could not be remembered.' using errcode = '22023';
+    end if;
+    -- Only the known keys, with sane values (x / y = distance in pixels from the right / bottom edge).
+    v_float := jsonb_strip_nulls(jsonb_build_object(
+      'enabled', coalesce((p -> 'chat_float' ->> 'enabled')::boolean, false),
+      'open', coalesce((p -> 'chat_float' ->> 'open')::boolean, false),
+      'x', least(greatest(coalesce((p -> 'chat_float' ->> 'x')::numeric, 24), 0), 5000)::int,
+      'y', least(greatest(coalesce((p -> 'chat_float' ->> 'y')::numeric, 24), 0), 5000)::int,
+      'conversation', case when (p -> 'chat_float' ->> 'conversation') ~ '^[0-9a-f-]{36}$' then p -> 'chat_float' ->> 'conversation' end));
+  end if;
+  insert into public.user_preferences (user_email) values (v_me) on conflict (user_email) do nothing;
+  update public.user_preferences
+     set theme = case when p ? 'theme' then p ->> 'theme' else theme end,
+         glass_base = case when p ? 'glass_base' then p ->> 'glass_base' else glass_base end,
+         sidebar_collapsed = case when p ? 'sidebar_collapsed' then (p ->> 'sidebar_collapsed')::boolean else sidebar_collapsed end,
+         desktop_notifications = case when p ? 'desktop_notifications' then (p ->> 'desktop_notifications')::boolean else desktop_notifications end,
+         shop_board_view = case when p ? 'shop_board_view' then p ->> 'shop_board_view' else shop_board_view end,
+         shop_board_sort = case when p ? 'shop_board_sort' then p ->> 'shop_board_sort' else shop_board_sort end,
+         menu_open = case when p ? 'menu_open' then v_menu else menu_open end,
+         chat_float = case when p ? 'chat_float' then v_float else chat_float end
+   where user_email = v_me;
+end;
+$$;
+
+-- ===========================================================================
+-- 2. Tasks and their channels
+-- ===========================================================================
+create table public.chat_tasks (
+  id              uuid primary key default gen_random_uuid(),
+  task_number     bigint generated by default as identity unique,
+  title           text not null check (btrim(title) <> '' and length(title) <= 120),
+  description     text check (description is null or length(description) <= 2000),
+  order_id        uuid references public.orders (id) on delete set null,
+  card_id         uuid references public.board_cards (id) on delete set null,
+  machine_id      uuid references public.order_machines (id) on delete set null,
+  created_by      text references public.allowed_users (email) on update cascade on delete set null,
+  created_by_name text,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now(),
+  closed_at       timestamptz,
+  closed_by       text references public.allowed_users (email) on update cascade on delete set null,
+  closed_by_name  text,
+  check (num_nonnulls(order_id, card_id, machine_id) <= 1)
+);
+create index chat_tasks_order_idx on public.chat_tasks (order_id) where order_id is not null;
+create index chat_tasks_card_idx on public.chat_tasks (card_id) where card_id is not null;
+create index chat_tasks_machine_idx on public.chat_tasks (machine_id) where machine_id is not null;
+
+alter table public.chat_conversations add column task_id uuid references public.chat_tasks (id) on delete cascade;
+alter table public.chat_conversations drop constraint chat_conversations_kind_check;
+alter table public.chat_conversations add constraint chat_conversations_kind_check
+  check (kind in ('direct', 'group', 'department', 'user_group', 'channel', 'task'));
+alter table public.chat_conversations add constraint chat_conversations_task_check check ((kind = 'task') = (task_id is not null));
+create index chat_conversations_task_idx on public.chat_conversations (task_id) where task_id is not null;
+
+-- A task is visible to the people in at least one of its channels (and to the person who made it).
+create or replace function public.chat_task_visible(p_task uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select public.has_perm('chat', 'view') and (
+    exists (select 1 from public.chat_tasks t where t.id = p_task and t.created_by = public.current_user_email())
+    or exists (select 1 from public.chat_conversations c join public.chat_members m on m.conversation_id = c.id
+                where c.task_id = p_task and m.user_email = public.current_user_email() and not m.removed));
+$$;
+
+alter table public.chat_tasks enable row level security;
+create policy "People in the task" on public.chat_tasks for select to authenticated using ((select public.chat_task_visible(id)));
+revoke insert, update, delete on public.chat_tasks from authenticated;
+
+-- Closed tasks: nothing new in their channels (also blocks edits, pins and reactions).
+create or replace function public.chat_conv_task_closed(p_conv uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (select 1 from public.chat_conversations c join public.chat_tasks t on t.id = c.task_id
+                  where c.id = p_conv and t.closed_at is not null);
+$$;
+
+create or replace function public.chat_task_closed_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_conv uuid;
+begin
+  if tg_table_name = 'chat_reactions' then
+    select conversation_id into v_conv from public.chat_messages where id = coalesce(new.message_id, old.message_id);
+  else
+    v_conv := coalesce(new.conversation_id, old.conversation_id);
+  end if;
+  if public.chat_conv_task_closed(v_conv) then
+    raise exception 'This task is closed. Its chats can be read and searched, but not changed.' using errcode = '42501';
+  end if;
+  return coalesce(new, old);
+end;
+$$;
+create trigger chat_messages_task_closed before insert or update on public.chat_messages
+  for each row execute function public.chat_task_closed_guard();
+create trigger chat_reactions_task_closed before insert or delete on public.chat_reactions
+  for each row execute function public.chat_task_closed_guard();
+
+-- Posting: task channels like group chats (chat.send), never in a closed task.
+create or replace function public.chat_can_post(p_conv uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select public.chat_is_member(p_conv)
+     and not public.chat_conv_task_closed(p_conv)
+     and exists (select 1 from public.chat_conversations c where c.id = p_conv and not c.archived
+                  and case when c.kind in ('direct', 'group', 'task') then public.has_perm('chat.send', 'edit')
+                           else public.has_perm('chat.channels.post', 'edit') end);
+$$;
+
+-- Names: a task channel is shown as "Task title › Channel".
+create or replace function public.chat_display_name(p_conv uuid, p_email text)
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select case when c.kind = 'direct' then
+           (select coalesce(nullif(btrim(a.name), ''), a.email) from public.chat_members m join public.allowed_users a on a.email = m.user_email
+             where m.conversation_id = c.id and m.user_email <> p_email limit 1)
+         when c.kind = 'task' then (select t.title from public.chat_tasks t where t.id = c.task_id) || ' › ' || c.name
+         else c.name end
+    from public.chat_conversations c
+   where c.id = p_conv
+     and exists (select 1 from public.chat_members m where m.conversation_id = c.id and m.user_email = public.current_user_email());
+$$;
+
+-- Copy of 0032 with the notification title from chat_display_name (task channels: "Task › Channel").
+create or replace function public.post_chat_message(p_conv uuid, p_body text, p_reply_to uuid default null, p_mentions jsonb default '[]'::jsonb)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_me    text := public.current_user_email();
+  v_name  text := public.current_user_name();
+  v_text  text := public.chat_plain(p_body);
+  v_ments jsonb := public.chat_clean_mentions(p_mentions);
+  v_id    uuid;
+  v_m     record;
+  v_hit   boolean;
+  v_kind  text := (select kind from public.chat_conversations where id = p_conv);
+  v_conv_name text := public.chat_display_name(p_conv, public.current_user_email());
+begin
+  if not public.chat_can_post(p_conv) then
+    raise exception 'You cannot write in this conversation.' using errcode = '42501';
+  end if;
+  if v_text = '' then raise exception 'Type a message first.'; end if;
+  if length(p_body) > 20000 then raise exception 'The message is too long.'; end if;
+  if p_reply_to is not null and not exists (select 1 from public.chat_messages where id = p_reply_to and conversation_id = p_conv) then
+    raise exception 'The message you replied to is not in this conversation.';
+  end if;
+  insert into public.chat_messages (conversation_id, author_email, author_name, body, body_text, reply_to, mentions, links)
+  values (p_conv, v_me, v_name, p_body, v_text, p_reply_to, v_ments, public.chat_find_links(v_text))
+  returning id into v_id;
+  update public.chat_conversations set last_message_at = now() where id = p_conv;
+  update public.chat_members set last_read_at = now() where conversation_id = p_conv and user_email = v_me;
+
+  -- Notify the other members (by their choice for this conversation).
+  for v_m in select user_email, notify from public.chat_members where conversation_id = p_conv and not removed and user_email <> v_me loop
+    continue when v_m.notify = 'mute';
+    v_hit := public.chat_mentions_person(v_ments, v_m.user_email);
+    continue when v_m.notify = 'mentions' and not v_hit;
+    insert into public.notifications (user_email, kind, title, body, link, dedupe_key)
+    values (v_m.user_email, case when v_hit then 'chat_mention' else 'chat_message' end,
+            case when v_kind = 'direct' then case when v_hit then v_name || ' mentioned you' else v_name end
+                 when v_hit then v_name || ' mentioned you in ' || coalesce(v_conv_name, 'a conversation')
+                 else coalesce(v_conv_name, 'Chat') end,
+            v_name || ': ' || left(v_text, 160),
+            '/chat/' || p_conv || '?m=' || v_id, 'chat:' || v_id)
+    on conflict do nothing;
+  end loop;
+  return v_id;
+end;
+$$;
+
+-- Leaving: group chats and task channels.
+create or replace function public.leave_chat(p_conv uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not exists (select 1 from public.chat_conversations where id = p_conv and kind in ('group', 'task')) then
+    raise exception 'Only group chats and task chats can be left. Channels follow departments and groups.';
+  end if;
+  delete from public.chat_members where conversation_id = p_conv and user_email = public.current_user_email();
+end;
+$$;
+
+-- The link of a task must be something the person may see.
+create or replace function public.chat_task_check_link(p_order uuid, p_card uuid, p_machine uuid)
+returns void
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if num_nonnulls(p_order, p_card, p_machine) > 1 then
+    raise exception 'Link the task to one order, card or machine.' using errcode = '22023';
+  end if;
+  if p_order is not null and not (public.has_perm('order.page', 'view') and exists (select 1 from public.orders where id = p_order)) then
+    raise exception 'That order could not be found.' using errcode = '42501';
+  end if;
+  if p_card is not null and not exists (select 1 from public.board_cards c where c.id = p_card and public.board_level(c.board_id) >= 1) then
+    raise exception 'That card could not be found.' using errcode = '42501';
+  end if;
+  if p_machine is not null and not (public.has_perm('machines', 'view') and exists (select 1 from public.order_machines where id = p_machine)) then
+    raise exception 'That machine could not be found.' using errcode = '42501';
+  end if;
+end;
+$$;
+
+-- People added to a channel: allowed users who may open Chat (the person adding is always in it).
+create or replace function public.chat_task_add_members(p_conv uuid, p_emails text[])
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.chat_members (conversation_id, user_email)
+  select p_conv, a.email from public.allowed_users a
+   where a.email = any (select lower(btrim(x)) from unnest(coalesce(p_emails, '{}')) x)
+     and public.perm_of(a.email, 'chat')
+  on conflict (conversation_id, user_email) do update set removed = false;
+end;
+$$;
+
+-- A new task with its first channel. p: {title, description, order_id | card_id | machine_id, channel, emails[]}
+create or replace function public.create_chat_task(p jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_me    text := public.current_user_email();
+  v_title text := btrim(coalesce(p ->> 'title', ''));
+  v_task  uuid;
+  v_conv  uuid;
+  v_emails text[] := array(select jsonb_array_elements_text(coalesce(p -> 'emails', '[]'::jsonb)));
+begin
+  perform public.require_perm('chat.tasks', 'edit');
+  if v_title = '' then raise exception 'Give the task a name.' using errcode = '22023'; end if;
+  perform public.chat_task_check_link(nullif(p ->> 'order_id', '')::uuid, nullif(p ->> 'card_id', '')::uuid, nullif(p ->> 'machine_id', '')::uuid);
+  insert into public.chat_tasks (title, description, order_id, card_id, machine_id, created_by, created_by_name)
+  values (left(v_title, 120), nullif(left(btrim(coalesce(p ->> 'description', '')), 2000), ''),
+          nullif(p ->> 'order_id', '')::uuid, nullif(p ->> 'card_id', '')::uuid, nullif(p ->> 'machine_id', '')::uuid,
+          v_me, public.current_user_name())
+  returning id into v_task;
+  insert into public.chat_conversations (kind, task_id, name, created_by)
+  values ('task', v_task, left(coalesce(nullif(btrim(p ->> 'channel'), ''), 'General'), 80), v_me) returning id into v_conv;
+  insert into public.chat_members (conversation_id, user_email, role) values (v_conv, v_me, 'owner');
+  perform public.chat_task_add_members(v_conv, v_emails);
+  return jsonb_build_object('task_id', v_task, 'conversation_id', v_conv);
+end;
+$$;
+
+-- Another channel of a task: anyone in one of its channels (or who made it).
+create or replace function public.add_chat_task_channel(p_task uuid, p_name text, p_emails text[])
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_me   text := public.current_user_email();
+  v_conv uuid;
+begin
+  perform public.require_perm('chat.tasks', 'edit');
+  if not public.chat_task_visible(p_task) then raise exception 'That task could not be found.' using errcode = '42501'; end if;
+  if exists (select 1 from public.chat_tasks where id = p_task and closed_at is not null) then
+    raise exception 'This task is closed. Reopen it to add a chat.' using errcode = '42501';
+  end if;
+  if coalesce(btrim(p_name), '') = '' then raise exception 'Give the chat a name.' using errcode = '22023'; end if;
+  insert into public.chat_conversations (kind, task_id, name, created_by)
+  values ('task', p_task, left(btrim(p_name), 80), v_me) returning id into v_conv;
+  insert into public.chat_members (conversation_id, user_email, role) values (v_conv, v_me, 'owner');
+  perform public.chat_task_add_members(v_conv, p_emails);
+  update public.chat_tasks set updated_at = now() where id = p_task;
+  return v_conv;
+end;
+$$;
+
+-- A task channel: its members rename it and add people; the person who made it (or made the task) removes people.
+create or replace function public.update_chat_task_channel(p_conv uuid, p_name text, p_add text[], p_remove text[])
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_me   text := public.current_user_email();
+  v_task uuid := (select task_id from public.chat_conversations where id = p_conv and kind = 'task');
+begin
+  perform public.require_perm('chat.tasks', 'edit');
+  if v_task is null or not public.chat_is_member(p_conv) then
+    raise exception 'That task chat could not be found.' using errcode = '42501';
+  end if;
+  if public.chat_conv_task_closed(p_conv) then
+    raise exception 'This task is closed. Reopen it to change its chats.' using errcode = '42501';
+  end if;
+  if p_name is not null then
+    if btrim(p_name) = '' then raise exception 'Give the chat a name.' using errcode = '22023'; end if;
+    update public.chat_conversations set name = left(btrim(p_name), 80) where id = p_conv;
+  end if;
+  if coalesce(array_length(p_add, 1), 0) > 0 then
+    perform public.chat_task_add_members(p_conv, p_add);
+  end if;
+  if coalesce(array_length(p_remove, 1), 0) > 0 then
+    if not exists (select 1 from public.chat_members where conversation_id = p_conv and user_email = v_me and role = 'owner')
+       and not exists (select 1 from public.chat_tasks where id = v_task and created_by = v_me) then
+      raise exception 'Only the person who made this chat or the task can remove people. Anyone can leave it.' using errcode = '42501';
+    end if;
+    delete from public.chat_members where conversation_id = p_conv and user_email = any (select lower(btrim(x)) from unnest(p_remove) x) and user_email <> v_me;
+  end if;
+  update public.chat_tasks set updated_at = now() where id = v_task;
+end;
+$$;
+
+-- The task itself (name, description, link): the person who made it.
+create or replace function public.update_chat_task(p_task uuid, p jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_t public.chat_tasks;
+begin
+  perform public.require_perm('chat.tasks', 'edit');
+  select * into v_t from public.chat_tasks where id = p_task;
+  if v_t.id is null or not public.chat_task_visible(p_task) then raise exception 'That task could not be found.' using errcode = '42501'; end if;
+  if v_t.created_by is distinct from public.current_user_email() then
+    raise exception 'Only the person who made the task can change it.' using errcode = '42501';
+  end if;
+  if v_t.closed_at is not null then raise exception 'This task is closed. Reopen it to change it.' using errcode = '42501'; end if;
+  if p ? 'title' and btrim(coalesce(p ->> 'title', '')) = '' then raise exception 'Give the task a name.' using errcode = '22023'; end if;
+  if p ? 'order_id' or p ? 'card_id' or p ? 'machine_id' then
+    perform public.chat_task_check_link(nullif(p ->> 'order_id', '')::uuid, nullif(p ->> 'card_id', '')::uuid, nullif(p ->> 'machine_id', '')::uuid);
+  end if;
+  update public.chat_tasks
+     set title = case when p ? 'title' then left(btrim(p ->> 'title'), 120) else title end,
+         description = case when p ? 'description' then nullif(left(btrim(coalesce(p ->> 'description', '')), 2000), '') else description end,
+         order_id = case when p ? 'order_id' or p ? 'card_id' or p ? 'machine_id' then nullif(p ->> 'order_id', '')::uuid else order_id end,
+         card_id = case when p ? 'order_id' or p ? 'card_id' or p ? 'machine_id' then nullif(p ->> 'card_id', '')::uuid else card_id end,
+         machine_id = case when p ? 'order_id' or p ? 'card_id' or p ? 'machine_id' then nullif(p ->> 'machine_id', '')::uuid else machine_id end,
+         updated_at = now()
+   where id = p_task;
+end;
+$$;
+
+-- Close (read-only, still searchable) or reopen: the person who made the task.
+create or replace function public.close_chat_task(p_task uuid, p_closed boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_t public.chat_tasks;
+begin
+  perform public.require_perm('chat.tasks', 'edit');
+  select * into v_t from public.chat_tasks where id = p_task;
+  if v_t.id is null or not public.chat_task_visible(p_task) then raise exception 'That task could not be found.' using errcode = '42501'; end if;
+  if v_t.created_by is distinct from public.current_user_email() then
+    raise exception 'Only the person who made the task can close or reopen it.' using errcode = '42501';
+  end if;
+  update public.chat_tasks
+     set closed_at = case when p_closed then coalesce(closed_at, now()) end,
+         closed_by = case when p_closed then coalesce(closed_by, public.current_user_email()) end,
+         closed_by_name = case when p_closed then coalesce(closed_by_name, public.current_user_name()) end,
+         updated_at = now()
+   where id = p_task;
+end;
+$$;
+
+-- One task for the chat screens: details, the link in words (only when the person may see it) and MY channels.
+create or replace function public.chat_task_info(p_task uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'id', t.id, 'code', 'T-' || t.task_number, 'title', t.title, 'description', t.description,
+    'created_by', t.created_by, 'created_by_name', t.created_by_name, 'created_at', t.created_at,
+    'closed_at', t.closed_at, 'closed_by_name', t.closed_by_name,
+    'can_manage', t.created_by = public.current_user_email() and public.has_perm('chat.tasks', 'edit'),
+    'order_id', case when public.has_perm('order.page', 'view') then t.order_id end,
+    'order_code', case when public.has_perm('order.page', 'view') then (select coalesce(o.order_code, o.order_number::text) from public.orders o where o.id = t.order_id) end,
+    'card_id', (select c.id from public.board_cards c where c.id = t.card_id and public.board_level(c.board_id) >= 1),
+    'card_board_id', (select c.board_id from public.board_cards c where c.id = t.card_id and public.board_level(c.board_id) >= 1),
+    'card_title', (select c.title from public.board_cards c where c.id = t.card_id and public.board_level(c.board_id) >= 1),
+    'machine_id', case when public.has_perm('machines', 'view') then t.machine_id end,
+    'machine_text', case when public.has_perm('machines', 'view') then
+      (select concat_ws(' ', mt.name, om.serial_number) from public.order_machines om left join public.machine_types mt on mt.id = om.machine_type_id where om.id = t.machine_id) end,
+    'channels', coalesce((
+      select jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name,
+               'members', (select count(*) from public.chat_members m2 where m2.conversation_id = c.id and not m2.removed))
+               order by c.created_at)
+        from public.chat_conversations c join public.chat_members m on m.conversation_id = c.id
+       where c.task_id = t.id and m.user_email = public.current_user_email() and not m.removed), '[]'::jsonb))
+    from public.chat_tasks t
+   where t.id = p_task and public.chat_task_visible(t.id);
+$$;
+
+-- Choices for a task's link (latest first; what the person may see).
+create or replace function public.chat_task_link_choices(p_kind text, p_query text default null)
+returns table (id uuid, label text, hint text)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select * from (
+    select o.id, 'Order ' || o.order_code, coalesce(nullif(btrim(cu.company), ''), cu.name)
+      from public.orders o left join public.customers cu on cu.id = o.customer_id
+     where p_kind = 'order' and public.has_perm('order.page', 'view') and not o.archived
+       and (coalesce(btrim(p_query), '') = '' or concat_ws(' ', o.order_code, cu.name, cu.company) ilike '%' || btrim(p_query) || '%')
+     order by o.created_at desc limit 50) a
+  union all
+  select * from (
+    select c.id, c.title, b.name
+      from public.board_cards c join public.boards b on b.id = c.board_id
+     where p_kind = 'card' and not c.archived and not b.archived and b.closed_at is null and public.board_level(b.id) >= 1
+       and (coalesce(btrim(p_query), '') = '' or concat_ws(' ', c.title, b.name) ilike '%' || btrim(p_query) || '%')
+     order by c.created_at desc limit 50) b
+  union all
+  select * from (
+    select om.id, concat_ws(' ', mt.name, om.serial_number), (select 'Order ' || o.order_code from public.orders o where o.id = om.order_id)
+      from public.order_machines om left join public.machine_types mt on mt.id = om.machine_type_id
+     where p_kind = 'machine' and public.has_perm('machines', 'view') and not om.archived
+       and (coalesce(btrim(p_query), '') = '' or concat_ws(' ', mt.name, mt.code, om.serial_number) ilike '%' || btrim(p_query) || '%')
+     order by om.created_at desc limit 50) m;
+$$;
+
+-- Tasks linked to an order, card or machine that I am in (for "Task chats" on those pages later and for search).
+create or replace function public.my_chat_tasks(p_closed boolean default true)
+returns table (id uuid, code text, title text, closed_at timestamptz, channels integer, order_id uuid, card_id uuid, machine_id uuid, updated_at timestamptz)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select t.id, 'T-' || t.task_number, t.title, t.closed_at,
+         (select count(*)::int from public.chat_conversations c join public.chat_members m on m.conversation_id = c.id
+           where c.task_id = t.id and m.user_email = public.current_user_email() and not m.removed),
+         t.order_id, t.card_id, t.machine_id, t.updated_at
+    from public.chat_tasks t
+   where public.chat_task_visible(t.id) and (p_closed or t.closed_at is null)
+   order by t.updated_at desc;
+$$;
+
+-- ===========================================================================
+-- 3. The conversation list: copy of 0040 + the task of task channels
+-- ===========================================================================
+drop function public.chat_unread_total();
+drop function public.my_chat_conversations();
+create function public.my_chat_conversations()
+returns table (id uuid, kind text, name text, other_email text, archived boolean, last_message_at timestamptz,
+               last_author text, last_text text, unread integer, mentions integer, notify text, members integer, can_post boolean,
+               my_archived boolean, hidden boolean, marked_unread boolean, created_by text, created_at timestamptz,
+               task_id uuid, task_title text, task_closed boolean, channel_name text)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select c.id, c.kind, public.chat_display_name(c.id, me.user_email),
+         case when c.kind = 'direct' then (select m2.user_email from public.chat_members m2 where m2.conversation_id = c.id and m2.user_email <> me.user_email limit 1) end,
+         c.archived, lm.created_at,
+         lm.author_name, case when lm.deleted_at is not null then 'Message deleted' else left(lm.body_text, 120) end,
+         greatest(
+           (select count(*)::int from public.chat_messages x
+             where x.conversation_id = c.id and x.created_at > greatest(me.last_read_at, coalesce(me.cleared_at, '-infinity'))
+               and x.author_email is distinct from me.user_email and x.deleted_at is null),
+           case when me.marked_unread then 1 else 0 end),
+         (select count(*)::int from public.chat_messages x
+           where x.conversation_id = c.id and x.created_at > greatest(me.last_read_at, coalesce(me.cleared_at, '-infinity'))
+             and x.author_email is distinct from me.user_email and x.deleted_at is null
+             and public.chat_mentions_person(x.mentions, me.user_email)),
+         me.notify,
+         (select count(*)::int from public.chat_members m3 where m3.conversation_id = c.id and not m3.removed),
+         public.chat_can_post(c.id),
+         me.my_archived_at is not null, me.hidden_at is not null, me.marked_unread,
+         c.created_by, c.created_at,
+         t.id, t.title, t.closed_at is not null, case when c.kind = 'task' then c.name end
+    from public.chat_members me
+    join public.chat_conversations c on c.id = me.conversation_id
+    left join public.chat_tasks t on t.id = c.task_id
+    left join lateral (select * from public.chat_messages x
+                        where x.conversation_id = c.id and x.created_at > coalesce(me.cleared_at, '-infinity')
+                        order by x.created_at desc limit 1) lm on true
+   where me.user_email = public.current_user_email() and not me.removed and public.has_perm('chat', 'view')
+     -- Delete for me: gone from my list until someone writes again.
+     and (me.deleted_at is null or c.last_message_at > me.deleted_at)
+   order by coalesce(lm.created_at, c.created_at) desc;
+$$;
+
+create function public.chat_unread_total()
+returns integer
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(sum(case when c.notify = 'mute' then 0 else c.unread end), 0)::int
+    from public.my_chat_conversations() c where not c.archived and not c.my_archived and not c.hidden;
+$$;
+
+-- Search finds closed tasks too (by message, and by the task's name through chat_display_name).
+create or replace function public.search_chat(p_query text)
+returns table (id uuid, conversation_id uuid, conversation_name text, author_name text, body_text text, created_at timestamptz)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select m.id, m.conversation_id, public.chat_display_name(m.conversation_id, public.current_user_email()),
+         m.author_name, left(m.body_text, 300), m.created_at
+    from public.chat_messages m
+    join public.chat_members me on me.conversation_id = m.conversation_id and me.user_email = public.current_user_email() and not me.removed
+    join public.chat_conversations c on c.id = m.conversation_id
+    left join public.chat_tasks t on t.id = c.task_id
+   where public.has_perm('chat.search', 'view') and m.deleted_at is null and length(btrim(coalesce(p_query, ''))) >= 2
+     and m.created_at > coalesce(me.cleared_at, '-infinity')
+     and (m.body_text ilike '%' || replace(replace(btrim(p_query), '%', '\%'), '_', '\_') || '%'
+          or (t.id is not null and (t.title || ' ' || c.name || ' T-' || t.task_number) ilike '%' || replace(replace(btrim(p_query), '%', '\%'), '_', '\_') || '%'))
+   order by m.created_at desc
+   limit 50;
+$$;
+
+-- ===========================================================================
+-- 4. Live updates
+-- ===========================================================================
+alter publication supabase_realtime add table public.chat_tasks;
+
+-- ===========================================================================
+-- Access lockdown (the full block of the latest migration (0073), plus the 0074 internals)
+-- ===========================================================================
+grant execute on all functions in schema public to authenticated;
+grant execute on function public.can_sign_in(text) to anon;
+revoke execute on function public.admin_auth_user_id(text) from authenticated;
+grant execute on function public.admin_auth_user_id(text) to service_role;
+revoke execute on function public.check_dispatch_key(text) from authenticated;
+grant execute on function public.check_dispatch_key(text) to service_role;
+revoke execute on function public.system_on(), public.production_split_leftovers(uuid, uuid),
+  public.production_merge_leftover(uuid, text), public.production_card_entered(uuid),
+  public.production_refresh_due(uuid, uuid) from authenticated;
+revoke execute on function public.calendar_rows(text, date, date, boolean) from authenticated;
+revoke execute on function public.calendar_feed(text) from authenticated;
+grant execute on function public.calendar_feed(text) to service_role;
+revoke execute on function public.apply_phone_events(text, text, jsonb, text) from authenticated;
+grant execute on function public.apply_phone_events(text, text, jsonb, text) to service_role;
+revoke execute on function public.calendar_imports_due(text) from authenticated;
+grant execute on function public.calendar_imports_due(text) to service_role;
+revoke execute on function public.chat_sync_department(uuid), public.chat_sync_user_group(uuid), public.chat_find_links(text),
+  public.in_quiet_hours(text, timestamptz) from authenticated;
+revoke execute on function public.use_saved_signature(uuid, text, text) from authenticated;
+revoke execute on function public.closure_alert_notify(uuid, text, text) from authenticated;
+revoke execute on function public.build_summary(text, text, date), public.post_summary(text, text, date, boolean),
+  public.daily_summary_tick(), public.rename_user_email(text, text), public.apply_email_change(uuid),
+  public.notify_user_managers(text, text, text), public.auth_email_changed() from authenticated;
+-- Timesheets internals: only inside the functions above.
+revoke execute on function public.pay_rate_on(uuid, date), public.ts_managers_of(uuid),
+  public.ts_week_id(uuid, date), public.ts_log(uuid, text, jsonb, text) from authenticated;
+-- Dashboards internals: only inside the functions above.
+revoke execute on function public.dashboard_template_people(uuid), public.dashboard_copy_template(uuid, text) from authenticated;
+-- Sending mailboxes: the password is only ever read by the send-email Edge Function.
+revoke execute on function public.mailbox_for_sending(text), public.set_mailbox_status(text, boolean, text) from authenticated;
+grant execute on function public.mailbox_for_sending(text), public.set_mailbox_status(text, boolean, text) to service_role;
+revoke execute on function public.summary_business_admin_only(), public.allowed_users_summary_business(),
+  public.notifications_plain_text() from authenticated;
+
+-- Boards upgrade 2 internals: only inside the functions above.
+revoke execute on function public.board_label_for(uuid, text, text), public.board_place_card(uuid, uuid, integer),
+  public.board_target_check(uuid, uuid), public.production_assign_defaults(uuid),
+  public.orders_production_close(), public.orders_crating_changed(), public.order_machines_crating() from authenticated;
+-- Calendar internals: only inside the functions above.
+revoke execute on function public.calendar_entry_visible(uuid, text), public.calendar_team_keys(),
+  public.orders_training_done_guard() from authenticated;
+-- (system_on() stays revoked above; mark_training_done uses it as the owner.)
+-- Crating hand-off internals: only through the triggers and functions above.
+revoke execute on function public.crating_handoff_check(uuid), public.crates_handoff_trigger(),
+  public.orders_crating_assignee_default(), public.orders_crating_handoff_guard(),
+  public.freight_settings_check_contact() from authenticated;
+-- (default_crating_assignee stays callable: the order trigger runs as the person; it only reads Production Assignments, which everyone may read.)
+-- Automations internals: the engine, running as another person, and checks about other people.
+revoke execute on function public.automation_become(text), public.automation_restore(jsonb),
+  public.automation_context(public.automation_events, public.automations), public.automation_order_ctx(uuid), public.automation_card_ctx(uuid),
+  public.automation_action(jsonb, jsonb, public.automations), public.automation_try(jsonb, jsonb, public.automations),
+  public.automation_run(public.automations, public.automation_events, boolean),
+  public.automation_log(public.automations, public.automation_events, text, text, jsonb, jsonb, boolean),
+  public.automation_process_event(bigint), public.automation_emit(text, text, uuid, uuid, jsonb, uuid),
+  public.automations_tick(), public.automation_tell_owner(public.automations, text),
+  public.automation_recipients(jsonb, jsonb, text), public.automation_can_message(text, text),
+  public.automation_can_message_target(text, text, text), public.automation_visible_to(jsonb, text),
+  public.automation_problems_for(text, jsonb), public.automation_condition(jsonb, jsonb),
+  public.automation_level_of(uuid, text) from authenticated;
+-- 0056 internals: only through the triggers.
+revoke execute on function public.department_managers_fill(), public.department_managers_after() from authenticated;
+-- 0057 internals: only through the triggers.
+revoke execute on function public.order_machines_lifecycle_check(), public.option_lists_rename_machine(),
+  public.order_machines_serial_history_check(), public.order_machines_track_order() from authenticated;
+-- 0058 internals.
+revoke execute on function public.machine_checklists_refurb_link(), public.refurb_job_open(uuid) from authenticated;
+-- 0059 internals.
+revoke execute on function public.release_order_machine(uuid), public.orders_stock_machines(),
+  public.service_certificates_refurb_notes() from authenticated;
+-- 0060: file_access() and file_bytes_stored() stay callable (they only answer
+-- for the person asking and return no file details).
+-- 0061 internals: only through the triggers and functions above.
+revoke execute on function public.contact_notify(uuid, text, text, text, text), public.contact_activity_notify(),
+  public.customers_contact_fill(), public.customers_company_renamed(), public.option_lists_rename_contacts() from authenticated;
+-- 0062 internals: other people's timers and time, the minute job, the summary builder
+-- and the report blocks without their permission check.
+revoke execute on function public.timer_state(uuid, uuid), public.timer_runner(uuid, uuid), public.timers_running(text),
+  public.timer_segments(timestamptz, timestamptz, text), public.timer_hours_by_day(date, date, text),
+  public.timer_rules_for(text), public.timer_multi_allowed(text), public.timer_pause_others(text, uuid, uuid, text),
+  public.board_cards_one_timer(), public.board_items_one_timer(), public.board_time_pauses_fill(),
+  public.timer_watch_tick(), public.timer_pause_overlaps(uuid, uuid, timestamptz, timestamptz, uuid),
+  public.timer_correction_notify(text, uuid, text), public.timekeeping_tick(), public.weekly_summary_tick(),
+  public.build_weekly_summary(text, date), public.post_weekly_summary(text, date, boolean),
+  public.rpt_block(text, date, date), public.rpt_money(date, date), public.report_block(text, date, date),
+  public.report_build(text[], date, date), public.subscription_cost(date, date), public.budget_for(text, date, date),
+  public.rpt_customer(uuid) from authenticated;
+-- 0063 internals: only through the triggers and functions above.
+revoke execute on function public.crating_pick_apply(uuid, text), public.board_cards_crating_pick(),
+  public.crate_machines_link_plan(), public.crates_unlink_plan() from authenticated;
+-- 0064 internals: the signature resolver and the sending check for other people.
+revoke execute on function public.email_signature_for(text) from authenticated;
+grant execute on function public.email_signature_for(text) to service_role;
+revoke execute on function public.email_sending_check(text) from authenticated;
+grant execute on function public.email_sending_check(text) to service_role;
+revoke execute on function public.email_signature_resolve(text), public.email_signature_fill(text, text),
+  public.email_signature_targets_for(text), public.user_mailboxes_domain_check() from authenticated;
+-- 0065 internals: only through the triggers and functions above.
+revoke execute on function public.proto_event(uuid, text, text), public.proto_check_lock(uuid, date),
+  public.proto_sync_board_shares(uuid), public.proto_hours_rows(uuid, date, date), public.proto_projects_fill(),
+  public.proto_materials_fill(), public.proto_log_keep_version(), public.proto_log_kind_check(),
+  public.option_lists_rename_proto(), public.proto_task_name(uuid, uuid) from authenticated;
+-- 0066 internals: only through the functions above and the hourly job.
+revoke execute on function public.subscription_event(uuid, text, text), public.subscription_recipients(uuid),
+  public.subscription_tell(uuid, text, text, text, text), public.subscriptions_tick() from authenticated;
+-- 0068 internals: other people's profiles with phones, placeholder values of
+-- other people, the name trigger and the edit check.
+revoke execute on function public.profile_json(text), public.profile_placeholders(text),
+  public.allowed_users_profile(), public.profile_check_edit(text) from authenticated;
+-- 0069 internals: only through the trigger.
+revoke execute on function public.orders_number_history() from authenticated;
+
+-- 0070 internals: codes are only made and read through the functions above;
+-- the public page's lookup is for the Edge Function (service role) only.
+revoke execute on function public.tracking_make_code(), public.tracking_ensure_code(uuid), public.orders_tracking_code(),
+  public.tracking_order_state(uuid), public.tracking_order_data(uuid), public.files_customer_update_log() from authenticated, anon;
+revoke execute on function public.tracking_lookup(text, text), public.tracking_letterhead() from authenticated, anon, public;
+grant execute on function public.tracking_lookup(text, text), public.tracking_letterhead() to service_role;
+-- 0071: contact_search() is for everyone signed in (checked inside); never for visitors.
+revoke execute on function public.contact_search(text, integer, uuid[], text) from anon, public;
+grant execute on function public.contact_search(text, integer, uuid[], text) to authenticated;
+-- 0072: the who-changed trigger is internal; live_can_see() is used by the
+-- record_changes policy with the reader's own permissions.
+revoke execute on function public.live_record_change() from authenticated, anon, public;
+revoke execute on function public.live_can_see(text, uuid) from anon, public;
+grant execute on function public.live_can_see(text, uuid) to authenticated;
+
+-- 0073 internals: copying / applying a template and the result trigger run as
+-- the system; the sign-off, comparisons and Apply to Open Checklists check
+-- their own permissions.
+revoke execute on function public.build_sync_checklist(uuid, uuid, text, date), public.board_items_record_result(),
+  public.build_checklist_items_children() from authenticated, anon, public;
+-- 0074 internals: only through the functions and triggers above.
+revoke execute on function public.chat_task_add_members(uuid, text[]), public.chat_task_closed_guard() from authenticated;

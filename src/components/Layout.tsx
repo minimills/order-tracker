@@ -22,6 +22,7 @@ import UrgentBanner from './notices/UrgentBanner'
 import ClosureBanner from './notices/ClosureBanner'
 import NewOrderBanner from './NewOrderBanner'
 import TimerBar from './timers/TimerBar'
+import FloatingChat from './chat/FloatingChat'
 
 /**
  * Jumps to a setting found with the settings search: ?find=<id> scrolls to the
@@ -357,6 +358,7 @@ export default function Layout() {
           <Outlet />
         </main>
       </div>
+      {isSupabaseConfigured && can('chat.float') && <FloatingChat />}
     </div>
   )
   // Alerts need the database; without it the app still opens and shows a warning.

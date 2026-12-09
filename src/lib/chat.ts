@@ -7,7 +7,7 @@ import { supabase } from './supabase'
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
-export type ConversationKind = 'direct' | 'group' | 'department' | 'user_group' | 'channel'
+export type ConversationKind = 'direct' | 'group' | 'department' | 'user_group' | 'channel' | 'task'
 export type NotifyMode = 'all' | 'mentions' | 'mute'
 export type ConversationRow = {
   id: string
@@ -29,6 +29,39 @@ export type ConversationRow = {
   marked_unread?: boolean
   created_by?: string | null
   created_at?: string
+  /** 0074: a channel of a task ("Task title › Channel"). */
+  task_id?: string | null
+  task_title?: string | null
+  task_closed?: boolean
+  channel_name?: string | null
+}
+/** 0074: one task for the chat screens (chat_task_info; the link only when the person may see it, only MY channels). */
+export type TaskInfo = {
+  id: string
+  code: string
+  title: string
+  description: string | null
+  created_by: string | null
+  created_by_name: string | null
+  created_at: string
+  closed_at: string | null
+  closed_by_name: string | null
+  can_manage: boolean
+  order_id: string | null
+  order_code: string | null
+  card_id: string | null
+  card_board_id: string | null
+  card_title: string | null
+  machine_id: string | null
+  machine_text: string | null
+  channels: { id: string; name: string; members: number }[]
+}
+/** Where a task's link goes (null = nothing the person may open). */
+export function taskLink(t: TaskInfo): { to: string; text: string } | null {
+  if (t.order_id) return { to: `/orders/${t.order_id}`, text: `Order ${t.order_code ?? ''}`.trim() }
+  if (t.card_id && t.card_board_id) return { to: `/boards/${t.card_board_id}?card=${t.card_id}`, text: t.card_title ?? 'Card' }
+  if (t.machine_id) return { to: `/machines/${t.machine_id}`, text: t.machine_text ?? 'Machine' }
+  return null
 }
 export type Mention = { type: 'user' | 'department' | 'group'; key: string; label: string }
 export type ChatLink = { type: 'order' | 'machine' | 'board' | 'card'; id: string; text: string; board_id?: string; order_id?: string }
@@ -61,6 +94,7 @@ export const KIND_LABEL: Record<ConversationKind, string> = {
   department: 'Department channels',
   user_group: 'Group channels',
   channel: 'Channels',
+  task: 'Tasks',
 }
 export const NOTIFY_LABEL: Record<NotifyMode, string> = { all: 'All messages', mentions: 'Mentions only', mute: 'Muted' }
 
