@@ -9,6 +9,8 @@ import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../
 import RichText from '../components/RichText'
 import RichTextEditor from '../components/RichTextEditor'
 import SenderLine from '../components/email/SenderLine'
+import AttachFiles from '../components/email/AttachFiles'
+import { prepareEmailAttachments, type EmailAttachment } from '../lib/emailAttachments'
 import { useSender } from '../lib/emailSignatures'
 import { customerSendProblem } from '../lib/sender'
 import SerialNumber from '../components/SerialNumber'
@@ -73,6 +75,7 @@ export default function CertificatePage() {
   const [preview, setPreview] = useState<Preview | null>(null)
   const [rcpt, setRcpt] = useState<Recipients>({ to: '', cc: '', bcc: '', subject: '' })
   const [busy, setBusy] = useState<string | null>(null)
+  const [attached, setAttached] = useState<EmailAttachment[]>([])
   const today = todayISO()
 
   const load = useCallback(async () => {
@@ -169,12 +172,15 @@ export default function CertificatePage() {
   async function sendEmail() {
     if (!splitEmails(rcpt.to).length) return toast.error('Enter at least one email address in To.')
     if (!rcpt.subject.trim()) return toast.error('Enter a subject.')
+    const extra = await prepareEmailAttachments(attached, (m) => toast.error(m))
+    if (extra === null) return
     setBusy('send')
     try {
       const { toBase64 } = await import('../lib/certificatePdf')
       const pdf = toBase64(await makePdf())
       const r = await callFunction('send-email', {
         action: 'certificate_send',
+        extra_files: extra,
         certificate_id: cert!.id,
         to: splitEmails(rcpt.to),
         cc: splitEmails(rcpt.cc),
@@ -478,6 +484,7 @@ export default function CertificatePage() {
               <Field label="Subject" htmlFor="cert-subject">
                 <input id="cert-subject" className={inputClass} maxLength={300} value={rcpt.subject} onChange={(e) => setRcpt({ ...rcpt, subject: e.target.value })} />
               </Field>
+              <AttachFiles value={attached} onChange={setAttached} orderId={cert?.order_id ?? null} />
               <SenderLine />
               <p>
                 <span className="text-slate-500">Attachment:</span> {preview.file_name}

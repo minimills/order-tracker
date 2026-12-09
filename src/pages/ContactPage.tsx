@@ -28,10 +28,14 @@ import { ACTION, confirmText } from '../lib/wording'
 import AddPersonDialog from '../components/contacts/AddPersonDialog'
 import SearchSelect from '../components/SearchSelect'
 import ContactPicker from '../components/contacts/ContactPicker'
+import ChangeTypeDialog from '../components/contacts/ChangeTypeDialog'
+import { splitName } from '../lib/contactRules'
 import { useEditGuard, useLiveReload } from '../lib/live'
 
 type Draft = {
   name: string
+  first_name: string
+  last_name: string
   is_company: boolean
   parent_id: string
   job_title: string
@@ -45,10 +49,17 @@ type Draft = {
   language: string
   tags: string[]
   notes: string
+  shipping_same: boolean
+  owner_email: string
 }
 
-const toDraft = (c: Contact | null, companyId = ''): Draft => ({
+const toDraft = (c: Contact | null, companyId = ''): Draft => {
+  // People saved before first / last names existed: split the full name.
+  const split = c && !c.is_company && !c.first_name && !c.last_name ? splitName(c.name) : null
+  return {
   name: c?.name ?? '',
+  first_name: split ? split.first : (c?.first_name ?? ''),
+  last_name: split ? split.last : (c?.last_name ?? ''),
   is_company: c?.is_company ?? false,
   parent_id: c?.parent_id ?? companyId,
   job_title: c?.job_title ?? '',
@@ -62,7 +73,10 @@ const toDraft = (c: Contact | null, companyId = ''): Draft => ({
   language: c?.language ?? '',
   tags: c?.tags ?? [],
   notes: c?.notes ?? '',
-})
+  shipping_same: c?.shipping_same ?? false,
+  owner_email: c?.owner_email ?? '',
+  }
+}
 
 const card = 'rounded-lg border border-slate-200 bg-white p-4 text-sm'
 const timeFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', hour: 'numeric', minute: '2-digit' })
@@ -119,12 +133,20 @@ export default function ContactPage() {
   const [dialog, setDialog] = useState<null | 'email' | 'followers'>(null)
   // "Add Person" on a company: a pop-up form (it used to link to /contacts/new, which kept the company page open).
   const [addingPerson, setAddingPerson] = useState(false)
+  // Saving a change of Person / Company first goes through the Change Type window (it asks about linked people).
+  const [typeChange, setTypeChange] = useState<boolean | null>(null)
+  const [owners, setOwners] = useState<{ email: string; name: string }[]>([])
   const { tags, reload: reloadTags } = useContactTags()
   const tagColour = useMemo(() => new Map(tags.map((t) => [t.value, t.colour])), [tags])
   const { options: taxRegions, create: createTaxRegion } = useOptionList('tax_region', draft.tax_region)
   const { options: languages, create: createLanguage } = useOptionList('contact_language', draft.language)
   const canEdit = can('contacts.edit', 'edit')
   const canContact = can('customer.contact', 'edit')
+  const canOwner = can('contacts.owner', 'edit')
+  useEffect(() => {
+    if (!supabase || !editing || !canOwner) return
+    supabase.rpc('contact_owner_choices').then(({ data }) => setOwners((data as { email: string; name: string }[] | null) ?? []))
+  }, [editing, canOwner])
 
   useBreadcrumbs(isNew ? [{ label: 'Contacts', to: '/contacts' }, { label: 'New Contact' }] : contact && [{ label: 'Contacts', to: '/contacts' }, { label: contact.name }])
 
@@ -185,8 +207,11 @@ export default function ContactPage() {
   function payloadOf(d: Draft): Record<string, unknown> {
     const p: Record<string, unknown> = {}
     if (isNew || canEdit) {
+      const full = d.is_company ? d.name : [d.first_name.trim(), d.last_name.trim()].filter(Boolean).join(' ') || d.name
       Object.assign(p, {
-        name: d.name,
+        name: full,
+        first_name: d.is_company ? null : d.first_name.trim() || null,
+        last_name: d.is_company ? null : d.last_name.trim() || null,
         is_company: d.is_company,
         parent_id: d.is_company ? null : d.parent_id || null,
         job_title: d.is_company ? null : d.job_title,
@@ -207,22 +232,33 @@ export default function ContactPage() {
           .filter(([, a]) => Object.keys(a as object).length),
       )
       Object.assign(p, {
+        shipping_same: d.shipping_same,
         emails: d.emails.map((e) => e.trim()).filter(Boolean),
         phones: d.phones.filter((x) => x.number.trim()),
         addresses,
       })
     }
+    if (canOwner) p.owner_email = d.owner_email || null
     return p
   }
 
   async function save() {
-    if (!draft.name.trim()) return toast.error('Enter a name.')
+    const named = draft.is_company ? draft.name.trim() : (draft.first_name + draft.last_name).trim() || draft.name.trim()
+    if (!named) return toast.error('Enter a name.')
     if (!isNew && !(await guard.beforeSave())) return
+    // Person ↔ Company on a saved contact: the Change Type window first, then the other changes.
+    if (!isNew && contact && draft.is_company !== contact.is_company) return setTypeChange(draft.is_company)
+    await saveRest()
+  }
+
+  async function saveRest() {
     setSaving(true)
     const all = payloadOf(draft)
     const before = !isNew && startDraft.current ? payloadOf(startDraft.current) : null
     const p: Record<string, unknown> = { id: routeId ?? null }
     for (const [k, v] of Object.entries(all)) if (!before || JSON.stringify(before[k]) !== JSON.stringify(v)) p[k] = v
+    // The type itself was changed by change_contact_type (or not at all).
+    if (!isNew) delete p.is_company
     const r = await saveContact(p)
     setSaving(false)
     if (r.error) return toast.error(r.error)
@@ -231,6 +267,19 @@ export default function ContactPage() {
     setEditing(false)
     if (isNew) navigate(`/contacts/${r.id}`, { replace: true })
     else void load()
+  }
+
+  /** Person ↔ Company in the form: the fields change; nothing is lost until saving. */
+  function switchType(company: boolean) {
+    setDraft((d) => {
+      if (d.is_company === company) return d
+      if (company) {
+        const full = [d.first_name.trim(), d.last_name.trim()].filter(Boolean).join(' ') || d.name
+        return { ...d, is_company: true, name: full }
+      }
+      const split = splitName(d.name)
+      return { ...d, is_company: false, first_name: d.first_name || split.first, last_name: d.last_name || split.last }
+    })
   }
 
   /** "Create “…”" in the tag box: a new tag (Admin → Dropdown Lists → Contact tags). */
@@ -419,16 +468,28 @@ export default function ContactPage() {
           {/* ---------- The sheet ---------- */}
           <div className="flex min-w-0 flex-1 flex-col gap-4">
             <section className={card} data-print-section="Details">
-              {editing && isNew && (
-                <Can permission="contacts.create" level="edit">
-                <div className="mb-3 flex gap-4" role="radiogroup" aria-label="Kind of contact">
-                  <label className="flex items-center gap-1.5">
-                    <input type="radio" checked={!draft.is_company} onChange={() => set('is_company', false)} /> Person
-                  </label>
-                  <label className="flex items-center gap-1.5">
-                    <input type="radio" checked={draft.is_company} onChange={() => set('is_company', true)} /> Company
-                  </label>
-                </div>
+              {editing && (
+                <Can permission={isNew ? 'contacts.create' : 'contacts.type'} level="edit">
+                  <div className="mb-3 inline-flex overflow-hidden rounded-md border border-slate-300" role="radiogroup" aria-label="Kind of contact">
+                    {([false, true] as const).map((company) => (
+                      <button
+                        key={String(company)}
+                        type="button"
+                        role="radio"
+                        aria-checked={draft.is_company === company}
+                        className={`px-4 py-1.5 text-sm ${draft.is_company === company ? 'bg-slate-900 text-white' : 'bg-white hover:bg-slate-50'}`}
+                        onClick={() => switchType(company)}
+                      >
+                        <Icon name={company ? 'building' : 'user'} className="mr-1.5 h-4 w-4" />
+                        {company ? 'Company' : 'Person'}
+                      </button>
+                    ))}
+                  </div>
+                  {!isNew && contact && draft.is_company !== contact.is_company && (
+                    <p className="mb-3 text-xs text-amber-800">
+                      This contact becomes a {draft.is_company ? 'company' : 'person'} when you save. Its history, orders, machines and files stay with it.
+                    </p>
+                  )}
                 </Can>
               )}
               <div className="flex items-start gap-4">
@@ -436,14 +497,28 @@ export default function ContactPage() {
                 <div className="min-w-0 flex-1 space-y-2">
                   {editing && (isNew || canEdit) ? (
                     <Can anyOf={['contacts.edit', 'contacts.create']} level="edit">
-                      <input
-                        aria-label="Name"
-                        className={`${inputClass} text-lg font-semibold`}
-                        placeholder={draft.is_company ? 'Company name' : 'Full name'}
-                        value={draft.name}
-                        onChange={(e) => set('name', e.target.value)}
-                        autoFocus={isNew}
-                      />
+                      {draft.is_company ? (
+                        <input
+                          aria-label="Company name"
+                          className={`${inputClass} text-lg font-semibold`}
+                          placeholder="Company name"
+                          value={draft.name}
+                          onChange={(e) => set('name', e.target.value)}
+                          autoFocus={isNew}
+                        />
+                      ) : (
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <input
+                            aria-label="First name"
+                            className={`${inputClass} text-lg font-semibold`}
+                            placeholder="First name"
+                            value={draft.first_name}
+                            onChange={(e) => set('first_name', e.target.value)}
+                            autoFocus={isNew}
+                          />
+                          <input aria-label="Last name" className={`${inputClass} text-lg font-semibold`} placeholder="Last name" value={draft.last_name} onChange={(e) => set('last_name', e.target.value)} />
+                        </div>
+                      )}
                       {!draft.is_company && (
                         <div className="grid gap-2 sm:grid-cols-2">
                           <ContactPicker
@@ -454,6 +529,7 @@ export default function ContactPage() {
                             extra={[{ value: '', label: 'No company' }]}
                             onChange={(v) => set('parent_id', v)}
                             create={can('contacts.create', 'edit') ? createCompany : false}
+                            placeholder="Company: type to search"
                           />
                           <input aria-label="Job title" className={inputClass} placeholder="Job title" value={draft.job_title} onChange={(e) => set('job_title', e.target.value)} />
                         </div>
@@ -515,9 +591,30 @@ export default function ContactPage() {
                 <Can permission="customer.contact" fallback={<p className="text-xs text-slate-500">Addresses, emails and phones are hidden (contact details are not allowed for you).</p>}>
                   <div className="space-y-3">
                     {ADDRESS_KINDS.map(({ key, label }) =>
-                      editing && canContact ? (
+                      key === 'shipping' && (editing && canContact ? draft.shipping_same : c?.shipping_same) ? (
+                        <div key={key}>
+                          {editing && canContact && (
+                            <label className="flex items-center gap-2">
+                              <input type="checkbox" checked onChange={() => set('shipping_same', false)} />
+                              Shipping address same as billing
+                            </label>
+                          )}
+                          {!editing && (
+                            <>
+                              <p className="text-xs font-medium text-slate-500">{label}</p>
+                              <p>Same as billing</p>
+                            </>
+                          )}
+                        </div>
+                      ) : editing && canContact ? (
                         <fieldset key={key} className="rounded-md border border-slate-200 p-3">
                           <legend className="px-1 text-xs font-medium text-slate-600">{label}</legend>
+                          {key === 'shipping' && (
+                            <label className="mb-2 flex items-center gap-2">
+                              <input type="checkbox" checked={false} onChange={() => set('shipping_same', true)} />
+                              Shipping address same as billing
+                            </label>
+                          )}
                           <div className="grid gap-2 sm:grid-cols-2">
                             {(
                               [
@@ -642,6 +739,19 @@ export default function ContactPage() {
                           ))}
                         </SearchSelect>
                       </Field>
+                      <Can permission="contacts.owner" level="edit">
+                        <Field label="Owner" htmlFor="ct-owner" className="sm:col-span-2">
+                          <SearchSelect id="ct-owner" className={inputClass} value={draft.owner_email} onChange={(e) => set('owner_email', e.target.value)}>
+                            <option value="">No owner</option>
+                            {draft.owner_email && !owners.some((o) => o.email === draft.owner_email) && <option value={draft.owner_email}>{c?.owner_name ?? draft.owner_email}</option>}
+                            {owners.map((o) => (
+                              <option key={o.email} value={o.email}>
+                                {o.name}
+                              </option>
+                            ))}
+                          </SearchSelect>
+                        </Field>
+                      </Can>
                       <Field label="Preferred language" htmlFor="ct-lang">
                         <SearchSelect id="ct-lang" className={inputClass} value={draft.language} onChange={(e) => set('language', e.target.value)} onCreate={createLanguage}>
                           <option value="">Not set</option>
@@ -663,6 +773,9 @@ export default function ContactPage() {
                         </Row>
                         <Row label="Tax region">{c.tax_region ?? <span className="text-slate-400">—</span>}</Row>
                         <Row label="Language">{c.language ?? <span className="text-slate-400">—</span>}</Row>
+                        <Can permission="contacts.owner">
+                          <Row label="Owner">{c.owner_name ?? <span className="text-slate-400">—</span>}</Row>
+                        </Can>
                         {c.external_ref && <Row label="Imported ID">{c.external_ref}</Row>}
                         <Row label="Added">
                           {showDate(c.created_at.slice(0, 10))}
@@ -853,6 +966,17 @@ export default function ContactPage() {
             onClose={() => {
               setDialog(null)
               void load()
+            }}
+          />
+        )}
+        {typeChange !== null && routeId && (
+          <ChangeTypeDialog
+            ids={[routeId]}
+            toCompany={typeChange}
+            onClose={() => setTypeChange(null)}
+            onDone={() => {
+              setTypeChange(null)
+              void saveRest()
             }}
           />
         )}

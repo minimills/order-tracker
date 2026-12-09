@@ -11,6 +11,7 @@ import { supabase } from '../../lib/supabase'
 import { useOptionList } from '../../lib/useOptionList'
 import { ACTION } from '../../lib/wording'
 import Can from '../Can'
+import FilesPanel from '../files/FilesPanel'
 import RichTextEditor from '../RichTextEditor'
 import { buttonClass, Field, inputClass, Modal, narrowInputClass, secondaryButtonClass } from '../form'
 import SearchSelect from '../SearchSelect'
@@ -268,6 +269,14 @@ export default function NoticeDialog({ notice, audience, onClose, onSaved }: { n
           {priority === 'urgent' && <p className="text-xs text-slate-500">Urgent notices are always shown at the top.</p>}
         </div>
 
+
+        <Can permission="notices.attachments">
+          {notice ? (
+            <FilesPanel recordType="notice" recordId={notice.id} permission="notices.attachments" title="Attachments" emptyText="No attachments yet. Only the people this is for can open them." />
+          ) : (
+            <p className="text-xs text-slate-500">Attachments can be added once this is saved.</p>
+          )}
+        </Can>
         {error && <p className="text-sm font-medium text-red-600">{error}</p>}
       </div>
     </Modal>

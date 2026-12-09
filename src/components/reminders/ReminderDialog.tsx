@@ -12,6 +12,8 @@ import Can from '../Can'
 import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../form'
 import RichTextEditor from '../RichTextEditor'
 import SenderLine from '../email/SenderLine'
+import AttachFiles from '../email/AttachFiles'
+import { prepareEmailAttachments, type EmailAttachment } from '../../lib/emailAttachments'
 import { useSender } from '../../lib/emailSignatures'
 import { customerSendProblem } from '../../lib/sender'
 import { isEmptyRichText } from '../../lib/richText'
@@ -70,6 +72,7 @@ export default function ReminderDialog({ orderId, paymentId, onClose }: { orderI
   const [sent, setSent] = useState<Sent[]>([])
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [files, setFiles] = useState<EmailAttachment[]>([])
   // Emails to customers only from a company address (0064).
   const sender = useSender()
   // My profile values for {first_name}, {job_title}, {work_phone} … (0068).
@@ -143,8 +146,11 @@ export default function ReminderDialog({ orderId, paymentId, onClose }: { orderI
   async function send() {
     if (!splitEmails(to).length) return toast.error('Enter at least one email address in To.')
     if (!subject.trim() || isEmptyRichText(body)) return toast.error('The email needs a subject and a message.')
+    const extra = await prepareEmailAttachments(files, (m) => toast.error(m))
+    if (extra === null) return
     setBusy(true)
     const r = await callFunction<{ message?: string }>('send-email', {
+      extra_files: extra,
       action: 'reminder_send', order_id: orderId, payment_id: data?.payment_id ?? null, template,
       to: splitEmails(to), cc: splitEmails(cc), bcc: splitEmails(bcc), subject: subject.trim(), body,
     })
@@ -218,6 +224,7 @@ export default function ReminderDialog({ orderId, paymentId, onClose }: { orderI
           <Field label="Message" hint="This is what the customer receives, on the company letterhead. Change anything before sending.">
             <RichTextEditor key={bodyVersion} label="Message" minHeight="12rem" value={body} onChange={setBody} />
           </Field>
+          <AttachFiles value={files} onChange={setFiles} orderId={orderId} />
           <SenderLine />
           {sent.length > 0 && (
             <Can permission="reminders">

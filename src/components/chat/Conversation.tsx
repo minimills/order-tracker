@@ -10,6 +10,9 @@ import RichTextEditor, { type EditorApi } from '../RichTextEditor'
 import { buttonClass, secondaryButtonClass } from '../form'
 import ConversationInfo from './ConversationInfo'
 import MessageItem from './MessageItem'
+import { MessageFiles, PendingFiles } from './ChatFiles'
+import { filesFrom, useChatUploads } from '../../lib/chatUploads'
+import { useRecordFiles } from '../../lib/files'
 import { StatusDot } from './ChatList'
 import { confirmAction } from '../../lib/confirm'
 import {
@@ -76,6 +79,15 @@ export default function Conversation({
   const scroller = useRef<HTMLDivElement>(null)
 
   const names = useMemo(() => new Map(people.map((p) => [p.email, p.name])), [people])
+  const perms = usePermissions()
+  const canAttach = perms.can('chat.attachments', 'edit')
+  const canSeeFiles = perms.can('chat.attachments')
+  const uploads = useChatUploads(id)
+  const convFiles = useRecordFiles('chat_conversation', canSeeFiles ? id : null)
+  const fileById = useMemo(() => new Map(convFiles.files.map((f) => [f.id, f])), [convFiles.files])
+  const fileInput = useRef<HTMLInputElement>(null)
+  const cameraInput = useRef<HTMLInputElement>(null)
+  const [dragging, setDragging] = useState(false)
   const canSeeTimeOff = usePermissions().can('chat.time_off')
 
   const load = useCallback(
@@ -210,14 +222,26 @@ export default function Conversation({
 
   async function send() {
     if (!supabase || sending) return
-    if (isEmptyRichText(html)) return
+    const withFiles = !editing && uploads.ready.length > 0
+    if (isEmptyRichText(html) && !withFiles) return
+    if (uploads.busy) return toast.error('Wait until every file has been sent, then send the message.')
     const mentions = findMentions(richTextToPlain(html), targets)
     setSending(true)
     const { error } = editing
       ? await supabase.rpc('edit_chat_message', { p_id: editing.id, p_body: html, p_mentions: mentions })
-      : await supabase.rpc('post_chat_message', { p_conv: id, p_body: html, p_reply_to: replyTo?.id ?? null, p_mentions: mentions })
+      : await supabase.rpc('post_chat_message', {
+          p_conv: id,
+          p_body: isEmptyRichText(html) ? '' : html,
+          p_reply_to: replyTo?.id ?? null,
+          p_mentions: mentions,
+          p_files: withFiles ? uploads.ready : [],
+        })
     setSending(false)
     if (error) return toast.error(friendlyError(error))
+    if (withFiles) {
+      uploads.clear()
+      convFiles.reload()
+    }
     setHtml('')
     setReplyTo(null)
     setEditing(null)
@@ -312,6 +336,11 @@ export default function Conversation({
                     myGroups={myGroups}
                     replied={m.reply_to ? byId.get(m.reply_to) : null}
                     reactions={reactions.filter((r) => r.message_id === m.id)}
+                    attachments={
+                      canSeeFiles && !m.deleted_at && m.files?.length ? (
+                        <MessageFiles files={m.files.map((f) => fileById.get(f)).filter((f) => f !== undefined)} />
+                      ) : null
+                    }
                     names={names}
                     showHeader={header}
                     highlight={highlight === m.id}
@@ -380,7 +409,38 @@ export default function Conversation({
           )}
           {canPost ? (
             <Can anyOf={['chat.send', 'chat.channels.post']} level="edit">
-              <div className="border-t border-slate-200 p-2" style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}>
+              <div
+                className={`border-t border-slate-200 p-2 ${dragging ? 'bg-blue-50 ring-2 ring-blue-400 ring-inset' : ''}`}
+                style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
+                onDragOver={(e) => {
+                  if (!canAttach || editing || !Array.from(e.dataTransfer.types).includes('Files')) return
+                  e.preventDefault()
+                  setDragging(true)
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false)
+                }}
+                onDrop={(e) => {
+                  setDragging(false)
+                  if (!canAttach || editing) return
+                  const files = filesFrom(e.dataTransfer)
+                  if (files.length === 0) return
+                  e.preventDefault()
+                  void uploads.add(files)
+                }}
+                onPasteCapture={(e) => {
+                  if (!canAttach || editing) return
+                  const files = filesFrom(e.clipboardData)
+                  if (files.length === 0) return
+                  e.preventDefault()
+                  e.stopPropagation()
+                  void uploads.add(files)
+                }}
+              >
+                {dragging && <p className="mb-1 text-center text-xs font-medium text-blue-800">Drop the files here to add them to the message.</p>}
+                <Can permission="chat.attachments" level="edit">
+                  <PendingFiles list={uploads.list} onRemove={uploads.remove} />
+                </Can>
                 {(replyTo || editing) && (
                   <div className="mb-1 flex items-center gap-2 rounded bg-slate-100 px-2 py-1 text-xs">
                     <span className="min-w-0 flex-1 truncate">
@@ -443,26 +503,62 @@ export default function Conversation({
                     </Can>
                   </div>
                   <div className="flex flex-col gap-1">
-                    <Can permission="chat.attachments">
-                      <button
-                        type="button"
-                        className={`${secondaryButtonClass} px-2`}
-                        disabled
-                        title="Photos and files will be available in a future update."
-                        aria-label="Attach a photo or file (available in a future update)"
-                      >
-                        <Icon name="paperclip" />
-                      </button>
-                    </Can>
+                    {!editing && (
+                      <Can permission="chat.attachments" level="edit">
+                        <input
+                          ref={fileInput}
+                          type="file"
+                          multiple
+                          className="hidden"
+                          aria-label="Choose files to attach"
+                          onChange={(e) => {
+                            void uploads.add(Array.from(e.target.files ?? []))
+                            e.target.value = ''
+                          }}
+                        />
+                        <input
+                          ref={cameraInput}
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          className="hidden"
+                          aria-label="Take a photo to attach"
+                          onChange={(e) => {
+                            void uploads.add(Array.from(e.target.files ?? []))
+                            e.target.value = ''
+                          }}
+                        />
+                        <div className="flex gap-1">
+                          <button
+                            type="button"
+                            className={`${secondaryButtonClass} px-2`}
+                            title="Attach photos or files (you can also drag them here or paste a screenshot)"
+                            aria-label="Attach photos or files"
+                            onClick={() => fileInput.current?.click()}
+                          >
+                            <Icon name="paperclip" />
+                          </button>
+                          <button
+                            type="button"
+                            className={`${secondaryButtonClass} px-2 md:hidden`}
+                            title="Take a photo"
+                            aria-label="Take a photo"
+                            onClick={() => cameraInput.current?.click()}
+                          >
+                            <Icon name="camera" />
+                          </button>
+                        </div>
+                      </Can>
+                    )}
                     <Can anyOf={['chat.send', 'chat.channels.post']} level="edit">
-                      <button type="button" className={buttonClass} onClick={send} disabled={sending || isEmptyRichText(html)}>
+                      <button type="button" className={buttonClass} onClick={send} disabled={sending || uploads.busy || (isEmptyRichText(html) && (editing !== null || uploads.ready.length === 0))}>
                         {editing ? 'Save Changes' : 'Send'}
                       </button>
                     </Can>
                   </div>
                 </div>
                 <p className="mt-1 hidden text-[0.6875rem] text-slate-400 md:block">
-                  Ctrl+Enter (or Cmd+Enter) sends. Type @ to mention someone; #86 links an order; serial numbers and card names become links.
+                  Ctrl+Enter (or Cmd+Enter) sends. Type @ to mention someone; drag files here or paste a screenshot to attach them; #86 links an order; serial numbers and card names become links.
                 </p>
               </div>
             </Can>

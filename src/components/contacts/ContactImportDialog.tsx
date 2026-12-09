@@ -1,4 +1,4 @@
-// @permission-scope contacts.import
+// @permission-scope contacts.import, contacts.type
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import {
@@ -20,6 +20,8 @@ import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
 import { buttonClass, Modal, narrowInputClass, secondaryButtonClass } from '../form'
 import SearchSelect from '../SearchSelect'
+import Can from '../Can'
+import { usePermissions } from '../../lib/permissions'
 
 type Sheet = { name: string; rows: string[][] }
 type Action = 'create' | 'update' | 'skip'
@@ -47,6 +49,9 @@ export default function ContactImportDialog({ existing, onClose, onDone }: { exi
   const [lines, setLines] = useState<Line[]>([])
   const [result, setResult] = useState<Result | null>(null)
   const [busy, setBusy] = useState(false)
+  // Odoo's "Is a Company" column decides Person / Company, also for contacts already saved (0075).
+  const canType = usePermissions().can('contacts.type', 'edit')
+  const [typeFromFile, setTypeFromFile] = useState<boolean | null>(null)
   const sheet = sheets[sheetIdx]
   const headers = sheet?.rows[0] ?? []
   const data = useMemo(() => (sheet?.rows.slice(1) ?? []).filter((r) => r.some(Boolean)), [sheet])
@@ -67,6 +72,7 @@ export default function ContactImportDialog({ existing, onClose, onDone }: { exi
 
   function buildPreview() {
     if (!columns.includes('name')) return toast.error('Match one column to Name.')
+    const setType = canType && columns.includes('is_company') && typeFromFile !== false
     const parsed = foldAddresses(data.map((cells, i) => rowToDraft(cells, columns, i + 2)))
     const dups = duplicatesInFile(parsed.map((p) => p.draft))
     const lookup = existing.map((c) => ({ id: c.id, name: c.name, company: c.parent_name ?? c.company, emails: c.emails, is_company: c.is_company, archived: c.archived }))
@@ -74,7 +80,7 @@ export default function ContactImportDialog({ existing, onClose, onDone }: { exi
       parsed.map((p, i) => {
         const problems = draftProblems(p.draft)
         const dupOf = dups.get(i)
-        const match = findMatch(p.draft, lookup)
+        const match = findMatch(p.draft, lookup, setType)
         if (problems.length) return { ...p, action: 'skip', matchId: null, note: null, problems }
         if (dupOf !== undefined) return { ...p, action: 'skip', matchId: null, note: `Repeats row ${parsed[dupOf].row} of the file`, problems }
         return match ? { ...p, action: 'update', matchId: match.id, note: match.reason, problems } : { ...p, action: 'create', matchId: null, note: null, problems }
@@ -87,7 +93,7 @@ export default function ContactImportDialog({ existing, onClose, onDone }: { exi
   const payload = () =>
     lines.map((l) => {
       const d: ContactDraft = l.draft
-      return { row: l.row, action: l.action, match_id: l.matchId, ...d, notes: notesHtml(d.notes) }
+      return { row: l.row, action: l.action, match_id: l.matchId, ...d, notes: notesHtml(d.notes), set_type: canType && columns.includes('is_company') && typeFromFile !== false }
     })
 
   async function run(apply: boolean) {
@@ -175,6 +181,16 @@ export default function ContactImportDialog({ existing, onClose, onDone }: { exi
           <p className="text-slate-600">
             {data.length} rows. Check what each column holds; columns set to “Do not import” are left out.
           </p>
+          {columns.includes('is_company') && (
+            <Can permission="contacts.type" level="edit">
+              <label className="flex items-start gap-2 rounded-md border border-slate-200 bg-slate-50 p-2">
+                <input type="checkbox" className="mt-1" checked={typeFromFile !== false} onChange={(e) => setTypeFromFile(e.target.checked)} />
+                <span>
+                  Set Person / Company from the file’s “Is a Company” column, also for contacts already saved (for example people imported earlier that are really companies).
+                </span>
+              </label>
+            </Can>
+          )}
           <div className="overflow-x-auto rounded-md border border-slate-200">
             <table className="w-full min-w-[36rem] text-left">
               <thead className="bg-slate-50 text-xs text-slate-500">

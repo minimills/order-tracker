@@ -51,6 +51,7 @@ export default function FileStoragePage() {
     free_limit_gb: '10',
     warn_percent: '80',
     stop_at_limit: 'true',
+    email_attach_mb: '15',
   })
   const [rows, setRows] = useState<Row[]>([])
   const [show, setShow] = useState<'archived' | 'largest'>('archived')
@@ -107,6 +108,7 @@ export default function FileStoragePage() {
       free_limit_gb: Number(form.free_limit_gb),
       warn_percent: Number(form.warn_percent),
       stop_at_limit: form.stop_at_limit === 'true',
+      email_attach_mb: Number(form.email_attach_mb),
     }
     const { data, error } = await supabase.rpc('set_file_settings', { p })
     setBusy(false)
@@ -258,6 +260,9 @@ export default function FileStoragePage() {
             </Field>
             <Field label="Free storage limit (GB)" htmlFor="fs-limit" hint="10 GB on the Cloudflare R2 free plan.">
               <input id="fs-limit" inputMode="decimal" className={`${narrowInputClass} w-28`} value={form.free_limit_gb} onChange={setNum('free_limit_gb')} />
+            </Field>
+            <Field label="Email attachments, total per email (MB)" htmlFor="fs-email" hint="Attach Files on emails sent from the app. Most mail servers refuse emails over 20–25 MB.">
+              <input id="fs-email" inputMode="decimal" className={`${narrowInputClass} w-28`} value={form.email_attach_mb} onChange={setNum('email_attach_mb')} />
             </Field>
             <Field label="Warn at (% used)" htmlFor="fs-warn" hint="Shown on System Status and here.">
               <input id="fs-warn" inputMode="numeric" className={`${narrowInputClass} w-28`} value={form.warn_percent} onChange={setNum('warn_percent')} />

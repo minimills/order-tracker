@@ -13,6 +13,13 @@ export const ADDRESS_KINDS: { key: AddressKind; label: string }[] = [
 ]
 export type Phone = { label: string; number: string }
 
+/** "Ann Marie Lee" → first "Ann Marie", last "Lee" (one word = a first name only). */
+export function splitName(name: string): { first: string; last: string } {
+  const words = (name ?? '').trim().split(/\s+/).filter(Boolean)
+  if (words.length <= 1) return { first: words[0] ?? '', last: '' }
+  return { first: words.slice(0, -1).join(' '), last: words[words.length - 1] }
+}
+
 /** What a contact holds (the payload of save_contact / import_contacts). */
 export type ContactDraft = {
   name: string
@@ -190,16 +197,18 @@ export type Match = { id: string; reason: string } | null
 const key = (s: string | null | undefined) => (s ?? '').trim().toLowerCase().replace(/\s+/g, ' ')
 
 /** A saved contact this draft is probably the same as: a shared email, or the same name and company. */
-export function findMatch(d: ContactDraft, existing: Existing[]): Match {
+export function findMatch(d: ContactDraft, existing: Existing[], typeFromFile = false): Match {
   const live = existing.filter((e) => !e.archived)
+  // With the type taken from the file, a saved person may become a company (Odoo imports came in as people).
+  const changes = (e: Existing) => (typeFromFile && e.is_company !== d.is_company ? `; it becomes a ${d.is_company ? 'company' : 'person'}` : '')
   for (const email of d.emails) {
     const hit = live.find((e) => e.emails.includes(email))
-    if (hit) return { id: hit.id, reason: `Same email as “${hit.name}” (${email})` }
+    if (hit) return { id: hit.id, reason: `Same email as “${hit.name}” (${email})${changes(hit)}` }
   }
-  const hit = live.find(
-    (e) => key(e.name) === key(d.name) && e.is_company === d.is_company && (d.is_company || key(e.company) === key(d.company_name)),
-  )
-  return hit ? { id: hit.id, reason: `Same name${d.company_name ? ' and company' : ''} as a saved contact` } : null
+  const sameType = (e: Existing) => e.is_company === d.is_company && (d.is_company || key(e.company) === key(d.company_name))
+  const eitherType = (e: Existing) => sameType(e) || (e.is_company !== d.is_company && (d.is_company || e.is_company || key(e.company) === key(d.company_name)))
+  const hit = live.find((e) => key(e.name) === key(d.name) && sameType(e)) ?? (typeFromFile ? live.find((e) => key(e.name) === key(d.name) && eitherType(e)) : undefined)
+  return hit ? { id: hit.id, reason: `Same name${d.company_name ? ' and company' : ''} as a saved contact${changes(hit)}` } : null
 }
 
 /** Rows further down the file that repeat an earlier row (same email, or same name and company). */

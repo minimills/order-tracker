@@ -20,6 +20,7 @@ import { useAudienceChoices, type Audience } from '../../lib/notices'
 import { supabase } from '../../lib/supabase'
 import { ACTION, confirmText } from '../../lib/wording'
 import Can from '../Can'
+import FilesPanel from '../files/FilesPanel'
 import Icon from '../Icon'
 import RichText from '../RichText'
 import { Modal, secondaryButtonClass } from '../form'
@@ -176,6 +177,9 @@ function EventItem({
       {open && (
         <div className="space-y-2 border-t border-slate-100 px-2.5 pb-2.5 pt-2 text-sm">
           {e.description_text && <RichText value={e.description} className="text-sm" />}
+          <Can permission="notices.attachments">
+            <FilesPanel recordType="company_event" recordId={e.id} permission="notices.attachments" canAdd={false} compact />
+          </Can>
           <div className="text-xs text-slate-600">
             <div>Organizer: {e.organizer_name ?? 'someone who has left'}</div>
             <div>For: {audienceText}</div>

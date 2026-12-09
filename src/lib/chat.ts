@@ -47,6 +47,8 @@ export type ChatMessage = {
   pinned_at: string | null
   pinned_by: string | null
   created_at: string
+  /** Photos and files attached (ids in `files`, record type chat_conversation; 0075). */
+  files?: string[]
 }
 export type Reaction = { message_id: string; user_email: string; emoji: string }
 export type Member = { conversation_id: string; user_email: string; role: string; notify: NotifyMode; removed: boolean; last_read_at: string }

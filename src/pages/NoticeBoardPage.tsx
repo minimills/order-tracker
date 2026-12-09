@@ -28,6 +28,7 @@ import {
 } from '../lib/notices'
 import { usePermissions } from '../lib/permissions'
 import { supabase } from '../lib/supabase'
+import { useRecordFiles } from '../lib/files'
 import { useOptionList } from '../lib/useOptionList'
 import PrintButton from '../components/print/PrintButton'
 import SearchSelect from '../components/SearchSelect'
@@ -143,6 +144,8 @@ export default function NoticeBoardPage() {
   const newCount = newIds?.size ?? 0
   const filtering = !!(q || cat || pri || mine || onlyNew)
 
+  const noticeIds = useMemo(() => data.notices.map((n) => n.id), [data.notices])
+  const noticeFiles = useRecordFiles('notice', can('notices.attachments') && noticeIds.length ? noticeIds : null)
   const audienceText = (n: Notice) => (n.audience_everyone ? 'Everyone' : audienceOf(n.id).map(choices.nameOf).join(', ') || 'Chosen people')
   // Drawn inside the page's <Can permission="notices"> below.
   /* @rendered-inside-can */ const card = (n: Notice, layout: 'board' | 'list') => (
@@ -162,6 +165,7 @@ export default function NoticeBoardPage() {
       onEdit={() => setEditing(n)}
       onAcks={() => setAcks(n)}
       onChanged={load}
+      files={noticeFiles}
     />
   )
   const grid = 'grid grid-cols-1 items-start gap-6 sm:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] md:gap-8'

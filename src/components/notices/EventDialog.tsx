@@ -10,6 +10,7 @@ import { isEmptyRichText } from '../../lib/richText'
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
 import Can from '../Can'
+import FilesPanel from '../files/FilesPanel'
 import RichTextEditor from '../RichTextEditor'
 import { buttonClass, Field, inputClass, Modal, narrowInputClass, secondaryButtonClass } from '../form'
 import SearchSelect from '../SearchSelect'
@@ -275,6 +276,14 @@ export default function EventDialog({ event, audience, onClose, onSaved }: { eve
           {allDay && <p className="mt-1 text-xs text-slate-500">All-day events are counted from 8:00 a.m. on the first day.</p>}
         </fieldset>
 
+
+        <Can permission="notices.attachments">
+          {event ? (
+            <FilesPanel recordType="company_event" recordId={event.id} permission="notices.attachments" title="Attachments" emptyText="No attachments yet. Only the people this is for can open them." />
+          ) : (
+            <p className="text-xs text-slate-500">Attachments can be added once the event is saved.</p>
+          )}
+        </Can>
         {error && <p className="text-sm font-medium text-red-600">{error}</p>}
       </div>
     </Modal>

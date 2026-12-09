@@ -131,6 +131,7 @@ const ADMIN_INNER: SettingEntry[] = [
   inner('/admin/activity', 'Activity by person', 'ac-person', 'history who'),
   inner('/admin/status', 'Plan limits (database and file storage)', 'limits', 'free plan storage size'),
   inner('/admin/files', 'Largest file size for uploads', 'files-limits', 'upload limit mb photo size compress resize attachment'),
+  inner('/admin/files', 'Largest total of email attachments', 'fs-email', 'email attachments attach files size limit mb'),
   inner('/admin/files', 'Cloudflare R2 set-up for photos and files', 'files-setup', 'r2 bucket keys cors storage attachment photo'),
   inner('/admin/files', 'Archived files: permanently delete', 'files-archived', 'delete free space storage full'),
   inner('/admin/status', 'Photo and file storage used (Cloudflare R2)', 'r2-usage', 'free limit 10 gb photos files warning'),

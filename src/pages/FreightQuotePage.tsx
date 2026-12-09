@@ -38,6 +38,8 @@ import { usePreferences } from '../lib/preferences'
 import { supabase } from '../lib/supabase'
 import SearchSelect from '../components/SearchSelect'
 import { useLiveReload } from '../lib/live'
+import AttachFiles from '../components/email/AttachFiles'
+import { prepareEmailAttachments, type EmailAttachment } from '../lib/emailAttachments'
 
 type OrderChoice = { id: string; order_code: string; customer_name: string | null }
 type Sent = { id: string; agent_name: string | null; to_emails: string[]; subject: string; status: 'sent' | 'failed'; error: string | null; sent_by: string | null; sent_at: string }
@@ -71,6 +73,7 @@ export default function FreightQuotePage() {
   const [manual, setManual] = useState<{ subject: string; body: string } | null>(null)
   const [sent, setSent] = useState<Sent[]>([])
   const [busy, setBusy] = useState(false)
+  const [attached, setAttached] = useState<EmailAttachment[]>([])
   // Emails to customers only from a company address (0064).
   const sender = useSender()
   const [copied, setCopied] = useState<string | null>(null)
@@ -186,9 +189,12 @@ export default function FreightQuotePage() {
   async function send() {
     if (!split(to).length) return toast.error('Enter the shipping agent’s email address in To.')
     if (!email.subject.trim() || !email.body.trim()) return toast.error('The email needs a subject and a message.')
-    if (!(await confirmAction(`Send this quote request to ${split(to).join(', ')}?`, { confirmLabel: 'Send Email' }))) return
+    if (!attached.length && !(await confirmAction(`Send this quote request to ${split(to).join(', ')}?`, { confirmLabel: 'Send Email' }))) return
+    const extra = await prepareEmailAttachments(attached, (m) => toast.error(m))
+    if (extra === null) return
     setBusy(true)
     const r = await callFunction<{ message?: string }>('send-email', {
+      extra_files: extra,
       action: 'freight_quote_send', order_id: orderId || null, agent_id: agentId || null, agent_name: agent?.name ?? null,
       to: split(to), cc: split(cc), subject: email.subject.trim(), body: email.body,
     })
@@ -483,6 +489,7 @@ export default function FreightQuotePage() {
             <Field label="Message" htmlFor="fq-body">
               <textarea id="fq-body" rows={18} className={`${inputClass} font-mono text-xs`} value={email.body} onChange={(e) => setManual({ ...email, body: e.target.value })} />
             </Field>
+            {maySend && <AttachFiles value={attached} onChange={setAttached} orderId={orderId || null} />}
             {maySend && <SenderLine />}
             <div className="flex flex-wrap gap-2">
               <button type="button" className={secondaryButtonClass} onClick={() => copy('body')}>
