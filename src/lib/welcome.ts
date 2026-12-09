@@ -36,7 +36,7 @@ export async function composeWelcome(user: WelcomeUser, perms: Perms, companyNam
   return { subject: fillTemplate(tpl.welcome.subject, values), body: fillTemplateHtml(tpl.welcome.body, values) }
 }
 
-export async function sendWelcome(email: string, subject: string, body: string) {
-  return callFunction<{ message?: string }>('send-email', { action: 'welcome_send', email, subject, body })
+export async function sendWelcome(email: string, subject: string, body: string, extraFiles: { name: string; content_type: string; base64: string }[] = []) {
+  return callFunction<{ message?: string }>('send-email', { action: 'welcome_send', email, subject, body, extra_files: extraFiles })
 }
 

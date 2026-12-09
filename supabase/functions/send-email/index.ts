@@ -34,6 +34,13 @@
 //                 ({ declaration_ids, to, cc, bcc, subject, message, combined,
 //                    attachments: [{ file_name, pdf_base64 }] })            (ce.email)
 //   sender_info – which address the caller's emails go out from (shown in every email preview)
+//
+// Attach Files (0075): every email a person sends (certificate_send, ce_send,
+// freight_quote_send, reminder_send, contact_email_send, tracking_send,
+// welcome_send) may carry extra_files: [{ name, content_type, base64 }] –
+// files from the computer or already in the app (the app reads those with
+// the person's own permission). Their total is limited by Admin → File
+// Storage (email_attach_mb, 15 MB by default); the names go in the email log.
 //   mailbox_test – send a test email through the caller's own mailbox (Settings → Email) (settings.mailbox)
 //   signature_test – a sample email to the caller's own address, exactly as customers see it
 //                 (normal email + the caller's signature)               (settings.email_signature)
@@ -127,7 +134,40 @@ const LOGO_CID = 'logo@order-tracker'
  * function in Supabase is older than the app, the app says so instead of
  * sending emails without signatures (the cause of the December 2026 "no signature" bug).
  */
-export const SEND_EMAIL_VERSION = '2026-12-09'
+export const SEND_EMAIL_VERSION = '2026-12-10'
+/** The most files one email may carry from Attach Files. */
+export const MAX_EXTRA_FILES = 20
+/** Kinds of email a person sends: these carry the files from Attach Files. */
+export const PERSON_EMAIL_KINDS = new Set(['certificate', 'ce_declaration', 'freight_quote', 'reminder', 'contact', 'tracking', 'welcome'])
+
+/**
+ * The files a person attached (Attach Files, 0075), checked: at most
+ * MAX_EXTRA_FILES, real base64, total at most `maxBytes`. Returns nodemailer
+ * attachments and their names, or a message in plain words.
+ */
+export function readExtraFiles(raw: unknown, maxBytes: number): { list: Json[]; names: string[]; bytes: number; error?: string } {
+  const items = Array.isArray(raw) ? raw : []
+  if (!items.length) return { list: [], names: [], bytes: 0 }
+  if (items.length > MAX_EXTRA_FILES) return { list: [], names: [], bytes: 0, error: `Attach at most ${MAX_EXTRA_FILES} files to one email.` }
+  const list: Json[] = []
+  const names: string[] = []
+  let bytes = 0
+  for (const it of items as Json[]) {
+    const b64 = String(it?.base64 ?? '').replace(/\s+/g, '')
+    if (!b64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return { list: [], names: [], bytes: 0, error: 'An attached file could not be read. Remove it and attach it again.' }
+    const size = Math.floor((b64.length * 3) / 4) - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0)
+    bytes += size
+    const name = String(it?.name ?? 'file').replace(/[\\/:*?"<>|\r\n]+/g, '-').trim().slice(0, 150) || 'file'
+    const type = /^[\w.+-]+\/[\w.+-]+$/.test(String(it?.content_type ?? '')) ? String(it.content_type) : 'application/octet-stream'
+    list.push({ filename: name, content: b64, encoding: 'base64', contentType: type })
+    names.push(name)
+  }
+  if (bytes > maxBytes) {
+    const mb = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`
+    return { list: [], names: [], bytes, error: `The attachments are ${mb(bytes)}; one email may carry at most ${mb(maxBytes)}. Remove some files, or send them in a second email.` }
+  }
+  return { list, names, bytes }
+}
 const SIGNATURE_LOGO_CID = 'signature-logo@order-tracker'
 const PROFILE_PHOTO_CID = 'profile-photo@order-tracker'
 /** Where {profile_photo} was in a signature or message (0068); becomes the sender's round photo. */
@@ -396,10 +436,24 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (error || !who?.user?.email) return reply(401, { error: 'Please sign in again.' })
     callerEmail = String(who.user.email).toLowerCase()
   }
+
   const callerCan = async (fn: string, args: Json) => {
     if (!caller) return false
     const { data } = await caller.rpc(fn, args)
     return data === true
+  }
+
+  // Files the person attached with Attach Files (only emails a person sends carry them).
+  let extra: { list: Json[]; names: string[] } = { list: [], names: [] }
+  if (Array.isArray(body.extra_files) && body.extra_files.length) {
+    if (!(await callerCan('has_perm', { p_key: 'email.attachments', p_level: 'edit' }))) {
+      return reply(403, { error: 'You do not have permission to attach files to emails.' })
+    }
+    const { data: fileSettings } = await db.rpc('file_settings')
+    const maxMb = Number((fileSettings as Json | null)?.email_attach_mb) || 15
+    const r = readExtraFiles(body.extra_files, maxMb * 1024 * 1024)
+    if (r.error) return reply(400, { error: r.error })
+    extra = r
   }
 
   // Mail settings (secrets)
@@ -470,7 +524,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     try {
       if (!account && !mailReady) throw new Error('The mailbox settings (SMTP_HOST, SMTP_USER, SMTP_PASSWORD) are not set in Supabase.')
       const { raw } = await deps.sendMail(
-        { from: o.sender?.from || o.from || from, replyTo: o.sender?.replyTo || o.replyTo || undefined, to: o.to, cc: o.cc || undefined, bcc: o.bcc || undefined, subject: o.subject, html: o.html, text: o.text, attachments: [...(o.brand === false ? [] : logoAttachment(o.company)), ...(o.attachments ?? [])] },
+        { from: o.sender?.from || o.from || from, replyTo: o.sender?.replyTo || o.replyTo || undefined, to: o.to, cc: o.cc || undefined, bcc: o.bcc || undefined, subject: o.subject, html: o.html, text: o.text, attachments: [...(o.brand === false ? [] : logoAttachment(o.company)), ...(o.attachments ?? []), ...(PERSON_EMAIL_KINDS.has(o.kind) ? extra.list : [])] },
         account,
       )
       if (account ? account.saveSent : saveCopy) {
@@ -495,6 +549,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       .insert({
         to_email: o.to, from_email: o.sender?.address ?? (smtpUser || null), subject: o.subject, html: o.html, body_text: o.text, kind: o.kind, status, error,
         saved_to_sent: saved, notification_ids: o.notificationIds ?? [], resend_of: o.resendOf ?? null,
+        ...(PERSON_EMAIL_KINDS.has(o.kind) && extra.names.length ? { attachment_names: extra.names } : {}),
         created_by: callerEmail ?? 'automatic',
       })
       .select('id')

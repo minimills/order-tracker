@@ -427,6 +427,7 @@ export const CATALOG: PermissionItem[] = [
       { key: 'payments.action.delete', label: 'Delete a payment', levels: E, needs: ['payments'], db: true },
       { key: 'reminders.send', label: '“Send Reminder”: email a customer about a payment or the ship date (on an order and on the Payments page)', levels: E, db: true, hint: 'The reminder shows the customer’s email, the amount and the due date of that order.' },
       { key: 'reminders', label: 'Reminders sent before (list in the Send Reminder box)', levels: V, db: true },
+      { key: 'email.attachments', label: '“Attach Files” on emails sent from the app (reminders, contact emails, certificates, CE declarations, freight quotes, tracking and welcome emails): files from the computer or already in the app, up to the size set in Admin → File Storage', levels: E, db: true },
       { key: 'payments.action.mark_received', label: 'Mark received', levels: E, needs: ['payments'], db: true },
       { key: 'payments.action.undo_received', label: 'Undo received', levels: E, needs: ['payments'] },
     ],
@@ -522,8 +523,12 @@ export const CATALOG: PermissionItem[] = [
   ...group('Contacts', {
     'Contacts page': [
       { key: 'contacts', label: 'Contacts: companies and people, card and list views, each contact’s page and timeline (emails, phones and addresses also need “Contact details”)', levels: V, page: true, db: true },
-      { key: 'contacts.views', label: 'Cards / List switch and “Show More” on the Contacts page', levels: V, requires: 'contacts' },
-      { key: 'contacts.filters', label: 'Search and filters on the Contacts page (companies / people, tags, country, archived)', levels: V, requires: 'contacts' },
+      { key: 'contacts.views', label: 'Cards / List switch, sorting and grouping (by country, company or tag) on the Contacts page', levels: V, requires: 'contacts' },
+      { key: 'contacts.filters', label: 'Search and filters on the Contacts page (companies / people, created and updated dates, country, province / state, tags, orders, machines, owner, “Probably companies”, archived)', levels: V, requires: 'contacts' },
+      { key: 'contacts.favourites', label: 'Saved favourite filters on the Contacts page (own favourites: save, use, make default, remove)', levels: E, requires: 'contacts.filters', db: true },
+      { key: 'contacts.select', label: 'Select contacts in the list (one by one, all on this page, all matching the filter) for merging, archiving, exporting or changing their type', levels: V, requires: 'contacts' },
+      { key: 'contacts.type', label: 'Change a contact between Person and Company (on its page and for several selected contacts at once)', levels: E, requires: 'contacts.edit', db: true },
+      { key: 'contacts.owner', label: 'Owner of a contact (the teammate responsible for it): see it (view); change it (edit)', levels: VE, requires: 'contacts', db: true },
       { key: 'contacts.create', label: '“Create” a contact (company or person) without an order', levels: E, requires: 'contacts', db: true },
       { key: 'contacts.edit', label: 'Change a contact: name, company, job title, website, country, tax region, language, tags, notes', levels: E, requires: 'contacts', db: true },
       { key: 'contacts.tags.create', label: 'Make a new tag while editing a contact', levels: E, requires: 'contacts.edit', db: true },
@@ -627,6 +632,7 @@ export const CATALOG: PermissionItem[] = [
       { key: 'notices.reactions.who', label: 'See who reacted (select a reaction to list the names)', levels: V, requires: 'notices', db: true },
       { key: 'notices.comments', label: 'Comments under notices (edit: write comments)', levels: VE, requires: 'notices', db: true },
       { key: 'notices.print', label: 'Print a notice on one page with the company letterhead', levels: V, requires: 'notices' },
+      { key: 'notices.attachments', label: 'Attachments on notices and events: open them (view, only people the notice or event is for); add and archive them on notices and events one can change (edit)', levels: VE, requires: 'notices', db: true },
     ],
     Events: [
       { key: 'notices.events', label: 'Upcoming events panel: events meant for them, with the countdown (also in the Calendar for people who can open it)', levels: V, requires: 'notices', db: true },
@@ -754,7 +760,7 @@ export const CATALOG: PermissionItem[] = [
       { key: 'chat.search', label: 'Search across their conversations', levels: V, requires: 'chat', db: true },
       { key: 'chat.presence', label: 'See who is online or away', levels: V, requires: 'chat' },
       { key: 'chat.members', label: 'Conversation details (who started it and when, members, shared links, pinned messages, notifications for the conversation)', levels: V, requires: 'chat' },
-      { key: 'chat.attachments', label: 'Photos and files in chat (available in a future update)', levels: V, requires: 'chat' },
+      { key: 'chat.attachments', label: 'Photos and files in chat: open them (view); attach them with the paperclip, drag and drop, a pasted screenshot or the phone camera (edit). Only members of the conversation can open them', levels: VE, requires: 'chat', db: true },
     ],
   }),
 

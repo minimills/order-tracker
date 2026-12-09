@@ -1,5 +1,5 @@
 // @permission-scope chat
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import Can from '../Can'
 import { clockTime, linkHref, loadPreview, messageHtml, REACTIONS, type ChatLink, type ChatMessage, type Preview, type Reaction } from '../../lib/chat'
 import Avatar from '../Avatar'
@@ -45,6 +45,7 @@ export default function MessageItem({
   myGroups,
   replied,
   reactions,
+  attachments,
   names,
   showHeader,
   highlight,
@@ -62,6 +63,8 @@ export default function MessageItem({
   myGroups: Set<string>
   replied: ChatMessage | null | undefined
   reactions: Reaction[]
+  /** Photos and files of the message (drawn by the conversation, which loads them once). */
+  attachments?: ReactNode
   names: Map<string, string>
   showHeader: boolean
   highlight: boolean
@@ -148,6 +151,7 @@ export default function MessageItem({
         {m.edited_at && !m.deleted_at && <span>(edited)</span>}
         {m.pinned_at && <span className="text-amber-700">Pinned{m.pinned_by ? ` by ${m.pinned_by}` : ''}</span>}
       </div>
+      {attachments}
       {!m.deleted_at && m.links?.length > 0 && <LinkPreviews links={m.links} />}
 
       {grouped.length > 0 && (

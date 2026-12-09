@@ -17,6 +17,8 @@ import Can from '../Can'
 import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../form'
 import RichTextEditor from '../RichTextEditor'
 import SenderLine from '../email/SenderLine'
+import AttachFiles from '../email/AttachFiles'
+import { prepareEmailAttachments, type EmailAttachment } from '../../lib/emailAttachments'
 import { useSender } from '../../lib/emailSignatures'
 import { customerSendProblem } from '../../lib/sender'
 import { isEmptyRichText } from '../../lib/richText'
@@ -38,6 +40,7 @@ export default function TrackingEmailDialog({ info, onClose, onSent }: { info: T
   const [version, setVersion] = useState(0)
   const [sent, setSent] = useState<Sent[]>([])
   const [busy, setBusy] = useState(false)
+  const [files, setFiles] = useState<EmailAttachment[]>([])
 
   const liveVersion = useLiveVersion(['my_placeholder_values', 'order_tracking_sends'])
   useEffect(() => {
@@ -84,8 +87,11 @@ export default function TrackingEmailDialog({ info, onClose, onSent }: { info: T
       })
       if (!ok) return
     }
+    const extra = await prepareEmailAttachments(files, (m) => toast.error(m))
+    if (extra === null) return
     setBusy(true)
     const r = await callFunction<{ message?: string }>('send-email', {
+      extra_files: extra,
       action: 'tracking_send', order_id: info.order_id, to: splitEmails(to), cc: splitEmails(cc), bcc: splitEmails(bcc), subject: subject.trim(), body,
     })
     setBusy(false)
@@ -131,6 +137,7 @@ export default function TrackingEmailDialog({ info, onClose, onSent }: { info: T
         <Field label="Message" hint="A plain email, like one from your own mailbox, with your signature added below. Change anything before sending.">
           {mine === null ? <p className="text-slate-500">Loading…</p> : <RichTextEditor key={version} label="Message" minHeight="12rem" value={body} onChange={setBody} />}
         </Field>
+        <AttachFiles value={files} onChange={setFiles} orderId={info.order_id} />
         <SenderLine />
         {sent.length > 0 && (
           <Can permission="order.tracking.code">

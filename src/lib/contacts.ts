@@ -38,10 +38,18 @@ export type Contact = {
   order_count: number
   follower_count: number
   following: boolean
+  /** 0075 */
+  first_name: string | null
+  last_name: string | null
+  shipping_same: boolean
+  owner_email: string | null
+  owner_name: string | null
+  /** 0 without the Machines permission. */
+  machine_count: number
 }
 
 export const CONTACT_COLUMNS =
-  'id, name, is_company, parent_id, parent_name, company, job_title, emails, phones, addresses, website, country, state_province, tax_region, language, tags, notes, external_ref, merged_into, archived, archived_at, created_at, updated_at, created_by_name, people_count, order_count, follower_count, following'
+  'id, name, is_company, parent_id, parent_name, company, job_title, emails, phones, addresses, website, country, state_province, tax_region, language, tags, notes, external_ref, merged_into, archived, archived_at, created_at, updated_at, created_by_name, people_count, order_count, follower_count, following, first_name, last_name, shipping_same, owner_email, owner_name, machine_count'
 
 /** Every contact the person may see (archived ones too; screens filter). */
 export async function loadContacts(): Promise<{ data: Contact[]; error: string | null }> {
