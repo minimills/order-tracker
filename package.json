@@ -12,7 +12,7 @@
     "check:perms": "node --experimental-strip-types --no-warnings scripts/check-permissions.mjs",
     "prepare": "git config core.hooksPath .githooks || true",
     "preview": "vite preview",
-    "test": "node scripts/test-ce-pdf.mjs && node scripts/test-files.mjs && node scripts/test-contacts.mjs && node scripts/test-report-pdf.mjs && node scripts/test-email-signature.mjs && node scripts/test-layout-rules.mjs && node scripts/test-menu-dropdowns-editor.mjs && node scripts/test-profile.mjs && node scripts/test-payment-filters.mjs && node scripts/test-order-status.mjs && node scripts/test-contact-picker.mjs && node scripts/test-live.mjs"
+    "test": "node scripts/test-ce-pdf.mjs && node scripts/test-files.mjs && node scripts/test-contacts.mjs && node scripts/test-report-pdf.mjs && node scripts/test-email-signature.mjs && node scripts/test-layout-rules.mjs && node scripts/test-menu-dropdowns-editor.mjs && node scripts/test-profile.mjs && node scripts/test-payment-filters.mjs && node scripts/test-order-status.mjs && node scripts/test-contact-picker.mjs && node scripts/test-live.mjs && node scripts/test-build-checklists.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
@@ -26,12 +26,14 @@
     "@tiptap/starter-kit": "^3.33.0",
     "date-fns": "^4.4.0",
     "dompurify": "^3.4.17",
+    "occt-import-js": "^0.0.23",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^4.10.38",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.5",
     "sonner": "^2.0.8",
+    "three": "^0.187.0",
     "xlsx": "npm:@e965/xlsx@0.20.3"
   },
   "devDependencies": {
@@ -39,6 +41,7 @@
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.1.2",
     "esbuild": "^0.28.2",
     "oxlint": "^1.89.0",
