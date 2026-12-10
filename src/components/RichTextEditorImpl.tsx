@@ -4,7 +4,7 @@ import TaskList from '@tiptap/extension-task-list'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import { Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style'
 import StarterKit from '@tiptap/starter-kit'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { normalizeHex } from '../lib/colour'
 import { askText } from '../lib/confirm'
 import { cleanRichText, FONT_FAMILIES, FONT_SIZES, HIGHLIGHT_COLOURS, isEmptyRichText, safeLink, TEXT_COLOURS } from '../lib/richText'
@@ -33,6 +33,9 @@ export default function RichTextEditorImpl({ value, onChange, onBlur, disabled =
     changeRef.current = onChange
     blurRef.current = onBlur
   }, [onSubmit, onChange, onBlur])
+  // The formatting toolbar is hidden until the person asks for it (small "Aa" button), so note boxes stay compact.
+  const [showTools, setShowTools] = useState(false)
+  const toolbarId = useId()
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -62,7 +65,7 @@ export default function RichTextEditorImpl({ value, onChange, onBlur, disabled =
     editable: !disabled,
     editorProps: {
       attributes: {
-        class: 'rich-text min-w-0 px-3 py-2 text-sm focus:outline-none',
+        class: `rich-text min-w-0 py-2 pl-3 text-sm focus:outline-none ${disabled ? 'pr-3' : 'pr-10'}`,
         style: `min-height: ${minHeight}`,
         'aria-label': label ?? 'Notes',
         'aria-multiline': 'true',
@@ -129,10 +132,9 @@ export default function RichTextEditorImpl({ value, onChange, onBlur, disabled =
   const setColour = (hex: string | null) => (hex ? editor.chain().focus().setColor(hex).run() : editor.chain().focus().unsetColor().run())
   const setHighlight = (hex: string | null) => (hex ? editor.chain().focus().setHighlight({ color: hex }).run() : editor.chain().focus().unsetHighlight().run())
   const clearFormatting = () => editor.chain().focus().unsetAllMarks().clearNodes().run()
-  const run = (fn: () => void) => (ev: React.MouseEvent) => {
-    ev.preventDefault()
-    fn()
-  }
+  // Mouse: act on mouse down so the text keeps its selection. Keyboard (Enter / Space
+  // on a focused button, detail 0): act on click.
+  const run = (fn: () => void) => pressProps(fn)
   const editLink = async () => {
     const current = (editor.getAttributes('link').href as string | undefined) ?? ''
     const typed = await askText('Link address (leave empty to remove the link)', { initial: current, label: 'Link address', confirmLabel: current ? 'Save Changes' : 'Add Link' })
@@ -149,19 +151,36 @@ export default function RichTextEditorImpl({ value, onChange, onBlur, disabled =
   const sep = <span className="mx-0.5 w-px self-stretch bg-slate-200" aria-hidden="true" />
 
   return (
-    <div className={`rounded-md border border-slate-300 bg-white focus-within:border-slate-500 ${disabled ? 'bg-slate-50' : ''}`}>
+    <div className={`relative rounded-md border border-slate-300 bg-white focus-within:border-slate-500 ${disabled ? 'bg-slate-50' : ''}`}>
       {!disabled && (
-        <div className="flex flex-wrap gap-1 border-b border-slate-200 px-1 py-1" role="toolbar" aria-label="Formatting">
-          <button type="button" title="Bold (Ctrl+B)" aria-label="Bold" aria-pressed={state?.bold} className={`${toolbarButton(!!state?.bold)} font-bold`} onMouseDown={run(() => editor.chain().focus().toggleBold().run())}>
+        <button
+          type="button"
+          title={showTools ? 'Hide formatting' : 'Show formatting'}
+          aria-label={showTools ? 'Hide formatting' : 'Show formatting'}
+          aria-expanded={showTools}
+          aria-controls={toolbarId}
+          className={`absolute top-1 right-1 z-10 rounded px-1.5 py-0.5 text-xs font-semibold print:hidden ${showTools ? 'bg-slate-900 text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'}`}
+          {...pressProps((byKey) => {
+            // Opened from the keyboard: move to the first toolbar control so the person can carry on with Tab.
+            if (byKey && !showTools) requestAnimationFrame(() => document.getElementById(toolbarId)?.querySelector<HTMLElement>('button, input')?.focus())
+            setShowTools((v) => !v)
+          })}
+        >
+          Aa
+        </button>
+      )}
+      {!disabled && showTools && (
+        <div id={toolbarId} className="flex flex-wrap gap-1 border-b border-slate-200 py-1 pr-10 pl-1" role="toolbar" aria-label="Formatting">
+          <button type="button" title="Bold (Ctrl+B)" aria-label="Bold" aria-pressed={state?.bold} className={`${toolbarButton(!!state?.bold)} font-bold`} {...run(() => editor.chain().focus().toggleBold().run())}>
             B
           </button>
-          <button type="button" title="Italic (Ctrl+I)" aria-label="Italic" aria-pressed={state?.italic} className={`${toolbarButton(!!state?.italic)} italic`} onMouseDown={run(() => editor.chain().focus().toggleItalic().run())}>
+          <button type="button" title="Italic (Ctrl+I)" aria-label="Italic" aria-pressed={state?.italic} className={`${toolbarButton(!!state?.italic)} italic`} {...run(() => editor.chain().focus().toggleItalic().run())}>
             I
           </button>
-          <button type="button" title="Underline (Ctrl+U)" aria-label="Underline" aria-pressed={state?.underline} className={`${toolbarButton(!!state?.underline)} underline`} onMouseDown={run(() => editor.chain().focus().toggleUnderline().run())}>
+          <button type="button" title="Underline (Ctrl+U)" aria-label="Underline" aria-pressed={state?.underline} className={`${toolbarButton(!!state?.underline)} underline`} {...run(() => editor.chain().focus().toggleUnderline().run())}>
             U
           </button>
-          <button type="button" title="Strikethrough (Ctrl+Shift+S)" aria-label="Strikethrough" aria-pressed={state?.strike} className={`${toolbarButton(!!state?.strike)} line-through`} onMouseDown={run(() => editor.chain().focus().toggleStrike().run())}>
+          <button type="button" title="Strikethrough (Ctrl+Shift+S)" aria-label="Strikethrough" aria-pressed={state?.strike} className={`${toolbarButton(!!state?.strike)} line-through`} {...run(() => editor.chain().focus().toggleStrike().run())}>
             S
           </button>
           {sep}
@@ -182,28 +201,28 @@ export default function RichTextEditorImpl({ value, onChange, onBlur, disabled =
           <ColourMenu kind="text" value={state?.colour ?? ''} presets={TEXT_COLOURS} onPick={setColour} />
           <ColourMenu kind="highlight" value={state?.highlight ?? ''} presets={HIGHLIGHT_COLOURS} onPick={setHighlight} />
           {sep}
-          <button type="button" title="Heading" aria-pressed={state?.h2} className={`${toolbarButton(!!state?.h2)} font-semibold`} onMouseDown={run(() => editor.chain().focus().toggleHeading({ level: 2 }).run())}>
+          <button type="button" title="Heading" aria-pressed={state?.h2} className={`${toolbarButton(!!state?.h2)} font-semibold`} {...run(() => editor.chain().focus().toggleHeading({ level: 2 }).run())}>
             Heading
           </button>
-          <button type="button" title="Subheading" aria-pressed={state?.h3} className={toolbarButton(!!state?.h3)} onMouseDown={run(() => editor.chain().focus().toggleHeading({ level: 3 }).run())}>
+          <button type="button" title="Subheading" aria-pressed={state?.h3} className={toolbarButton(!!state?.h3)} {...run(() => editor.chain().focus().toggleHeading({ level: 3 }).run())}>
             Subheading
           </button>
           {sep}
-          <button type="button" title="Bullet list" aria-pressed={state?.bullet} className={toolbarButton(!!state?.bullet)} onMouseDown={run(() => editor.chain().focus().toggleBulletList().run())}>
+          <button type="button" title="Bullet list" aria-pressed={state?.bullet} className={toolbarButton(!!state?.bullet)} {...run(() => editor.chain().focus().toggleBulletList().run())}>
             Bullets
           </button>
-          <button type="button" title="Numbered list" aria-pressed={state?.ordered} className={toolbarButton(!!state?.ordered)} onMouseDown={run(() => editor.chain().focus().toggleOrderedList().run())}>
+          <button type="button" title="Numbered list" aria-pressed={state?.ordered} className={toolbarButton(!!state?.ordered)} {...run(() => editor.chain().focus().toggleOrderedList().run())}>
             Numbers
           </button>
-          <button type="button" title="Checkbox list" aria-pressed={state?.task} className={toolbarButton(!!state?.task)} onMouseDown={run(() => editor.chain().focus().toggleTaskList().run())}>
+          <button type="button" title="Checkbox list" aria-pressed={state?.task} className={toolbarButton(!!state?.task)} {...run(() => editor.chain().focus().toggleTaskList().run())}>
             Checklist
           </button>
           {sep}
-          <button type="button" title="Add or change a link" aria-pressed={state?.link} className={toolbarButton(!!state?.link)} onMouseDown={run(() => void editLink())}>
+          <button type="button" title="Add or change a link" aria-pressed={state?.link} className={toolbarButton(!!state?.link)} {...run(() => void editLink())}>
             Link
           </button>
           {sep}
-          <button type="button" title="Clear formatting (keeps the text)" className={toolbarButton(false)} onMouseDown={run(clearFormatting)}>
+          <button type="button" title="Clear formatting (keeps the text)" className={toolbarButton(false)} {...run(clearFormatting)}>
             Clear Formatting
           </button>
         </div>
@@ -258,10 +277,7 @@ function ColourMenu({ kind, value, presets, onPick }: { kind: 'text' | 'highligh
         aria-haspopup="true"
         aria-expanded={open}
         className={`${toolbarButton(open)} flex items-center gap-1`}
-        onMouseDown={(e) => {
-          e.preventDefault()
-          setOpen((o) => !o)
-        }}
+        {...pressProps(() => setOpen((o) => !o))}
       >
         <span className={kind === 'text' ? 'font-semibold' : 'rounded px-0.5'} style={kind === 'text' ? { color: current ?? undefined } : { backgroundColor: current ?? '#fef08a' }}>
           A
@@ -280,22 +296,33 @@ function ColourMenu({ kind, value, presets, onPick }: { kind: 'text' | 'highligh
                 title={c}
                 className={`h-7 w-7 rounded-full border border-slate-300 ${current === normalizeHex(c) ? 'ring-2 ring-slate-900 ring-offset-2' : ''}`}
                 style={{ backgroundColor: c }}
-                onMouseDown={(e) => {
-                  e.preventDefault()
-                  pick(c)
-                }}
+                {...pressProps(() => pick(c))}
               />
             ))}
             <CustomColourButton value={current} presets={presets} label={label} onChange={(hex) => pick(hex)} />
           </div>
-          <button type="button" className="mt-2 w-full rounded px-2 py-1 text-left text-sm hover:bg-slate-100" onMouseDown={(e) => {
-            e.preventDefault()
-            pick(null)
-          }}>
+          <button type="button" className="mt-2 w-full rounded px-2 py-1 text-left text-sm hover:bg-slate-100" {...pressProps(() => pick(null))}>
             {kind === 'text' ? 'Default Colour' : 'No Highlight'}
           </button>
         </div>
       )}
     </div>
   )
+}
+
+/**
+ * Button handlers that work with the mouse and the keyboard: the mouse acts on
+ * mouse down (so the editor keeps its text selection), the keyboard (Enter /
+ * Space, which only fire a click) acts on click. `byKey` tells which one.
+ */
+function pressProps(fn: (byKey: boolean) => void) {
+  return {
+    onMouseDown: (ev: React.MouseEvent) => {
+      ev.preventDefault()
+      fn(false)
+    },
+    onClick: (ev: React.MouseEvent) => {
+      if (ev.detail === 0) fn(true)
+    },
+  }
 }
