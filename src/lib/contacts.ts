@@ -3,6 +3,7 @@
  * secure view `contact_list` (emails, phones and addresses only with
  * "customer.contact"), written through save_contact / archive_contact.
  */
+import { useLiveVersion } from './live'
 import { useCallback, useEffect, useState } from 'react'
 import { fetchAll } from './fetchAll'
 import { supabase } from './supabase'
@@ -37,10 +38,18 @@ export type Contact = {
   order_count: number
   follower_count: number
   following: boolean
+  /** 0075 */
+  first_name: string | null
+  last_name: string | null
+  shipping_same: boolean
+  owner_email: string | null
+  owner_name: string | null
+  /** 0 without the Machines permission. */
+  machine_count: number
 }
 
 export const CONTACT_COLUMNS =
-  'id, name, is_company, parent_id, parent_name, company, job_title, emails, phones, addresses, website, country, state_province, tax_region, language, tags, notes, external_ref, merged_into, archived, archived_at, created_at, updated_at, created_by_name, people_count, order_count, follower_count, following'
+  'id, name, is_company, parent_id, parent_name, company, job_title, emails, phones, addresses, website, country, state_province, tax_region, language, tags, notes, external_ref, merged_into, archived, archived_at, created_at, updated_at, created_by_name, people_count, order_count, follower_count, following, first_name, last_name, shipping_same, owner_email, owner_name, machine_count'
 
 /** Every contact the person may see (archived ones too; screens filter). */
 export async function loadContacts(): Promise<{ data: Contact[]; error: string | null }> {
@@ -74,6 +83,7 @@ export type Tag = { value: string; colour: string | null; archived: boolean }
 export function useContactTags() {
   const [tags, setTags] = useState<Tag[]>([])
   const [tick, setTick] = useState(0)
+  const liveVersion = useLiveVersion(['option_lists'])
   useEffect(() => {
     if (!supabase) return
     let live = true
@@ -87,7 +97,7 @@ export function useContactTags() {
     return () => {
       live = false
     }
-  }, [tick])
+  }, [tick, liveVersion])
   const reload = useCallback(() => setTick((t) => t + 1), [])
   return { tags, reload }
 }

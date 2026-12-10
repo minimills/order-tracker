@@ -9,48 +9,10 @@ import { CHANGE_OWNER_CHOICES, STOCK_LABEL, type StockStatus } from '../../lib/m
 import { supabase } from '../../lib/supabase'
 import { useOptionList } from '../../lib/useOptionList'
 import { ACTION } from '../../lib/wording'
-
-type CustomerRow = { id: string; name: string; company: string | null; country: string | null }
-const custName = (c: CustomerRow) => `${c.company || c.name}${c.company ? ` (${c.name})` : ''}${c.country ? ` · ${c.country}` : ''}`
-
-function useCustomers() {
-  const [customers, setCustomers] = useState<CustomerRow[]>([])
-  useEffect(() => {
-    supabase
-      ?.from('customer_list')
-      .select('id, name, company, country')
-      .eq('archived', false)
-      .order('name')
-      .limit(2000)
-      .then(({ data }) => setCustomers((data as CustomerRow[]) ?? []))
-  }, [])
-  return customers
-}
-
-/** A customer chooser: type to narrow the list. */
-/* @layout-helper */
-function CustomerSelect({ id, label, value, onChange, exclude, extra }: { id: string; label: string; value: string; onChange: (v: string) => void; exclude?: string | null; extra?: { value: string; label: string }[] }) {
-  const customers = useCustomers()
-  const [find, setFind] = useState('')
-  const shown = customers.filter((c) => custName(c).toLowerCase().includes(find.toLowerCase())).slice(0, 60)
-  return (
-    <div className="space-y-1">
-      <input aria-label={`${label}: find`} className={inputClass} placeholder="Find a customer…" value={find} onChange={(e) => setFind(e.target.value)} />
-      <select id={id} aria-label={label} size={5} className={inputClass} value={value} onChange={(e) => onChange(e.target.value)}>
-        {extra?.map((x) => (
-          <option key={x.value} value={x.value}>
-            {x.label}
-          </option>
-        ))}
-        {shown.map((c) => (
-          <option key={c.id} value={c.id} disabled={c.id === exclude}>
-            {custName(c)}
-          </option>
-        ))}
-      </select>
-    </div>
-  )
-}
+import SearchSelect from '../SearchSelect'
+import ContactPicker from '../contacts/ContactPicker'
+import { usePermissions } from '../../lib/permissions'
+import { useLiveVersion } from '../../lib/live'
 
 type MachineType = { id: string; name: string; code: string | null }
 
@@ -81,9 +43,10 @@ export function AddMachineDialog({
     warranty_start: edit?.warranty_start ?? '',
   })
   const voltages = useOptionList('voltage', f.voltage).options
-  const conditions = useOptionList('machine_condition', f.condition).options
+  const { options: conditions, create: createCondition } = useOptionList('machine_condition', f.condition)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const liveVersion = useLiveVersion(['machine_types'])
   useEffect(() => {
     supabase
       ?.from('machine_types')
@@ -91,7 +54,7 @@ export function AddMachineDialog({
       .eq('archived', false)
       .order('name')
       .then(({ data }) => setTypes((data as MachineType[]) ?? []))
-  }, [])
+  }, [liveVersion])
   const set = (k: keyof typeof f, v: string | boolean) => setF((x) => ({ ...x, [k]: v }))
 
   async function save() {
@@ -150,7 +113,7 @@ export function AddMachineDialog({
             {!edit && (
               <>
                 <Field label="Machine type / model" htmlFor="am-type">
-                  <select id="am-type" className={inputClass} value={f.machine_type_id} onChange={(e) => set('machine_type_id', e.target.value)}>
+                  <SearchSelect id="am-type" className={inputClass} value={f.machine_type_id} onChange={(e) => set('machine_type_id', e.target.value)}>
                     <option value="">Choose…</option>
                     {types.map((t) => (
                       <option key={t.id} value={t.id}>
@@ -158,7 +121,7 @@ export function AddMachineDialog({
                         {t.code ? ` (${t.code})` : ''}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </Field>
                 <Field label="Serial number" htmlFor="am-serial">
                   <input id="am-serial" className={`${inputClass} font-mono`} value={f.serial_number} onChange={(e) => set('serial_number', e.target.value)} />
@@ -174,24 +137,24 @@ export function AddMachineDialog({
               </div>
             </Field>
             <Field label="Voltage" htmlFor="am-volt">
-              <select id="am-volt" className={inputClass} value={f.voltage} onChange={(e) => set('voltage', e.target.value)}>
+              <SearchSelect id="am-volt" className={inputClass} value={f.voltage} onChange={(e) => set('voltage', e.target.value)}>
                 <option value="">Not known</option>
                 {voltages.map((v) => (
                   <option key={v} value={v}>
                     {v}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </Field>
             <Field label="Condition" htmlFor="am-cond">
-              <select id="am-cond" className={inputClass} value={f.condition} onChange={(e) => set('condition', e.target.value)}>
+              <SearchSelect id="am-cond" className={inputClass} value={f.condition} onChange={(e) => set('condition', e.target.value)} onCreate={createCondition}>
                 <option value="">Not known</option>
                 {conditions.map((v) => (
                   <option key={v} value={v}>
                     {v}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </Field>
             <Field label="Where it is" htmlFor="am-loc" hint="For example: at the customer, Belfast warehouse.">
               <input id="am-loc" className={inputClass} value={f.location} onChange={(e) => set('location', e.target.value)} />
@@ -206,12 +169,12 @@ export function AddMachineDialog({
           {!edit && (
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Original customer" htmlFor="am-orig">
-                <CustomerSelect id="am-orig" label="Original customer" value={f.original_customer_id} onChange={(v) => set('original_customer_id', v)} extra={[{ value: '', label: 'Not known' }]} />
+                <ContactPicker id="am-orig" aria-label="Original customer" value={f.original_customer_id} onChange={(v) => set('original_customer_id', v)} extra={[{ value: '', label: 'Not known' }]} />
               </Field>
               <Field label="Current owner" htmlFor="am-cur">
-                <CustomerSelect
+                <ContactPicker
                   id="am-cur"
-                  label="Current owner"
+                  aria-label="Current owner"
                   value={f.current}
                   onChange={(v) => set('current', v)}
                   extra={[
@@ -245,6 +208,7 @@ export function AddMachineDialog({
 export function ChangeOwnerDialog({ machine, onClose, onDone }: { machine: { id: string; serial: string | null; machine_type: string; current_owner: { id: string; name: string; company: string | null } | null }; onClose: () => void; onDone: () => void }) {
   const [how, setHow] = useState<string>('private_sale')
   const [customerId, setCustomerId] = useState('')
+  const { can } = usePermissions()
   const [isNew, setIsNew] = useState(false)
   const [nw, setNw] = useState({ name: '', company: '', country: '', email: '' })
   const [date, setDate] = useState(todayISO())
@@ -314,31 +278,50 @@ export function ChangeOwnerDialog({ machine, onClose, onDone }: { machine: { id:
               </label>
             ))}
           </fieldset>
-          <div className="flex gap-4">
-            <label className="flex items-center gap-2">
-              <input type="radio" name="co-who" className="h-4 w-4" checked={!isNew} onChange={() => setIsNew(false)} /> An existing customer
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="radio" name="co-who" className="h-4 w-4" checked={isNew} onChange={() => setIsNew(true)} /> A new customer
-            </label>
-          </div>
           {isNew ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Name" htmlFor="co-name">
-                <input id="co-name" className={inputClass} value={nw.name} onChange={(e) => setNw({ ...nw, name: e.target.value })} />
-              </Field>
-              <Field label="Company (optional)" htmlFor="co-company">
-                <input id="co-company" className={inputClass} value={nw.company} onChange={(e) => setNw({ ...nw, company: e.target.value })} />
-              </Field>
-              <Field label="Country" htmlFor="co-country">
-                <input id="co-country" className={inputClass} value={nw.country} onChange={(e) => setNw({ ...nw, country: e.target.value })} />
-              </Field>
-              <Field label="Email (optional)" htmlFor="co-email">
-                <input id="co-email" type="email" className={inputClass} value={nw.email} onChange={(e) => setNw({ ...nw, email: e.target.value })} />
-              </Field>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-medium text-slate-700">New owner (a new customer)</p>
+                <button type="button" className="text-sm underline" onClick={() => setIsNew(false)}>
+                  Choose a Saved Contact Instead
+                </button>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Name" htmlFor="co-name">
+                  <input id="co-name" className={inputClass} value={nw.name} onChange={(e) => setNw({ ...nw, name: e.target.value })} />
+                </Field>
+                <Field label="Company (optional)" htmlFor="co-company">
+                  <input id="co-company" className={inputClass} value={nw.company} onChange={(e) => setNw({ ...nw, company: e.target.value })} />
+                </Field>
+                <Field label="Country" htmlFor="co-country">
+                  <input id="co-country" className={inputClass} value={nw.country} onChange={(e) => setNw({ ...nw, country: e.target.value })} />
+                </Field>
+                <Field label="Email (optional)" htmlFor="co-email">
+                  <input id="co-email" type="email" className={inputClass} value={nw.email} onChange={(e) => setNw({ ...nw, email: e.target.value })} />
+                </Field>
+              </div>
             </div>
           ) : (
-            <CustomerSelect id="co-cust" label="New owner" value={customerId} onChange={setCustomerId} exclude={machine.current_owner?.id} />
+            <Field label="New owner" htmlFor="co-cust" hint="Search every contact: people and companies, by name, company, email, phone or city.">
+              <ContactPicker
+                id="co-cust"
+                aria-label="New owner"
+                value={customerId}
+                onChange={(v) => setCustomerId(v)}
+                exclude={machine.current_owner?.id}
+                // Without "Create contacts", people allowed to add a customer on an order still type one in here.
+                create={
+                  can('contacts.create', 'edit')
+                    ? 'dialog'
+                    : can('orders.new.customer.new', 'edit')
+                      ? (text) => {
+                          setNw({ ...nw, name: text })
+                          setIsNew(true)
+                        }
+                      : false
+                }
+              />
+            </Field>
           )}
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Date" htmlFor="co-date">
@@ -375,12 +358,13 @@ type Person = { email: string; name: string }
 /** The company buys the machine back: it moves to Company stock with status "Bought back". */
 export function BuyBackDialog({ machine, onClose, onDone }: { machine: { id: string; serial: string | null; machine_type: string }; onClose: () => void; onDone: () => void }) {
   const [f, setF] = useState({ date: todayISO(), price: '', currency: 'CAD', exchange_rate: '', condition: '', reason: '', arranged_by: '', incoming_shipment_id: '', location: 'Company stock', notes: '' })
-  const conditions = useOptionList('machine_condition', f.condition).options
+  const { options: conditions, create: createCondition } = useOptionList('machine_condition', f.condition)
   const [shipments, setShipments] = useState<Shipment[]>([])
   const [people, setPeople] = useState<Person[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }))
+  const liveVersion2 = useLiveVersion(['incoming_shipments', 'people_choices'])
   useEffect(() => {
     supabase
       ?.from('incoming_shipments')
@@ -390,7 +374,7 @@ export function BuyBackDialog({ machine, onClose, onDone }: { machine: { id: str
       .limit(100)
       .then(({ data }) => setShipments((data as Shipment[]) ?? []))
     supabase?.rpc('people_choices').then(({ data }) => setPeople(((data as Person[]) ?? []).map((p) => ({ email: p.email, name: p.name }))))
-  }, [])
+  }, [liveVersion2])
 
   async function save() {
     if (!supabase) return
@@ -428,10 +412,10 @@ export function BuyBackDialog({ machine, onClose, onDone }: { machine: { id: str
           <Field label="Price paid" htmlFor="bb-price">
             <div className="flex gap-2">
               <input id="bb-price" inputMode="decimal" className={inputClass} value={f.price} onChange={(e) => set('price', e.target.value)} />
-              <select aria-label="Currency" className={`${inputClass} w-24`} value={f.currency} onChange={(e) => set('currency', e.target.value)}>
+              <SearchSelect aria-label="Currency" className={`${inputClass} w-24`} value={f.currency} onChange={(e) => set('currency', e.target.value)}>
                 <option>CAD</option>
                 <option>USD</option>
-              </select>
+              </SearchSelect>
             </div>
           </Field>
           {f.currency === 'USD' && (
@@ -440,32 +424,32 @@ export function BuyBackDialog({ machine, onClose, onDone }: { machine: { id: str
             </Field>
           )}
           <Field label="Condition on arrival" htmlFor="bb-cond">
-            <select id="bb-cond" className={inputClass} value={f.condition} onChange={(e) => set('condition', e.target.value)}>
+            <SearchSelect id="bb-cond" className={inputClass} value={f.condition} onChange={(e) => set('condition', e.target.value)} onCreate={createCondition}>
               <option value="">Not known yet</option>
               {conditions.map((v) => (
                 <option key={v}>{v}</option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
           <Field label="Who arranged it" htmlFor="bb-who">
-            <select id="bb-who" className={inputClass} value={f.arranged_by} onChange={(e) => set('arranged_by', e.target.value)}>
+            <SearchSelect id="bb-who" className={inputClass} value={f.arranged_by} onChange={(e) => set('arranged_by', e.target.value)}>
               <option value="">Choose…</option>
               {people.map((p) => (
                 <option key={p.email} value={p.email}>
                   {p.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
           <Field label="Freight in (incoming shipment)" htmlFor="bb-ship" hint="Add it first under Freight → Incoming.">
-            <select id="bb-ship" className={inputClass} value={f.incoming_shipment_id} onChange={(e) => set('incoming_shipment_id', e.target.value)}>
+            <SearchSelect id="bb-ship" className={inputClass} value={f.incoming_shipment_id} onChange={(e) => set('incoming_shipment_id', e.target.value)}>
               <option value="">None</option>
               {shipments.map((s) => (
                 <option key={s.id} value={s.id}>
                   {[s.received_on, s.supplier, s.description].filter(Boolean).join(' · ')}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
           <Field label="Where it is now" htmlFor="bb-loc">
             <input id="bb-loc" className={inputClass} value={f.location} onChange={(e) => set('location', e.target.value)} />
@@ -501,7 +485,7 @@ export function StockDialog({
     sale_price: machine.sale_price != null ? String(machine.sale_price) : '',
     sale_currency: machine.sale_currency ?? 'CAD',
   })
-  const conditions = useOptionList('machine_condition', f.condition).options
+  const { options: conditions, create: createCondition } = useOptionList('machine_condition', f.condition)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }))
@@ -524,10 +508,10 @@ export function StockDialog({
       <Can
         permission="refurb.costs"
         fallback={
-          <StockForm f={f} set={set} auto={auto} conditions={conditions} error={error} busy={busy} onClose={onClose} onSave={() => save(false)} withPrice={false} />
+          <StockForm f={f} set={set} auto={auto} conditions={conditions} createCondition={createCondition} error={error} busy={busy} onClose={onClose} onSave={() => save(false)} withPrice={false} />
         }
       >
-        <StockForm f={f} set={set} auto={auto} conditions={conditions} error={error} busy={busy} onClose={onClose} onSave={() => save(true)} withPrice />
+        <StockForm f={f} set={set} auto={auto} conditions={conditions} createCondition={createCondition} error={error} busy={busy} onClose={onClose} onSave={() => save(true)} withPrice />
       </Can>
     </Can>
   )
@@ -539,6 +523,7 @@ function StockForm({
   set,
   auto,
   conditions,
+  createCondition,
   error,
   busy,
   onClose,
@@ -549,6 +534,7 @@ function StockForm({
   set: (k: 'status' | 'location' | 'condition' | 'sale_price' | 'sale_currency', v: string) => void
   auto: boolean
   conditions: string[]
+  createCondition?: (text: string) => Promise<string | undefined>
   error: string | null
   busy: boolean
   onClose: () => void
@@ -573,21 +559,21 @@ function StockForm({
     >
       <div className="grid gap-3 text-sm sm:grid-cols-2">
         <Field label="Status" htmlFor="st-status" hint={auto ? 'Reserved, In refurbishment and Sold change by themselves.' : undefined}>
-          <select id="st-status" className={inputClass} value={f.status} disabled={auto} onChange={(e) => set('status', e.target.value)}>
+          <SearchSelect id="st-status" className={inputClass} value={f.status} disabled={auto} onChange={(e) => set('status', e.target.value)}>
             {(auto ? [f.status] : ['bought_back', 'ready_to_sell']).map((s) => (
               <option key={s} value={s}>
                 {STOCK_LABEL[s as StockStatus]}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         <Field label="Condition" htmlFor="st-cond">
-          <select id="st-cond" className={inputClass} value={f.condition} onChange={(e) => set('condition', e.target.value)}>
+          <SearchSelect id="st-cond" className={inputClass} value={f.condition} onChange={(e) => set('condition', e.target.value)} onCreate={createCondition}>
             <option value="">Not known</option>
             {conditions.map((v) => (
               <option key={v}>{v}</option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         <Field label="Where it is" htmlFor="st-loc">
           <input id="st-loc" className={inputClass} value={f.location} onChange={(e) => set('location', e.target.value)} />
@@ -596,10 +582,10 @@ function StockForm({
           <Field label="Asking / sale price" htmlFor="st-price" hint="Used for profit and margin.">
             <div className="flex gap-2">
               <input id="st-price" inputMode="decimal" className={inputClass} value={f.sale_price} onChange={(e) => set('sale_price', e.target.value)} />
-              <select aria-label="Currency" className={`${inputClass} w-24`} value={f.sale_currency} onChange={(e) => set('sale_currency', e.target.value)}>
+              <SearchSelect aria-label="Currency" className={`${inputClass} w-24`} value={f.sale_currency} onChange={(e) => set('sale_currency', e.target.value)}>
                 <option>CAD</option>
                 <option>USD</option>
-              </select>
+              </SearchSelect>
             </div>
           </Field>
         )}

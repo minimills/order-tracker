@@ -1,32 +1,106 @@
--- 0067 Orders list: which stages each person may see (Admin → Users → Permissions
--- → Orders list → Stages shown).
+-- 0067 Menu groups, type-to-search dropdowns, more formatting in the editor.
 --
--- One permission per stage: orders.list.stage.quote, .confirmed, .in_production,
--- .ready, .ready_to_ship, .shipped, .cancelled. The Orders List page lists, totals,
--- prints and exports only orders in the allowed stages, and offers only those
--- stages in its filters. (The page is a screen control: the Orders board, the
--- Order page and the reports keep their own permissions.)
+-- Sections (run this whole file once in the Supabase SQL Editor):
+--   1. Menu groups each person has open (user_preferences.menu_open, set_my_preferences)
+--   2. Machine Reports can be a start page (it is in the menu)
+--   3. Formatted text: font, size, colour and highlight are allowed; style
+--      attributes with url(), expression() or @import are refused
+--   4. Access lockdown
 --
--- So that nothing changes today, everyone who can open the Orders List gets all
--- seven stages now, and so do the permission presets (Admin → Users → presets)
--- and the department presets that include the Orders List. Take a stage away
--- from a person afterwards to hide it from them.
--- Run this whole file once in the Supabase SQL Editor.
-
-update public.user_permissions
-   set perms = perms || '{"orders.list.stage.quote": "view", "orders.list.stage.confirmed": "view", "orders.list.stage.in_production": "view", "orders.list.stage.ready": "view", "orders.list.stage.ready_to_ship": "view", "orders.list.stage.shipped": "view", "orders.list.stage.cancelled": "view"}'::jsonb
- where perms ? 'orders.list';
-
-update public.permission_templates
-   set perms = perms || '{"orders.list.stage.quote": "view", "orders.list.stage.confirmed": "view", "orders.list.stage.in_production": "view", "orders.list.stage.ready": "view", "orders.list.stage.ready_to_ship": "view", "orders.list.stage.shipped": "view", "orders.list.stage.cancelled": "view"}'::jsonb
- where perms ? 'orders.list';
-
-update public.departments
-   set default_permissions = default_permissions || '{"orders.list.stage.quote": "view", "orders.list.stage.confirmed": "view", "orders.list.stage.in_production": "view", "orders.list.stage.ready": "view", "orders.list.stage.ready_to_ship": "view", "orders.list.stage.shipped": "view", "orders.list.stage.cancelled": "view"}'::jsonb
- where default_permissions ? 'orders.list';
+-- The dropdowns (type to search, "Create …" in some lists) need no database
+-- change: creating a list value uses the existing option_lists rules
+-- (can_admin('dropdowns')), add_freight_agent, add_contact_tag and save_contact.
 
 -- ===========================================================================
--- Access lockdown
+-- 1. Menu groups each person has open
+-- ===========================================================================
+alter table public.user_preferences add column if not exists menu_open text[];
+
+create or replace function public.set_my_preferences(p jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_me text := public.current_user_email();
+  v_menu text[];
+begin
+  if not public.is_allowed_user() then
+    raise exception 'Please sign in again.' using errcode = '42501';
+  end if;
+  if p ? 'theme' or p ? 'glass_base' then
+    perform public.require_perm('settings.theme');
+    if p ? 'theme' and p ->> 'theme' not in ('light', 'dark', 'system', 'glass') then
+      raise exception 'Choose Light, Dark, System or Glass.' using errcode = '22023';
+    end if;
+    if p ? 'glass_base' and p ->> 'glass_base' not in ('light', 'dark', 'system') then
+      raise exception 'Choose Light, Dark or System for the glass colours.' using errcode = '22023';
+    end if;
+  end if;
+  if p ? 'shop_board_view' and p ->> 'shop_board_view' not in ('rows', 'list', 'cards') then
+    raise exception 'Choose Across, List or Cards.' using errcode = '22023';
+  end if;
+  if p ? 'shop_board_sort' and p ->> 'shop_board_sort' not in ('asc', 'desc') then
+    raise exception 'Choose lowest or highest order number first.' using errcode = '22023';
+  end if;
+  if p ? 'desktop_notifications' then
+    perform public.require_perm('settings.notifications', 'view');
+  end if;
+  if p ? 'menu_open' then
+    if jsonb_typeof(p -> 'menu_open') <> 'array' or jsonb_array_length(p -> 'menu_open') > 30 then
+      raise exception 'The open menu groups could not be remembered.' using errcode = '22023';
+    end if;
+    select coalesce(array_agg(distinct g), '{}') into v_menu
+      from jsonb_array_elements_text(p -> 'menu_open') g
+     where g ~ '^[a-z_]{1,30}$';
+  end if;
+  insert into public.user_preferences (user_email) values (v_me) on conflict (user_email) do nothing;
+  update public.user_preferences
+     set theme = case when p ? 'theme' then p ->> 'theme' else theme end,
+         glass_base = case when p ? 'glass_base' then p ->> 'glass_base' else glass_base end,
+         sidebar_collapsed = case when p ? 'sidebar_collapsed' then (p ->> 'sidebar_collapsed')::boolean else sidebar_collapsed end,
+         desktop_notifications = case when p ? 'desktop_notifications' then (p ->> 'desktop_notifications')::boolean else desktop_notifications end,
+         shop_board_view = case when p ? 'shop_board_view' then p ->> 'shop_board_view' else shop_board_view end,
+         shop_board_sort = case when p ? 'shop_board_sort' then p ->> 'shop_board_sort' else shop_board_sort end,
+         menu_open = case when p ? 'menu_open' then v_menu else menu_open end
+   where user_email = v_me;
+end;
+$$;
+
+-- ===========================================================================
+-- 2. Machine Reports can be a start page
+-- ===========================================================================
+alter table public.user_preferences drop constraint if exists user_preferences_start_page_check;
+alter table public.user_preferences add constraint user_preferences_start_page_check check (start_page is null or start_page = any (array[
+  '/dashboard', '/board', '/orders', '/orders/new', '/payments', '/freight', '/reports/department-delays', '/reports/build-times',
+  '/machines', '/boards', '/notices', '/service', '/calendar', '/chat', '/agent', '/settings', '/admin', '/shop-board', '/timesheets',
+  '/my-timesheet', '/time-off', '/automations', '/contacts', '/plan', '/timers', '/reports/custom', '/prototyping', '/subscriptions',
+  '/reports/machines']));
+
+-- ===========================================================================
+-- 3. Formatted text: styles from the editor only
+-- ===========================================================================
+-- The editor now writes <span style="font-family / font-size / color"> and
+-- <mark style="background-color">. The app keeps only those styles
+-- (cleanStyle in src/lib/richText.ts); the database also refuses style
+-- attributes that could load something (url(), expression(), @import).
+create or replace function public.is_safe_rich_text(p_text text)
+returns boolean
+language sql
+immutable
+as $$
+  select p_text is null
+      or p_text !~* '<\s*/?\s*(script|iframe|object|embed|style|link|meta|base|form|svg|math|img|video|audio|source|frame|frameset|applet|template|textarea|button|select)(\s|>|/)'
+     and p_text !~* '\son[a-z]+\s*='
+     and p_text !~* '(javascript|vbscript)\s*:'
+     and p_text !~* 'srcdoc'
+     and p_text !~* 'href\s*=\s*["'']?\s*(?![\s"'']|https?:|mailto:|tel:)'
+     and p_text !~* 'style\s*=\s*["''][^"'']*(url\s*\(|expression\s*\(|@import|behavior\s*:|-moz-binding)';
+$$;
+
+-- ===========================================================================
+-- 4. Access lockdown
 -- ===========================================================================
 -- Full lockdown block (see CLAUDE.md, BOARDS UPGRADE).
 revoke execute on all functions in schema public from public, anon;

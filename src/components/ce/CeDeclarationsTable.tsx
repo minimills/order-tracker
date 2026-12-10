@@ -8,6 +8,7 @@ import { friendlyError } from '../../lib/format'
 import Can from '../Can'
 import SerialNumber from '../SerialNumber'
 import CeEmailDialog from './CeEmailDialog'
+import SearchSelect from '../SearchSelect'
 
 const small = 'rounded border border-slate-300 bg-white px-2 py-1 text-xs hover:bg-slate-50 disabled:opacity-50'
 
@@ -70,10 +71,10 @@ export default function CeDeclarationsTable({
         <span className="text-xs text-slate-500">{chosen.length ? `${chosen.length} selected` : 'Select declarations to act on several at once.'}</span>
         {chosen.length > 0 && (
           <>
-            <select aria-label="Download as" className="rounded border border-slate-300 bg-white px-1.5 py-1 text-xs" value={mode} onChange={(e) => setMode(e.target.value as 'combined' | 'zip')}>
+            <SearchSelect aria-label="Download as" className="rounded border border-slate-300 bg-white px-1.5 py-1 text-xs" value={mode} onChange={(e) => setMode(e.target.value as 'combined' | 'zip')}>
               <option value="combined">One combined PDF</option>
               <option value="zip">ZIP of separate PDFs</option>
-            </select>
+            </SearchSelect>
             <button type="button" className={small} disabled={busy !== null} onClick={() => act(chosen, 'download', mode)}>
               {busy === 'download' ? 'Preparing…' : `Download ${chosen.length}`}
             </button>

@@ -10,6 +10,8 @@ import { supabase } from '../../lib/supabase'
 import { loadBalances, minimumFor, showHours, usePayrollSettings, type Balances, type Employee } from '../../lib/timesheets'
 import { useDepartments } from '../../lib/useDepartments'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type Rate = { id: string; effective_from: string; pay_type: string; hourly_rate: number | null; annual_salary: number | null; reason: string | null; created_by_name: string | null; created_at: string }
 type LeaveChange = { id: string; kind: string; year: number | null; days: number | null; reason: string; created_by_name: string | null; created_at: string }
@@ -52,6 +54,7 @@ export default function EmployeeDialog({ employee, userEmail, userName, onClose,
       .then(({ data }) => setChanges((data as LeaveChange[]) ?? []))
     setBal(await loadBalances(empId, year))
   }, [year])
+  useLiveReload(['employee_balances', 'leave_entitlement_changes', 'pay_rate_history'], () => id && loadExtra(id), { enabled: Boolean(id) })
   useEffect(() => {
     // loadExtra() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -151,13 +154,13 @@ export default function EmployeeDialog({ employee, userEmail, userName, onClose,
           </Field>
           <p className="text-xs text-slate-500">{employee?.user_email ?? userEmail ? `Signs in as ${employee?.user_email ?? userEmail}.` : 'No login (for example former staff in imported sheets).'}</p>
           <Field label="Pay type" htmlFor="emp-pay">
-            <select id="emp-pay" className={inputClass} value={e.pay_type} onChange={(x) => setE({ ...e, pay_type: x.target.value as 'hourly' | 'salaried' })}>
+            <SearchSelect id="emp-pay" className={inputClass} value={e.pay_type} onChange={(x) => setE({ ...e, pay_type: x.target.value as 'hourly' | 'salaried' })}>
               <option value="hourly">Hourly</option>
               <option value="salaried">Salaried</option>
-            </select>
+            </SearchSelect>
           </Field>
           <Field label="Payroll department" htmlFor="emp-dept" hint="For department totals; the managers of this department and of their other departments approve their weeks.">
-            <select id="emp-dept" className={inputClass} value={e.department_id} onChange={(x) => setE({ ...e, department_id: x.target.value })}>
+            <SearchSelect id="emp-dept" className={inputClass} value={e.department_id} onChange={(x) => setE({ ...e, department_id: x.target.value })}>
               <option value="">None</option>
               {departments
                 .filter((d) => !d.archived || d.id === e.department_id)
@@ -166,7 +169,7 @@ export default function EmployeeDialog({ employee, userEmail, userName, onClose,
                     {d.name}
                   </option>
                 ))}
-            </select>
+            </SearchSelect>
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Start date" htmlFor="emp-start" hint="Years of service count from here.">

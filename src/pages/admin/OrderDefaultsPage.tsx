@@ -1,5 +1,5 @@
 // @permission-scope admin.order_defaults
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import AdminPageHeader from '../../components/admin/AdminPageHeader'
 import { buttonClass, Field, inputClass } from '../../components/form'
@@ -9,15 +9,15 @@ import { supabase } from '../../lib/supabase'
 import { CURRENCIES } from '../../lib/types'
 import { loadSetting } from '../../lib/useSchedule'
 import { useOptionList } from '../../lib/useOptionList'
+import SearchSelect from '../../components/SearchSelect'
+import { useLiveForm } from '../../lib/live'
 
 /** What a new order starts with (everything can still be changed on the form). */
 export default function OrderDefaultsPage() {
   const [f, setF] = useState<OrderDefaults>(DEFAULT_ORDER_DEFAULTS)
   const [saving, setSaving] = useState(false)
   const voltage = useOptionList('voltage', f.voltage)
-  useEffect(() => {
-    loadSetting('order_defaults', DEFAULT_ORDER_DEFAULTS).then(setF)
-  }, [])
+  const live = useLiveForm(['app_settings'], f, () => loadSetting('order_defaults', DEFAULT_ORDER_DEFAULTS), setF, 'Order defaults')
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -28,6 +28,7 @@ export default function OrderDefaultsPage() {
     const { error } = await supabase.from('app_settings').upsert({ key: 'order_defaults', value: f })
     setSaving(false)
     if (error) return toast.error(friendlyError(error))
+    live.saved(f)
     toast.success('Order defaults saved.')
   }
 
@@ -43,31 +44,31 @@ export default function OrderDefaultsPage() {
       <form onSubmit={save} className="max-w-3xl space-y-4 rounded-lg border border-slate-200 bg-white p-5" noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Currency when the customer is in Canada" htmlFor="od-cad">
-            <select id="od-cad" className={inputClass} value={f.currency_canada} onChange={(e) => setF({ ...f, currency_canada: e.target.value })}>
+            <SearchSelect id="od-cad" className={inputClass} value={f.currency_canada} onChange={(e) => setF({ ...f, currency_canada: e.target.value })}>
               {CURRENCIES.map((c) => (
                 <option key={c}>{c}</option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
           <Field label="Currency for every other country" htmlFor="od-usd">
-            <select id="od-usd" className={inputClass} value={f.currency_other} onChange={(e) => setF({ ...f, currency_other: e.target.value })}>
+            <SearchSelect id="od-usd" className={inputClass} value={f.currency_other} onChange={(e) => setF({ ...f, currency_other: e.target.value })}>
               {CURRENCIES.map((c) => (
                 <option key={c}>{c}</option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
           <Field label="Voltage" htmlFor="od-volt">
-            <select id="od-volt" className={inputClass} value={f.voltage} onChange={(e) => setF({ ...f, voltage: e.target.value })}>
+            <SearchSelect id="od-volt" className={inputClass} value={f.voltage} onChange={(e) => setF({ ...f, voltage: e.target.value })}>
               {voltage.options.map((o) => (
                 <option key={o}>{o}</option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
           <Field label="“Crate” on each machine" htmlFor="od-crate">
-            <select id="od-crate" className={inputClass} value={f.crate ? 'yes' : 'no'} onChange={(e) => setF({ ...f, crate: e.target.value === 'yes' })}>
+            <SearchSelect id="od-crate" className={inputClass} value={f.crate ? 'yes' : 'no'} onChange={(e) => setF({ ...f, crate: e.target.value === 'yes' })}>
               <option value="yes">Enabled (machines are crated)</option>
               <option value="no">Disabled</option>
-            </select>
+            </SearchSelect>
           </Field>
           <Field label="Down payment due (days after the order is created)" htmlFor="od-down">
             <input id="od-down" type="number" min={0} max={365} className={inputClass} value={f.down_payment_days} onChange={num('down_payment_days')} />

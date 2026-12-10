@@ -7,6 +7,7 @@ import { friendlyError } from '../../lib/format'
 import { KIND_LABEL, STOCK_LABEL, type ItemKind, type StockStatus } from '../../lib/machines'
 import { supabase } from '../../lib/supabase'
 import StockMachinesPicker, { type ExtraMachine } from './StockMachinesPicker'
+import { useLiveReload } from '../../lib/live'
 
 type Row = { link_id: string; role: 'sale' | 'service'; machine_id: string; serial: string | null; model: string; item_kind: ItemKind; stock_status: StockStatus | null; owner: string | null }
 
@@ -22,6 +23,7 @@ export default function OrderExtraMachines({ orderId, customerId, open, onChange
     const { data } = await supabase.rpc('order_extra_machines', { p_order: orderId })
     setRows((data as Row[]) ?? [])
   }, [orderId])
+  useLiveReload(['order_extra_machines'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

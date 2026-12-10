@@ -6,6 +6,7 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { useOptionList } from '../../lib/useOptionList'
 import { buttonClass, inputClass } from '../form'
+import { useLiveReload } from '../../lib/live'
 
 type Row = { id: string; name: string; code: string | null; product_description: string | null; ce_directives: string[]; ce_standards: string | null }
 type Draft = { product: string; directives: string[]; standards: string }
@@ -31,6 +32,10 @@ export default function CeTypesSection() {
     setRows((data as Row[]) ?? [])
     setDrafts(Object.fromEntries(((data as Row[]) ?? []).map((r) => [r.id, toDraft(r)])))
   }, [])
+  useLiveReload(['machine_types'], load, {
+    dirty: rows.some((r) => drafts[r.id] && JSON.stringify(drafts[r.id]) !== JSON.stringify(toDraft(r))),
+    what: 'Machine types',
+  })
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect
     load()

@@ -24,6 +24,8 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import type { Person } from '../../lib/boards'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../../components/SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type Settings = { enabled: boolean; max_rules_per_user: number; max_actions_per_rule: number; runs_per_minute_rule: number; runs_per_minute_user: number; max_chain: number; keep_days: number }
 type Status = { cron: boolean; running: boolean; last_run?: string | null; settings: Settings; owner_removed: number }
@@ -44,6 +46,7 @@ export default function AutomationsAdminPage() {
   const [choices, setChoices] = useState<Choices | null>(null)
   const [status, setStatus] = useState<Status | null>(null)
   const [form, setForm] = useState<Settings | null>(null)
+  const [savedForm, setSavedForm] = useState('')
   const [templates, setTemplates] = useState<Template[]>([])
   const [people, setPeople] = useState<Person[]>([])
   const [q, setQ] = useState('')
@@ -68,12 +71,17 @@ export default function AutomationsAdminPage() {
       if (st.error) throw st.error
       setStatus(st.data as Status)
       setForm((st.data as Status).settings)
+      setSavedForm(JSON.stringify((st.data as Status).settings))
       setTemplates(t)
       setPeople((p.data as Person[]) ?? [])
     } catch (e) {
       toast.error(friendlyError(e as { message?: string }))
     }
   }, [])
+  useLiveReload(['automation_schedule_status', 'automation_templates', 'automations', 'people_choices'], load, {
+    dirty: savedForm !== '' && JSON.stringify(form) !== savedForm,
+    what: 'Automation limits',
+  })
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect
     load()
@@ -179,14 +187,14 @@ export default function AutomationsAdminPage() {
                     </Link>{' '}
                     <span className="text-slate-500">(was {r.owner_name ?? r.removed_owner_email})</span>
                   </span>
-                  <select aria-label={`New owner of ${r.name}`} className={`${narrowInputClass} w-56`} value={reassign[r.id] ?? ''} onChange={(e) => setReassign({ ...reassign, [r.id]: e.target.value })}>
+                  <SearchSelect aria-label={`New owner of ${r.name}`} className={`${narrowInputClass} w-56`} value={reassign[r.id] ?? ''} onChange={(e) => setReassign({ ...reassign, [r.id]: e.target.value })}>
                     <option value="">Give to…</option>
                     {people.map((p) => (
                       <option key={p.email} value={p.email}>
                         {p.name}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                   <button
                     type="button"
                     className={secondaryButtonClass}
@@ -273,7 +281,7 @@ export default function AutomationsAdminPage() {
             ))}
           </ul>
           <div className="flex flex-wrap gap-2">
-            <select aria-label="Automation to save as a template" className={`${narrowInputClass} min-w-64`} value={tplFrom} onChange={(e) => setTplFrom(e.target.value)}>
+            <SearchSelect aria-label="Automation to save as a template" className={`${narrowInputClass} min-w-64`} value={tplFrom} onChange={(e) => setTplFrom(e.target.value)}>
               <option value="">Choose an automation…</option>
               {rows
                 .filter((r) => !r.archived)
@@ -282,7 +290,7 @@ export default function AutomationsAdminPage() {
                     {r.name} ({r.owner_name ?? 'no owner'})
                   </option>
                 ))}
-            </select>
+            </SearchSelect>
             <button
               type="button"
               className={secondaryButtonClass}

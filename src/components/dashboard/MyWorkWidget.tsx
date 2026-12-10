@@ -1,6 +1,7 @@
 // @permission-scope dashboard.widget.my_work
 /* Drawn only inside a widget frame that checked dashboard.widget.my_work (and boards). The timer buttons need boards.card.timing (edit) and edit access to the board; the database checks both again. */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLiveReload } from '../../lib/live'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import Can from '../Can'
@@ -38,8 +39,11 @@ type WorkItem = {
   /** 0050: who does the task and by when. */
   assignee_email: string | null
   due_date: string | null
+  /** 0073: build checklist items that need a sign-off, or have files to compare with, are finished on the card. */
+  needs_signoff?: boolean
+  template_files?: string[]
 }
-const ITEM_COLS = 'id, checklist_id, item_text, sort_order, started_at, finished_at, parent_id, assignee_email, due_date'
+const ITEM_COLS = 'id, checklist_id, item_text, sort_order, started_at, finished_at, parent_id, assignee_email, due_date, needs_signoff, template_files'
 type Work = {
   cards: WorkCard[]
   /** Open tasks per card (production cards: only the current stage's). */
@@ -66,13 +70,16 @@ const LIVE = ['board_cards', 'board_checklist_items', 'board_time_pauses', 'boar
 async function loadWork(email: string, data: DashData): Promise<Work> {
   const db = supabase!
   const empty: Work = { cards: [], items: new Map(), pauses: [], boards: new Map(), stages: new Map(), editable: new Set() }
-  const [a, mine] = await Promise.all([
+  const [a, mine, running] = await Promise.all([
     db.from('board_card_assignees').select('card_id').eq('user_email', email),
     db.from('board_checklist_items').select(ITEM_COLS).eq('assignee_email', email).is('finished_at', null).order('sort_order').limit(300),
+    // 0073: task timers I started that are still open count as my work too, even when nobody assigned them to me.
+    db.from('board_checklist_items').select(ITEM_COLS).eq('started_by', email).not('started_at', 'is', null).is('finished_at', null).order('sort_order').limit(100),
   ])
   if (a.error) throw a.error
   const assigned = new Set(((a.data as { card_id: string }[] | null) ?? []).map((r) => r.card_id))
-  const myItems = (mine.data as WorkItem[] | null) ?? []
+  const myItems = [...((mine.data as WorkItem[] | null) ?? [])]
+  for (const r of (running.data as WorkItem[] | null) ?? []) if (!myItems.some((x) => x.id === r.id)) myItems.push(r)
   const myLists = myItems.length
     ? (((await db.from('board_checklists').select('id, card_id').in('id', [...new Set(myItems.map((i) => i.checklist_id))])).data as { id: string; card_id: string }[] | null) ?? [])
     : []
@@ -145,7 +152,6 @@ export default function MyWorkWidget({ widget, data, print }: { widget: Widget; 
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [, setTick] = useState(0)
-  const timer = useRef<number | undefined>(undefined)
 
   const reload = useCallback(async () => {
     if (!supabase || !me) return
@@ -163,24 +169,16 @@ export default function MyWorkWidget({ widget, data, print }: { widget: Widget; 
     reload()
   }, [reload])
 
-  // Live: any change to cards, tasks, pauses or assignments reloads this widget within a second.
+  // Live: any change to cards, tasks, pauses or assignments reloads this widget within a second (shared connection).
+  useLiveReload(LIVE, reload, { enabled: !print, delay: 700 })
   useEffect(() => {
-    if (!supabase || print) return
-    const bump = () => {
-      window.clearTimeout(timer.current)
-      timer.current = window.setTimeout(reload, 700)
-    }
-    let ch = supabase.channel(`my-work-${widget.id}-${Math.random().toString(36).slice(2)}`)
-    for (const t of LIVE) ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, bump)
-    ch.subscribe()
+    if (print) return
     // Running timers count up on the screen.
     const every = window.setInterval(() => setTick((n) => n + 1), 30000)
     return () => {
-      window.clearTimeout(timer.current)
       window.clearInterval(every)
-      supabase?.removeChannel(ch)
     }
-  }, [reload, widget.id, print])
+  }, [print])
 
   if (failed) return <p className="py-3 text-sm text-slate-500">This could not be loaded. It will try again at the next refresh.</p>
   if (!work) return <p className="py-3 text-sm text-slate-500">Loading…</p>
@@ -245,15 +243,23 @@ export default function MyWorkWidget({ widget, data, print }: { widget: Widget; 
                     {ACTION.pause}
                   </button>
                 ))}
-              {started && (
-                <button
-                  type="button"
-                  className={small}
-                  disabled={disabled}
-                  onClick={() => (it ? setItem(it, { finished_at: now() }, 'Task completed.') : setCard(c, { finished_at: now() }, machine ? 'Stage finished.' : 'Card finished.'))}
-                >
-                  {machine ? 'Finish Stage' : ACTION.finish}
-                </button>
+              {started && it && (it.needs_signoff || (it.template_files?.length && can('boards.task.files', 'edit'))) ? (
+                <Can permission="boards.card.open">
+                  <Link to={`/boards/${c.board_id}?card=${c.id}`} className={small} title="Sign off, or compare the finished part with its reference picture, on the card">
+                    {it.needs_signoff ? 'Sign Off on the Card' : 'Finish on the Card'}
+                  </Link>
+                </Can>
+              ) : (
+                started && (
+                  <button
+                    type="button"
+                    className={small}
+                    disabled={disabled}
+                    onClick={() => (it ? setItem(it, { finished_at: now() }, 'Task completed.') : setCard(c, { finished_at: now() }, machine ? 'Stage finished.' : 'Card finished.'))}
+                  >
+                    {machine ? 'Finish Stage' : ACTION.finish}
+                  </button>
+                )
               )}
             </span>
           </Can>

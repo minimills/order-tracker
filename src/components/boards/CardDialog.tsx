@@ -1,6 +1,6 @@
 // @permission-scope boards.card.open
 import FilesPanel from '../files/FilesPanel'
-import { Fragment, useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useAuth } from '../../lib/auth'
@@ -12,7 +12,6 @@ import {
   dueWords,
   eventText,
   formatDuration,
-  initials,
   LABEL_COLOURS,
   openPause,
   pausesOf,
@@ -49,6 +48,12 @@ import ProductionPanel from './ProductionPanel'
 import ServiceCallPanel from './ServiceCallPanel'
 import { askText, confirmAction } from '../../lib/confirm'
 import Icon from '../Icon'
+import SearchSelect from '../SearchSelect'
+import Avatar from '../Avatar'
+import { useEditGuard, useLiveReload } from '../../lib/live'
+import { useFilesByIds, useRecordFiles, type StoredFile } from '../../lib/files'
+import { isReference, itemPercent } from '../../lib/buildChecklists'
+import { Comparisons, CompareDialog, ItemDetailsLine, ItemOwnFiles, SignOffDialog, TemplateFiles, signOffText, type PhotoCompare } from './BuildChecklistParts'
 
 type Props = { cardId: string; data: BoardData; level: BoardLevel; onClose: () => void; onChanged: () => void; onOpenCard?: (id: string) => void }
 
@@ -115,6 +120,71 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
     setTimes((t.data as TaskTime[]) ?? [])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cardId, card?.title, items.length, can])
+  useLiveReload(['board_card_events', 'board_comments', 'board_task_times'], loadDetails)
+
+  // 0073 build checklists: template files (reference pictures, drawings, 3D),
+  // the items' and lists' own photos, and the saved comparisons.
+  const withFiles = can('boards.task.files')
+  const templateIds = useMemo(
+    () => [...new Set([...items.flatMap((i) => i.template_files ?? []), ...lists.flatMap((l) => l.template_files ?? [])])],
+    [items, lists],
+  )
+  const refStore = useFilesByIds(withFiles ? templateIds : [])
+  const itemFiles = useRecordFiles('board_checklist_item', withFiles && items.length ? items.map((i) => i.id) : null)
+  const listFiles = useRecordFiles('board_checklist', withFiles && lists.length ? lists.map((l) => l.id) : null)
+  const [compares, setCompares] = useState<PhotoCompare[]>([])
+  const itemIdsKey = items.map((i) => i.id).join(',')
+  const listIdsKey = lists.map((l) => l.id).join(',')
+  const loadCompares = useCallback(async () => {
+    if (!supabase || !withFiles) return
+    const [a, b] = await Promise.all([
+      itemIdsKey ? supabase.from('checklist_photo_compares').select('*').in('checklist_item_id', itemIdsKey.split(',')).order('created_at') : Promise.resolve({ data: [] }),
+      listIdsKey ? supabase.from('checklist_photo_compares').select('*').in('checklist_id', listIdsKey.split(',')).order('created_at') : Promise.resolve({ data: [] }),
+    ])
+    setCompares([...((a.data as PhotoCompare[]) ?? []), ...((b.data as PhotoCompare[]) ?? [])])
+  }, [withFiles, itemIdsKey, listIdsKey])
+  useLiveReload(['checklist_photo_compares'], loadCompares)
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect
+    void loadCompares()
+  }, [loadCompares])
+  const [compare, setCompare] = useState<{ target: { kind: 'item'; item: ChecklistItem } | { kind: 'list'; id: string; title: string }; then: 'finish' | 'signoff' | 'save'; refs: StoredFile[] } | null>(null)
+  const [signing, setSigning] = useState<ChecklistItem | null>(null)
+  const [filesOpen, setFilesOpen] = useState<Set<string>>(new Set())
+  const toggleFiles = (id: string) =>
+    setFilesOpen((s) => {
+      const n = new Set(s)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
+  const refsOf = (ids: string[] | undefined) => refStore.files.filter((f) => (ids ?? []).includes(f.id) && isReference(f))
+
+  // Live (the board reloads the card): the title box follows a change by someone else unless it is being edited here.
+  const shownTitle = useRef(card?.title ?? '')
+  useEffect(() => {
+    if (!card) return
+    if (title === shownTitle.current && card.title !== shownTitle.current) setTitle(card.title)
+    shownTitle.current = card.title
+    // Only when the saved title changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card?.title])
+  // Someone else saves this card while its title or description is being edited: a notice, and a choice before saving over it.
+  const guard = useEditGuard({
+    table: 'board_cards',
+    id: cardId,
+    loaded: cardId,
+    dirty: desc !== null || (!!card && title.trim() !== card.title),
+    what: card?.title,
+    reload: async () => {
+      if (!supabase) return
+      const { data: row } = await supabase.from('board_cards').select('title, description').eq('id', cardId).maybeSingle()
+      if (!row) return
+      setTitle(row.title as string)
+      shownTitle.current = row.title as string
+      if (desc !== null) setDesc((row.description as string | null) ?? '')
+    },
+  })
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect
@@ -122,7 +192,8 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
   }, [loadDetails])
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && desc === null && onClose()
+    // Escape inside a window opened from the card (photo, 3D model, sign-off) closes only that window.
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && desc === null && document.querySelectorAll('[aria-modal="true"]').length <= 1 && onClose()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose, desc])
@@ -152,6 +223,32 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
   const updateCard = (patch: Partial<Card>, ok?: string) => run(() => supabase!.from('board_cards').update(patch).eq('id', card.id), ok)
   const updateItem = (item: ChecklistItem, patch: Partial<ChecklistItem>) =>
     run(() => supabase!.from('board_checklist_items').update(patch).eq('id', item.id))
+  /**
+   * 0073: completing an item. Items that need a sign-off ask for the name;
+   * items with "Should look like" pictures show the reference next to the
+   * camera first (both can be skipped with "… Without a Photo").
+   */
+  const completeItem = (it: ChecklistItem) => {
+    const refs = can('boards.task.files', 'edit') ? refsOf(it.template_files) : []
+    if (it.needs_signoff) {
+      if (!can('boards.task.signoff', 'edit')) {
+        toast.error('This check needs a sign-off by someone allowed to sign off. Ask them to sign it off.')
+        return
+      }
+      if (refs.length) setCompare({ target: { kind: 'item', item: it }, then: 'signoff', refs })
+      else setSigning(it)
+      return
+    }
+    if (refs.length) return setCompare({ target: { kind: 'item', item: it }, then: 'finish', refs })
+    void updateItem(it, { finished_at: new Date().toISOString() })
+  }
+  const afterSaved = () => {
+    onChanged()
+    loadDetails()
+    void loadCompares()
+    itemFiles.reload()
+    listFiles.reload()
+  }
 
   const stages = data.stages.filter((s) => !s.archived)
   const inStage = data.cards.filter((c) => c.stage_id === card.stage_id)
@@ -268,7 +365,7 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
             value={title}
             disabled={!mayEdit}
             onChange={(e) => setTitle(e.target.value)}
-            onBlur={() => title.trim() && title.trim() !== card.title && updateCard({ title: title.trim() })}
+            onBlur={async () => title.trim() && title.trim() !== card.title && (await guard.beforeSave()) && updateCard({ title: title.trim() })}
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
           />
         </Can>
@@ -279,7 +376,7 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
             level="edit"
             fallback={<strong>{stages.find((s) => s.id === card.stage_id)?.name}</strong>}
           >
-            <select
+            <SearchSelect
               aria-label="Stage"
               className={`${narrowInputClass} w-auto py-1`}
               value={card.stage_id}
@@ -291,7 +388,7 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
                   {s.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
             <button type="button" className={small} disabled={!mayEdit || busy || pos <= 0} onClick={() => move(card.stage_id, pos - 1)} aria-label="Move up">
               ↑
             </button>
@@ -320,6 +417,16 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
             </Can>
           </div>
         </Can>
+        {compare && (
+          <Can anyOf={['boards.task.files', 'boards.task.signoff']} level="edit">
+            <CompareDialog target={compare.target} references={compare.refs} then={compare.then} onClose={() => setCompare(null)} onSaved={afterSaved} />
+          </Can>
+        )}
+        {signing && (
+          <Can permission="boards.task.signoff" level="edit">
+            <SignOffDialog item={signing} onClose={() => setSigning(null)} onSaved={afterSaved} />
+          </Can>
+        )}
         {moveCopy && (
           <Can anyOf={['boards.card.move', 'boards.card.copy']} level="edit">
             <MoveCopyDialog
@@ -440,7 +547,7 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
                       type="button"
                       className={buttonClass}
                       disabled={busy}
-                      onClick={async () => (await updateCard({ description: desc || null })) && setDesc(null)}
+                      onClick={async () => (await guard.beforeSave()) && (await updateCard({ description: desc || null })) && setDesc(null)}
                     >
                       Save Changes
                     </button>
@@ -471,6 +578,14 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
                         <h4 className="text-sm font-medium">
                           {list.title} <span className="font-normal text-slate-500">· {p.percent}%</span>
                         </h4>
+                        <Can permission="boards.task.files">
+                          <button type="button" className="ml-auto text-xs text-slate-600 underline" aria-expanded={filesOpen.has(list.id)} onClick={() => toggleFiles(list.id)}>
+                            Checklist Files and Photos
+                            {(list.template_files?.length ?? 0) + listFiles.files.filter((f) => f.record_id === list.id).length
+                              ? ` (${(list.template_files?.length ?? 0) + listFiles.files.filter((f) => f.record_id === list.id).length})`
+                              : ''}
+                          </button>
+                        </Can>
                         <Can permission="boards.card.checklists" level="edit">
                           {mayEdit && (
                             <button
@@ -483,6 +598,32 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
                           )}
                         </Can>
                       </div>
+                      {list.template_notes && <p className="mt-0.5 text-xs whitespace-pre-line text-slate-600">{list.template_notes}</p>}
+                      {filesOpen.has(list.id) && (
+                        <Can permission="boards.task.files">
+                          <div className="mt-1 space-y-2 rounded-md bg-slate-50 p-2">
+                            <TemplateFiles ids={list.template_files ?? []} store={refStore} title="From the build checklist (whole list)" />
+                            <Comparisons list={compares.filter((c) => c.checklist_id === list.id)} refStore={refStore} ownStore={listFiles} />
+                            <Can permission="boards.task.files" level="edit">
+                              {mayEdit && refsOf(list.template_files).length > 0 && (
+                                <button type="button" className={small} onClick={() => setCompare({ target: { kind: 'list', id: list.id, title: list.title }, then: 'save', refs: refsOf(list.template_files) })}>
+                                  Compare With the Reference
+                                </button>
+                              )}
+                            </Can>
+                            <FilesPanel
+                              recordType="board_checklist"
+                              recordId={list.id}
+                              permission="boards.task.files"
+                              store={listFiles}
+                              filter={(f) => f.record_id === list.id}
+                              compact
+                              canAdd={mayEdit}
+                              lockedNote="This board is closed or you cannot change its cards."
+                            />
+                          </div>
+                        </Can>
+                      )}
                       <ul className="mt-1 divide-y divide-slate-100">
                         {its
                           .filter((it) => !it.parent_id || !its.some((p) => p.id === it.parent_id))
@@ -506,7 +647,7 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
                                   className="h-4 w-4"
                                   checked={Boolean(it.finished_at)}
                                   disabled={!mayEdit || busy}
-                                  onChange={(e) => updateItem(it, { finished_at: e.target.checked ? new Date().toISOString() : null })}
+                                  onChange={(e) => (e.target.checked ? completeItem(it) : updateItem(it, { finished_at: null }))}
                                 />
                               </Can>
                               {editItem?.id === it.id ? (
@@ -519,14 +660,14 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
                                       onChange={(e) => setEditItem({ ...editItem, text: e.target.value })}
                                     />
                                     <Can permission="boards.task.assign" level="edit">
-                                      <select aria-label="Who does it" className={`${narrowInputClass} py-1`} value={editItem.assignee} onChange={(e) => setEditItem({ ...editItem, assignee: e.target.value })}>
+                                      <SearchSelect aria-label="Who does it" className={`${narrowInputClass} py-1`} value={editItem.assignee} onChange={(e) => setEditItem({ ...editItem, assignee: e.target.value })}>
                                         <option value="">Nobody yet</option>
                                         {data.people.map((p) => (
                                           <option key={p.email} value={p.email}>
                                             {p.name}
                                           </option>
                                         ))}
-                                      </select>
+                                      </SearchSelect>
                                     </Can>
                                     <Can permission="boards.task.due" level="edit">
                                       <input type="date" aria-label="Task due date" className={`${narrowInputClass} py-1`} value={editItem.due} onChange={(e) => setEditItem({ ...editItem, due: e.target.value })} />
@@ -553,6 +694,10 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
                               ) : (
                                 <span className={`min-w-0 flex-1 ${it.finished_at ? 'text-slate-500 line-through' : ''}`}>
                                   {it.item_text}
+                                  {kids.length > 0 && <span className="ml-1 text-xs text-slate-500 no-underline">· {itemPercent(it, kids)}%</span>}
+                                  {it.needs_signoff && !it.finished_at && (
+                                    <span className="ml-1.5 rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-800 ring-1 ring-amber-200">Needs sign-off</span>
+                                  )}
                                   <Can permission="boards.task.assign">
                                     {it.assignee_email && (
                                       <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700 no-underline" title={it.assigned_auto ? 'Assigned automatically (Admin → Production Assignments)' : undefined}>
@@ -567,6 +712,8 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
                                       </span>
                                     )}
                                   </Can>
+                                  <ItemDetailsLine item={it} />
+                                  {it.signoff_at && <span className="block text-xs text-green-800 no-underline">{signOffText(it)}</span>}
                                 </span>
                               )}
                               <Can permission="boards.card.timing">
@@ -592,8 +739,8 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
                                           Pause
                                         </button>
                                       )}
-                                      <button type="button" className={small} disabled={busy} onClick={() => updateItem(it, { finished_at: new Date().toISOString() })}>
-                                        Finish
+                                      <button type="button" className={small} disabled={busy} onClick={() => completeItem(it)}>
+                                        {it.needs_signoff ? 'Sign Off' : 'Finish'}
                                       </button>
                                     </>
                                   )}
@@ -625,9 +772,35 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
                                   </button>
                                 )}
                               </Can>
+                              <Can permission="boards.task.files">
+                                {(() => {
+                                  const n = (it.template_files?.length ?? 0) + itemFiles.files.filter((f) => f.record_id === it.id).length
+                                  return (
+                                    <button type="button" className="text-xs text-slate-600 underline" aria-expanded={filesOpen.has(it.id)} onClick={() => toggleFiles(it.id)}>
+                                      Files and Photos{n ? ` (${n})` : ''}
+                                    </button>
+                                  )
+                                })()}
+                              </Can>
                               <Can permission="boards.card.timing">
                                 <div className="w-full pl-6 empty:hidden">{pauseList(itemPauses)}</div>
                               </Can>
+                              {filesOpen.has(it.id) && (
+                                <Can permission="boards.task.files">
+                                  <div className="w-full space-y-2 rounded-md bg-slate-50 p-2 pl-6">
+                                    <TemplateFiles ids={it.template_files ?? []} store={refStore} title="From the build checklist" />
+                                    <Comparisons list={compares.filter((c) => c.checklist_item_id === it.id)} refStore={refStore} ownStore={itemFiles} />
+                                    <Can permission="boards.task.files" level="edit">
+                                      {mayEdit && refsOf(it.template_files).length > 0 && (
+                                        <button type="button" className={small} onClick={() => setCompare({ target: { kind: 'item', item: it }, then: 'save', refs: refsOf(it.template_files) })}>
+                                          Compare With the Reference
+                                        </button>
+                                      )}
+                                    </Can>
+                                    <ItemOwnFiles itemId={it.id} store={itemFiles} canAdd={mayEdit} />
+                                  </div>
+                                </Can>
+                              )}
                             </li>
                             {lastOfGroup && subFor === parent.id && (
                               <Can permission="boards.card.checklists" level="edit">
@@ -719,7 +892,10 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
                 {comments.map((c) => (
                   <li key={c.id} className="rounded-md bg-slate-50 p-2 text-sm">
                     <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-slate-500">
-                      <span className="font-medium text-slate-700">{c.author_name}</span>
+                      <span className="flex items-center gap-1.5 font-medium text-slate-700">
+                        <Avatar email={c.author_email} name={c.author_name} size="xs" />
+                        {c.author_name}
+                      </span>
                       <span>
                         {activityTime.format(new Date(c.created_at))}
                         {c.edited_at && ' (edited)'}
@@ -808,7 +984,7 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
               <ul className="space-y-1">
                 {cardPeople.map((email) => (
                   <li key={email} className="flex items-center gap-2 text-sm">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-700 text-[0.625rem] font-semibold text-white">{initials(nameOf(email))}</span>
+                    <Avatar email={email} name={nameOf(email)} size="sm" />
                     <span className="flex-1 truncate">{nameOf(email)}</span>
                     <Can permission="boards.card.assignees" level="edit">
                       {mayEdit && (
@@ -828,7 +1004,7 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
               </ul>
               <Can permission="boards.card.assignees" level="edit">
                 {mayEdit && (
-                  <select
+                  <SearchSelect
                     aria-label="Put someone on the card"
                     className={`${inputClass} mt-2 py-1`}
                     value=""
@@ -844,7 +1020,7 @@ export default function CardDialog({ cardId, data, level, onClose, onChanged, on
                           {p.email === me ? ' (me)' : ''}
                         </option>
                       ))}
-                  </select>
+                  </SearchSelect>
                 )}
               </Can>
             </Block>

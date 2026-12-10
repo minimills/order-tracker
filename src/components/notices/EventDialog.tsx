@@ -10,8 +10,11 @@ import { isEmptyRichText } from '../../lib/richText'
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
 import Can from '../Can'
+import FilesPanel from '../files/FilesPanel'
 import RichTextEditor from '../RichTextEditor'
 import { buttonClass, Field, inputClass, Modal, narrowInputClass, secondaryButtonClass } from '../form'
+import SearchSelect from '../SearchSelect'
+import { useEditGuard, useLiveVersion } from '../../lib/live'
 
 type Target = Pick<Audience, 'target_type' | 'target'>
 const halifaxParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -45,9 +48,10 @@ export default function EventDialog({ event, audience, onClose, onSaved }: { eve
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const liveVersion = useLiveVersion(['event_people_choices'])
   useEffect(() => {
     supabase?.rpc('event_people_choices').then(({ data }) => setPeople((data as typeof people) ?? []))
-  }, [])
+  }, [liveVersion])
 
   const nameOf = (t: Target) => (t.target_type === 'user' ? (people.find((p) => p.email === t.target)?.name ?? t.target) : choices.nameOf(t))
   const has = (t: Target) => targets.some((x) => x.target_type === t.target_type && x.target === t.target)
@@ -58,10 +62,15 @@ export default function EventDialog({ event, audience, onClose, onSaved }: { eve
         ? choices.groups.map((g) => ({ id: g.id, name: g.name }))
         : choices.departments.map((d) => ({ id: d.id, name: d.name }))
 
+  // Someone else saves this while the window is open: a notice, and a choice before saving over it
+  // ("Use Their Version" closes the window; the page behind it already shows their version).
+  const guard = useEditGuard({ table: 'company_events', id: event?.id, loaded: event?.id, dirty: true, what: event?.title, reload: onClose })
+
   async function save() {
     if (!supabase) return
     if (!title.trim()) return setError('Enter a title.')
     if (!date) return setError('Choose the date.')
+    if (!(await guard.beforeSave())) return
     if (allDay && endDate && endDate < date) return setError('The last day must be on or after the first day.')
     if (!allDay && !startTime) return setError('Enter the start time.')
     if (!allDay && endTime && endTime <= startTime) return setError('The end time must be after the start time.')
@@ -191,19 +200,19 @@ export default function EventDialog({ event, audience, onClose, onSaved }: { eve
             {!everyone && (
               <div className="rounded-md border border-slate-200 p-3">
                 <div className="flex flex-wrap gap-2">
-                  <select aria-label="Type" className={`${narrowInputClass} w-36`} value={pick.type} onChange={(e) => setPick({ type: e.target.value as Target['target_type'], target: '' })}>
+                  <SearchSelect aria-label="Type" className={`${narrowInputClass} w-36`} value={pick.type} onChange={(e) => setPick({ type: e.target.value as Target['target_type'], target: '' })}>
                     <option value="user">A person</option>
                     <option value="group">A group</option>
                     <option value="department">A department</option>
-                  </select>
-                  <select aria-label="Which" className={`${narrowInputClass} min-w-40 flex-1`} value={pick.target} onChange={(e) => setPick({ ...pick, target: e.target.value })}>
+                  </SearchSelect>
+                  <SearchSelect aria-label="Which" className={`${narrowInputClass} min-w-40 flex-1`} value={pick.target} onChange={(e) => setPick({ ...pick, target: e.target.value })}>
                     <option value="">Select…</option>
                     {pickList.map((x) => (
                       <option key={x.id} value={x.id}>
                         {x.name}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                   <button
                     type="button"
                     className={secondaryButtonClass}
@@ -267,6 +276,14 @@ export default function EventDialog({ event, audience, onClose, onSaved }: { eve
           {allDay && <p className="mt-1 text-xs text-slate-500">All-day events are counted from 8:00 a.m. on the first day.</p>}
         </fieldset>
 
+
+        <Can permission="notices.attachments">
+          {event ? (
+            <FilesPanel recordType="company_event" recordId={event.id} permission="notices.attachments" title="Attachments" emptyText="No attachments yet. Only the people this is for can open them." />
+          ) : (
+            <p className="text-xs text-slate-500">Attachments can be added once the event is saved.</p>
+          )}
+        </Can>
         {error && <p className="text-sm font-medium text-red-600">{error}</p>}
       </div>
     </Modal>

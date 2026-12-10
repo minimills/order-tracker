@@ -20,6 +20,8 @@ import { usePermissions } from '../lib/permissions'
 import { CALENDAR_KINDS, type CalendarKind, type CalendarRow } from '../lib/service'
 import { supabase } from '../lib/supabase'
 import PrintButton from '../components/print/PrintButton'
+import SearchSelect from '../components/SearchSelect'
+import { isLiveReload, useLiveReload } from '../lib/live'
 
 type View = 'day' | 'week' | 'month'
 type Drag = {
@@ -106,6 +108,7 @@ export default function CalendarPage() {
     const { data } = await supabase.from('calendar_imports').select('status, last_error, last_synced_at').eq('user_email', me).maybeSingle()
     setImportStatus((data as ImportStatus | null) ?? null)
   }, [me, mayImport])
+  useLiveReload(['calendar_imports'], loadImport)
   useEffect(() => {
     // loadImport() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -135,7 +138,7 @@ export default function CalendarPage() {
 
   const load = useCallback(async () => {
     if (!supabase || (!tech && !seesAll && !me)) return
-    setLoading(true)
+    if (!isLiveReload()) setLoading(true)
     // The mini month needs the whole month around the date too.
     const a = iso(from < startOfWeek(startOfMonth(anchor), { weekStartsOn: 1 }) ? from : startOfWeek(startOfMonth(anchor), { weekStartsOn: 1 }))
     const b = iso(to > endOfWeek(endOfMonth(anchor), { weekStartsOn: 1 }) ? to : endOfWeek(endOfMonth(anchor), { weekStartsOn: 1 }))
@@ -144,6 +147,7 @@ export default function CalendarPage() {
     if (error) return toast.error(friendlyError(error))
     setRows((data as CalendarRow[] | null) ?? [])
   }, [from, to, anchor, tech, seesAll, me])
+  useLiveReload(['calendar_entries'], load)
 
   useEffect(() => {
     // load() only sets state after the database answers.
@@ -561,14 +565,14 @@ export default function CalendarPage() {
             </div>
           </Can>
           <Can permission="service.calendar.all" fallback={<span className="text-sm text-slate-600">Your calendar</span>}>
-            <select aria-label="Whose calendar" className={`${narrowInputClass} w-full sm:w-56`} value={tech} onChange={(e) => set({ tech: e.target.value })}>
+            <SearchSelect aria-label="Whose calendar" className={`${narrowInputClass} w-full sm:w-56`} value={tech} onChange={(e) => set({ tech: e.target.value })}>
               <option value="">Everyone</option>
               {people.map((pp) => (
                 <option key={pp.email} value={pp.email}>
                   {pp.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Can>
         </div>
 

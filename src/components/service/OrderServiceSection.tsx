@@ -9,6 +9,8 @@ import { usePermissions } from '../../lib/permissions'
 import { serviceDates, type ServiceInfo } from '../../lib/service'
 import { supabase } from '../../lib/supabase'
 import TrainingDoneButton from './TrainingDoneButton'
+import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 const FIELD_KEYS = ['order.field.training_needed', 'order.field.training_days', 'order.field.travel_days', 'order.field.technician', 'order.field.service_dates']
 
@@ -35,6 +37,7 @@ export default function OrderServiceSection({ orderId }: { orderId: string }) {
     const { data } = await supabase.from('order_service_info').select('*').eq('order_id', orderId).maybeSingle()
     setInfo((data as ServiceInfo | null) ?? null)
   }, [orderId])
+  useLiveReload(['order_service_info'], load)
 
   useEffect(() => {
     // load() only sets state after the database answers.
@@ -179,7 +182,7 @@ function ServiceFieldsDialog({ info, onClose, onSaved }: { info: ServiceInfo; on
         </Can>
         <Can permission="order.field.technician" level="edit">
           <Field label="Technician" htmlFor="sv-tech" className="sm:col-span-2">
-            <select id="sv-tech" className={inputClass} value={f.technician_email} onChange={(e) => setF({ ...f, technician_email: e.target.value })}>
+            <SearchSelect id="sv-tech" className={inputClass} value={f.technician_email} onChange={(e) => setF({ ...f, technician_email: e.target.value })}>
               <option value="">Not assigned</option>
               {f.technician_email && !people.some((p) => p.email === f.technician_email) && <option value={f.technician_email}>{info.technician_name ?? f.technician_email}</option>}
               {people.map((p) => (
@@ -187,7 +190,7 @@ function ServiceFieldsDialog({ info, onClose, onSaved }: { info: ServiceInfo; on
                   {p.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
         </Can>
         <Can permission="order.field.service_dates" level="edit">

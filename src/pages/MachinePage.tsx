@@ -20,6 +20,8 @@ import CeRegister from '../components/ce/CeRegister'
 import PrintButton from '../components/print/PrintButton'
 import { AddMachineDialog, BuyBackDialog, ChangeOwnerDialog, StartRefurbDialog, StockDialog } from '../components/machines/MachineDialogs'
 import ImportMachinesDialog from '../components/machines/ImportMachinesDialog'
+import SearchSelect from '../components/SearchSelect'
+import { liveNewClass, useLiveReload } from '../lib/live'
 
 type Owner = {
   customer_id: string | null
@@ -141,6 +143,7 @@ export default function MachinePage() {
     if (e) return setError(friendlyError(e))
     setM(data as Details)
   }, [id])
+  useLiveReload(['machine_details'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -303,34 +306,34 @@ export default function MachinePage() {
               <div className="flex flex-wrap items-end gap-2 text-sm">
                 <label className="flex flex-col">
                   <span className="text-xs text-slate-600">Status</span>
-                  <select className={narrowInputClass} value={fStatus} onChange={(e) => setParam('status', e.target.value)}>
+                  <SearchSelect className={narrowInputClass} value={fStatus} onChange={(e) => setParam('status', e.target.value)}>
                     <option value="">In stock (all but sold)</option>
                     {(Object.keys(STOCK_LABEL) as StockStatus[]).map((s) => (
                       <option key={s} value={s}>
                         {STOCK_LABEL[s]}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </label>
                 <label className="flex flex-col">
                   <span className="text-xs text-slate-600">Condition</span>
-                  <select className={narrowInputClass} value={fCond} onChange={(e) => setParam('cond', e.target.value)}>
+                  <SearchSelect className={narrowInputClass} value={fCond} onChange={(e) => setParam('cond', e.target.value)}>
                     <option value="">Any</option>
                     {conditions.map((c) => (
                       <option key={c}>{c}</option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </label>
                 <label className="flex flex-col">
                   <span className="text-xs text-slate-600">Machine type</span>
-                  <select className={narrowInputClass} value={fType} onChange={(e) => setParam('type', e.target.value)}>
+                  <SearchSelect className={narrowInputClass} value={fType} onChange={(e) => setParam('type', e.target.value)}>
                     <option value="">Any</option>
                     {types.map(([tid, name]) => (
                       <option key={tid} value={tid}>
                         {name}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </label>
                 <label className="flex flex-col">
                   <span className="text-xs text-slate-600">Location</span>
@@ -361,7 +364,7 @@ export default function MachinePage() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {shown.map((r) => (
-                      <tr key={r.machine_id} className="cursor-pointer hover:bg-slate-50" onClick={() => navigate(`/machines/${r.machine_id}`)}>
+                      <tr key={r.machine_id} className={`cursor-pointer hover:bg-slate-50 ${liveNewClass('order_machines', r.machine_id)}`} onClick={() => navigate(`/machines/${r.machine_id}`)}>
                         <td className="px-3 py-2 whitespace-nowrap">
                           {r.serial ? <SerialNumber serial={r.serial} className="font-semibold" /> : <span className="text-slate-500">No serial yet</span>}
                           {r.old_serials && <div className="text-xs text-slate-500">was {r.old_serials}</div>}

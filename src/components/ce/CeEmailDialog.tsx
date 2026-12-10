@@ -8,7 +8,10 @@ import { callFunction } from '../../lib/edgeFunction'
 import { Field, Modal, buttonClass, inputClass, secondaryButtonClass } from '../form'
 import RichTextEditor from '../RichTextEditor'
 import SenderLine from '../email/SenderLine'
+import AttachFiles from '../email/AttachFiles'
+import { prepareEmailAttachments, type EmailAttachment } from '../../lib/emailAttachments'
 import { useSender } from '../../lib/emailSignatures'
+import { customerSendProblem } from '../../lib/sender'
 
 type Preview = { to: string[]; cc: string[]; subject: string; message: string; warnings: string[] }
 const split = (s: string) => s.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean)
@@ -25,6 +28,7 @@ export default function CeEmailDialog({ declarations, onClose, onSent }: { decla
   const [warnings, setWarnings] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [attached, setAttached] = useState<EmailAttachment[]>([])
   // Emails to customers only from a company address (0064).
   const sender = useSender()
 
@@ -46,10 +50,13 @@ export default function CeEmailDialog({ declarations, onClose, onSent }: { decla
   async function send() {
     if (!split(to).length) return toast.error('Enter at least one email address in To.')
     if (!subject.trim()) return toast.error('Enter a subject.')
+    const extra = await prepareEmailAttachments(attached, (m) => toast.error(m))
+    if (extra === null) return
     setBusy(true)
     try {
       const files = await declarationPdfs(declarations, company.logo, combined)
       const r = await callFunction('send-email', {
+        extra_files: extra,
         action: 'ce_send',
         declaration_ids: declarations.map((d) => d.id),
         to: split(to),
@@ -78,7 +85,7 @@ export default function CeEmailDialog({ declarations, onClose, onSent }: { decla
           <button type="button" className={secondaryButtonClass} onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button type="button" className={buttonClass} onClick={send} disabled={busy || loading || sender?.allowed === false}>
+          <button type="button" className={buttonClass} onClick={send} disabled={busy || loading || customerSendProblem(sender) !== null}>
             {busy ? 'Sending…' : 'Send Email'}
           </button>
         </>
@@ -106,6 +113,7 @@ export default function CeEmailDialog({ declarations, onClose, onSent }: { decla
         <Field label="Message">
           {loading ? <p className="text-slate-500">Loading…</p> : <RichTextEditor label="Message" minHeight="8rem" value={message} onChange={setMessage} />}
         </Field>
+        <AttachFiles value={attached} onChange={setAttached} orderId={declarations[0]?.order_id ?? null} />
         <SenderLine />
         {declarations.length > 1 && (
           <fieldset className="space-y-1">

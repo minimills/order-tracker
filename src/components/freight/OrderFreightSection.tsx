@@ -8,6 +8,7 @@ import { usePermissions } from '../../lib/permissions'
 import { supabase } from '../../lib/supabase'
 import Can from '../Can'
 import { Section, secondaryButtonClass } from '../form'
+import { useLiveVersion } from '../../lib/live'
 
 type Row = Pick<Breakdown, 'id' | 'ship_date' | 'agent_name' | 'freight_type' | 'currency' | 'breakdown_total' | 'price_difference' | 'archived'>
 
@@ -17,6 +18,7 @@ export default function OrderFreightSection({ orderId }: { orderId: string }) {
   const see = can('freight.breakdowns')
   const [rows, setRows] = useState<Row[]>([])
 
+  const liveVersion = useLiveVersion(['freight_breakdowns'])
   useEffect(() => {
     if (!supabase || !see) return
     supabase
@@ -26,7 +28,7 @@ export default function OrderFreightSection({ orderId }: { orderId: string }) {
       .eq('archived', false)
       .order('created_at')
       .then(({ data }) => setRows((data as Row[] | null) ?? []))
-  }, [orderId, see])
+  }, [orderId, see, liveVersion])
 
   return (
     <Section

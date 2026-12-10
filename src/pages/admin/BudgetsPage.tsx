@@ -10,6 +10,8 @@ import { formatMoney, friendlyError } from '../../lib/format'
 import { parseMoney } from '../../lib/money'
 import { supabase } from '../../lib/supabase'
 import { ACTION, confirmText } from '../../lib/wording'
+import SearchSelect from '../../components/SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 const card = 'space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-sm'
 type Category = { key: string; label: string }
@@ -63,6 +65,13 @@ export default function BudgetsPage() {
     })))
     setSubs((s.data as Subscription[] | null) ?? [])
   }, [year])
+  // Typed amounts are never replaced: while any differ from the saved ones, changes by others wait (with a notice).
+  const budgetsDirty = categories.some((x) => {
+    const r = budgets.find((y) => y.category === x.key)
+    const d = drafts[x.key]
+    return !!d && (d.amount !== (r ? String(r.amount_cad) : '') || d.notes !== (r?.notes ?? ''))
+  })
+  useLiveReload(['budget_categories', 'budgets', 'subscriptions'], load, { dirty: budgetsDirty, what: 'Budgets' })
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -129,13 +138,13 @@ export default function BudgetsPage() {
             <button type="button" className={secondaryButtonClass} aria-label="Previous year" onClick={() => setYear(year - 1)}>
               ←
             </button>
-            <select aria-label="Year" className={`${narrowInputClass} w-28`} value={year} onChange={(e) => setYear(Number(e.target.value))}>
+            <SearchSelect aria-label="Year" className={`${narrowInputClass} w-28`} value={year} onChange={(e) => setYear(Number(e.target.value))}>
               {Array.from({ length: 8 }, (_, i) => thisYear - 4 + i).map((y) => (
                 <option key={y} value={y}>
                   {y}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
             <button type="button" className={secondaryButtonClass} aria-label="Next year" onClick={() => setYear(year + 1)}>
               →
             </button>
@@ -270,19 +279,19 @@ export default function BudgetsPage() {
               <input id="sub-amount" inputMode="decimal" className={inputClass} value={editing.amount} onChange={(e) => setEditing({ ...editing, amount: e.target.value })} />
             </Field>
             <Field label="Currency" htmlFor="sub-currency">
-              <select id="sub-currency" className={inputClass} value={editing.currency} onChange={(e) => setEditing({ ...editing, currency: e.target.value })}>
+              <SearchSelect id="sub-currency" className={inputClass} value={editing.currency} onChange={(e) => setEditing({ ...editing, currency: e.target.value })}>
                 <option value="CAD">CAD</option>
                 <option value="USD">USD</option>
-              </select>
+              </SearchSelect>
             </Field>
             <Field label="How often" htmlFor="sub-period">
-              <select id="sub-period" className={inputClass} value={editing.period} onChange={(e) => setEditing({ ...editing, period: e.target.value })}>
+              <SearchSelect id="sub-period" className={inputClass} value={editing.period} onChange={(e) => setEditing({ ...editing, period: e.target.value })}>
                 {PERIODS.map((p) => (
                   <option key={p.key} value={p.key}>
                     {p.label}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </Field>
             <Field label="Started" htmlFor="sub-start">
               <input id="sub-start" type="date" className={inputClass} value={editing.start_date} onChange={(e) => setEditing({ ...editing, start_date: e.target.value })} />

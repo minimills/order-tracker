@@ -16,6 +16,8 @@ import type { DraftMachine, DraftOrder, Grid } from '../../lib/sheetImport/types
 import { checkImport, type ExistingOrder, type ImportContext, type ImportType } from '../../lib/sheetImport/validate'
 import { downloadWorkbook, readWorkbook } from '../../lib/sheetImport/xlsx'
 import { supabase } from '../../lib/supabase'
+import SearchSelect from '../../components/SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type Filter = 'all' | 'attention' | 'errors'
 type Summary = Record<string, number | Record<string, number>>
@@ -65,6 +67,7 @@ export default function ImportPage() {
     }
     setOptions(lists)
   }, [])
+  useLiveReload(['machine_types', 'option_lists'], loadTypes)
   useEffect(() => {
     // loadTypes() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -313,7 +316,7 @@ export default function ImportPage() {
             <div className="flex flex-wrap items-center gap-3 text-sm">
               <span className="font-semibold">{fileName}</span>
               {grids.length > 1 && (
-                <select
+                <SearchSelect
                   aria-label="Sheet"
                   className="rounded border border-slate-300 px-2 py-1 text-sm"
                   value={sheet}
@@ -322,7 +325,7 @@ export default function ImportPage() {
                   {grids.map((g) => (
                     <option key={g.name}>{g.name}</option>
                   ))}
-                </select>
+                </SearchSelect>
               )}
               <span className="text-slate-600">
                 {check.orders.length} orders found ({plan.counts.newOrders} new, {plan.counts.updatedOrders} update)

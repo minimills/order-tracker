@@ -5,13 +5,14 @@ import { toast } from 'sonner'
 import Can from '../Can'
 import SignatureFields from '../email/SignatureFields'
 import SignatureView from '../email/SignatureView'
-import { buttonClass, Field, inputClass, secondaryButtonClass } from '../form'
+import { buttonClass, secondaryButtonClass } from '../form'
 import { callFunction } from '../../lib/edgeFunction'
 import { SOURCE_TEXT, untilText, type MySignature, type SignatureLook } from '../../lib/emailSignatures'
 import { friendlyError } from '../../lib/format'
 import { forgetSender } from '../../lib/sender'
 import { supabase } from '../../lib/supabase'
 import { ACTION, MESSAGE } from '../../lib/wording'
+import { useLiveReload } from '../../lib/live'
 
 /**
  * Settings → Email Signature: the signature added after every email the
@@ -24,19 +25,29 @@ export default function EmailSignature() {
   const [use, setUse] = useState<string>('own')
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
+  // The result of Send Me a Sample Email, shown next to the button (a toast alone was easy to miss).
+  const [sampleState, setSampleState] = useState<{ sending: boolean; ok?: boolean; text?: string }>({ sending: false })
 
+  const [ownSaved, setOwnSaved] = useState('')
   const load = useCallback(async () => {
     if (!supabase) return
     const { data: d, error } = await supabase.rpc('my_email_signature')
     if (error) return toast.error(friendlyError(error))
     const s = d as MySignature
     setData(s)
-    setOwn({
+    const mine = {
       html: s.own.body ?? '', logo: s.own.logo, logo_position: s.own.logo_position ?? 'below', logo_height: s.own.logo_height ?? 48,
       job_title: s.own.job_title ?? '', phone: s.own.phone ?? '',
-    })
+    } as typeof own
+    setOwn(mine)
+    setOwnSaved(JSON.stringify(mine))
     setUse(s.current.source === 'given' || s.current.source === 'chosen' ? (s.current.template_id ?? 'own') : (s.own.use_template ?? 'own'))
   }, [])
+  // A signature being written is never replaced by a change made elsewhere (a notice instead).
+  useLiveReload(['my_email_signature', 'email_signature_templates', 'email_signature_template_targets'], load, {
+    dirty: ownSaved !== '' && JSON.stringify(own) !== ownSaved,
+    what: 'Email signature',
+  })
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -58,11 +69,12 @@ export default function EmailSignature() {
   }
 
   async function sample() {
-    setBusy(true)
+    setSampleState({ sending: true })
     const r = await callFunction('send-email', { action: 'signature_test' })
-    setBusy(false)
-    if (r.ok) toast.success(r.message || 'Sample email sent to your own address.')
-    else toast.error(r.message)
+    const text = r.ok ? r.message || 'Sample email sent to your own address. Check your inbox.' : r.message || 'The sample email could not be sent. Try again in a moment.'
+    setSampleState({ sending: false, ok: r.ok, text })
+    if (r.ok) toast.success(text)
+    else toast.error(text)
   }
 
   if (!data) return <p className="text-slate-500">{MESSAGE.loading}</p>
@@ -115,14 +127,9 @@ export default function EmailSignature() {
               ))}
             </fieldset>
           )}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Job title" htmlFor="sig-title" hint="Used for {job_title} in templates.">
-              <input id="sig-title" className={inputClass} maxLength={120} value={own.job_title} onChange={(e) => setOwn({ ...own, job_title: e.target.value })} />
-            </Field>
-            <Field label="Phone" htmlFor="sig-phone" hint="Used for {phone} in templates.">
-              <input id="sig-phone" className={inputClass} maxLength={60} value={own.phone} onChange={(e) => setOwn({ ...own, phone: e.target.value })} />
-            </Field>
-          </div>
+          <p className="text-xs text-slate-600">
+            Your name, job title, department, phones and photo in a signature come from <strong>My Profile</strong> (at the top of Settings).
+          </p>
           {use === 'own' && <SignatureFields idPrefix="my-sig" value={own} onChange={(v) => setOwn({ ...own, ...v })} />}
           <div className="flex flex-wrap gap-2">
             <button type="button" className={buttonClass} onClick={save} disabled={busy}>
@@ -140,10 +147,15 @@ export default function EmailSignature() {
               {locked ? 'Prepare My Own Signature' : 'Change Signature'}
             </button>
           </Can>
-          <button type="button" className={secondaryButtonClass} onClick={sample} disabled={busy} title="Sends an example to your own address, as customers see it">
-            Send Me a Sample Email
+          <button type="button" className={secondaryButtonClass} onClick={sample} disabled={busy || sampleState.sending} title="Sends an example to your own address, as customers see it">
+            {sampleState.sending ? 'Sending…' : 'Send Me a Sample Email'}
           </button>
         </div>
+      )}
+      {sampleState.text && (
+        <p role="status" data-testid="sample-result" className={`rounded-md border p-2 ${sampleState.ok ? 'border-green-300 bg-green-50 text-green-800' : 'border-red-300 bg-red-50 text-red-800'}`}>
+          {sampleState.text}
+        </p>
       )}
     </div>
   )

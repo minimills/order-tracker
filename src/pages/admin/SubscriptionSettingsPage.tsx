@@ -14,6 +14,7 @@ import { friendlyError } from '../../lib/format'
 import type { SubscriptionSettings } from '../../lib/subscriptions'
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
+import { useLiveReload } from '../../lib/live'
 
 const card = 'space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-sm'
 type Status = { pg_cron: boolean; on: boolean; last_run: string | null }
@@ -24,6 +25,7 @@ export default function SubscriptionSettingsPage() {
   const [hour, setHour] = useState('8')
   const [status, setStatus] = useState<Status | null>(null)
   const [busy, setBusy] = useState(false)
+  const [savedJson, setSavedJson] = useState('')
 
   const load = useCallback(async () => {
     if (!supabase) return
@@ -33,9 +35,14 @@ export default function SubscriptionSettingsPage() {
       setDays(v.remind_days.join(', '))
       setHorizon(String(v.horizon_days))
       setHour(String(v.send_hour))
+      setSavedJson(JSON.stringify([v.remind_days.join(', '), String(v.horizon_days), String(v.send_hour)]))
     }
     setStatus((j.data as Status | null) ?? null)
   }, [])
+  useLiveReload(['subscription_schedule_status', 'subscription_settings'], load, {
+    dirty: savedJson !== '' && JSON.stringify([days, horizon, hour]) !== savedJson,
+    what: 'Subscription settings',
+  })
   useEffect(() => {
     load()
   }, [load])

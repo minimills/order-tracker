@@ -7,6 +7,7 @@ import { friendlyError } from '../../lib/format'
 import { forgetSender } from '../../lib/sender'
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
+import { useLiveReload } from '../../lib/live'
 
 type Row = { email: string; name: string; allowed: boolean; address: string; via: 'own' | 'office'; reason: string | null }
 
@@ -15,13 +16,17 @@ export default function SendingAddresses() {
   const [domains, setDomains] = useState('')
   const [people, setPeople] = useState<Row[]>([])
   const [busy, setBusy] = useState(false)
+  const [savedDomains, setSavedDomains] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     if (!supabase) return
     const [s, p] = await Promise.all([supabase.rpc('email_sending_settings'), supabase.rpc('email_sending_people')])
-    setDomains((((s.data as { allowed_domains?: string[] } | null)?.allowed_domains) ?? []).join(', '))
+    const text = (((s.data as { allowed_domains?: string[] } | null)?.allowed_domains) ?? []).join(', ')
+    setDomains(text)
+    setSavedDomains(text)
     setPeople((p.data as Row[] | null) ?? [])
   }, [])
+  useLiveReload(['email_sending_people', 'email_sending_settings'], load, { dirty: savedDomains !== null && domains !== savedDomains, what: 'Sending addresses' })
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -35,6 +40,7 @@ export default function SendingAddresses() {
     setBusy(false)
     if (error) return toast.error(friendlyError(error))
     forgetSender()
+    setSavedDomains(domains)
     toast.success('Sending addresses saved.')
     load()
   }

@@ -14,6 +14,8 @@ import { showDate, todayISO } from '../../lib/dates'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { MESSAGE } from '../../lib/wording'
+import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 /**
  * Freight → Ready to Crate: every machine of crated orders that is ready for
@@ -48,6 +50,7 @@ export default function ReadyToCrate() {
     if (r.error) toast.error(friendlyError(r.error))
     setRows(r.rows)
   }, [])
+  useLiveReload(['ready_to_crate'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -117,13 +120,13 @@ export default function ReadyToCrate() {
           </label>
           <label className="flex flex-col gap-0.5">
             <span className="text-xs text-slate-600">Status</span>
-            <select className={inputClass} value={status} onChange={(e) => set('rstatus', e.target.value === 'open' ? '' : e.target.value)}>
+            <SearchSelect className={inputClass} value={status} onChange={(e) => set('rstatus', e.target.value === 'open' ? '' : e.target.value)}>
               <option value="open">Not done ({counts.not_started + counts.in_progress})</option>
               <option value="not_started">Not started ({counts.not_started})</option>
               <option value="in_progress">In progress ({counts.in_progress})</option>
               <option value="done">Done ({counts.done})</option>
               <option value="all">All ({rows?.length ?? 0})</option>
-            </select>
+            </SearchSelect>
           </label>
           <label className="flex items-center gap-2 pb-2">
             <input type="checkbox" checked={mine} onChange={(e) => set('rmine', e.target.checked ? '1' : '')} />

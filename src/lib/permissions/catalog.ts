@@ -162,6 +162,8 @@ export const CATALOG: PermissionItem[] = [
       { key: 'dashboard.widget.freight_totals', label: 'Freight and crating totals (plywood sheets, crates, crating hours)', levels: V, requires: 'dashboard', needs: ['crating'] },
       { key: 'dashboard.widget.labour_cost', label: 'Labour cost (total, overtime, cost per hour)', levels: V, requires: 'dashboard', needs: ['payroll.pay'], db: true },
       { key: 'dashboard.widget.note', label: 'Personal note (only they can see it)', levels: V, requires: 'dashboard' },
+      { key: 'dashboard.widget.service_unassigned', label: 'Unassigned service work: counts and the soonest service calls, training visits and travel days with no technician', levels: V, requires: 'dashboard', needs: ['service.unassigned'], db: true },
+      { key: 'dashboard.widget.payroll_hours', label: 'Payroll hours of last week: total paid hours per employee, with the week number', levels: V, requires: 'dashboard', needs: ['timesheets.reports'], db: true },
     ],
     Charts: [
       { key: 'dashboard.chart.delay_by_month', label: 'Average delay by month', levels: V, requires: 'dashboard' },
@@ -312,6 +314,9 @@ export const CATALOG: PermissionItem[] = [
       { key: 'order.action.edit', label: '“Edit” button (which fields can be changed is set per field below)', levels: E, requires: 'order.page' },
       { key: 'order.action.change_stage', label: 'Change stage (any stage)', levels: E, requires: 'order.page', db: true },
       { key: 'order.action.mark_shipped', label: 'Mark shipped', levels: E, requires: 'order.page', db: true },
+      { key: 'order.action.queue_position', label: 'Change the place in the shop queue by typing a new place (later orders move down, serials follow)', levels: E, requires: 'order.page', db: true },
+      { key: 'order.action.change_number', label: 'Change the order number (must not be in use; the old number stays searchable)', levels: E, requires: 'order.page', db: true },
+      { key: 'order.number_history', label: 'Previous order numbers under the title', levels: V, requires: 'order.page' },
     ],
     Tabs: [
       { key: 'order.tab.activity', label: 'Activity tab (history of the order)', levels: V, requires: 'order.page', db: true },
@@ -370,6 +375,13 @@ export const CATALOG: PermissionItem[] = [
       { key: 'order.field.technician', label: 'Assigned technician', levels: VE, requires: 'order.section.service', db: true },
       { key: 'order.field.service_dates', label: 'Planned start and end dates', levels: VE, requires: 'order.section.service', db: true },
     ],
+    'Customer tracking page': [
+      { key: 'order.section.customer_updates', label: 'Customer Updates section: photos, short videos and links for the customer’s tracking page (edit: add them, choose what is shared with the customer, archive)', levels: VE, requires: 'order.page', db: true, hint: 'Only updates marked “Share with customer” are shown to the customer.' },
+      { key: 'order.tracking.code', label: 'The customer’s tracking code and link: see and copy them, how often the customer looked, emails sent', levels: V, requires: 'order.page', db: true },
+      { key: 'order.tracking.email', label: '“Email to Customer”: send the tracking code and link to the customer', levels: E, requires: 'order.tracking.code', db: true },
+      { key: 'order.tracking.new_code', label: '“Make New Code”: replace the tracking code (the old one stops working at once)', levels: E, requires: 'order.tracking.code', db: true },
+      { key: 'order.tracking.serials', label: 'Show or hide this order’s serial numbers on the customer’s tracking page', levels: E, requires: 'order.tracking.code', db: true },
+    ],
     'Money and notes': [
       { key: 'order.field.order_total', label: 'Order total (everywhere in the app)', levels: VE, db: true },
       { key: 'order.field.notes', label: 'Notes', levels: VE, db: true },
@@ -424,6 +436,8 @@ export const CATALOG: PermissionItem[] = [
       { key: 'payments.page', label: 'Payments page', levels: V, needs: ['payments'], page: true },
       { key: 'payments.page.refresh', label: 'Refresh button on the Payments page', levels: V, requires: 'payments.page' },
       { key: 'payments.print', label: 'Print button on the Payments page', levels: V, requires: 'payments.page' },
+      { key: 'payments.filters', label: 'Filters on the Payments page (due dates, overdue, paid or unpaid, currency, customer, country) and totals by date', levels: V, requires: 'payments.page' },
+      { key: 'payments.export', label: 'Export CSV on the Payments page (the filtered payments)', levels: V, requires: 'payments.page' },
     ],
     Actions: [
       { key: 'payments.action.add', label: 'Add a payment', levels: E, needs: ['payments'] },
@@ -431,6 +445,7 @@ export const CATALOG: PermissionItem[] = [
       { key: 'payments.action.delete', label: 'Delete a payment', levels: E, needs: ['payments'], db: true },
       { key: 'reminders.send', label: '“Send Reminder”: email a customer about a payment or the ship date (on an order and on the Payments page)', levels: E, db: true, hint: 'The reminder shows the customer’s email, the amount and the due date of that order.' },
       { key: 'reminders', label: 'Reminders sent before (list in the Send Reminder box)', levels: V, db: true },
+      { key: 'email.attachments', label: '“Attach Files” on emails sent from the app (reminders, contact emails, certificates, CE declarations, freight quotes, tracking and welcome emails): files from the computer or already in the app, up to the size set in Admin → File Storage', levels: E, db: true },
       { key: 'payments.action.mark_received', label: 'Mark received', levels: E, needs: ['payments'], db: true },
       { key: 'payments.action.undo_received', label: 'Undo received', levels: E, needs: ['payments'] },
     ],
@@ -526,8 +541,12 @@ export const CATALOG: PermissionItem[] = [
   ...group('Contacts', {
     'Contacts page': [
       { key: 'contacts', label: 'Contacts: companies and people, card and list views, each contact’s page and timeline (emails, phones and addresses also need “Contact details”)', levels: V, page: true, db: true },
-      { key: 'contacts.views', label: 'Cards / List switch and “Show More” on the Contacts page', levels: V, requires: 'contacts' },
-      { key: 'contacts.filters', label: 'Search and filters on the Contacts page (companies / people, tags, country, archived)', levels: V, requires: 'contacts' },
+      { key: 'contacts.views', label: 'Cards / List switch, sorting and grouping (by country, company or tag) on the Contacts page', levels: V, requires: 'contacts' },
+      { key: 'contacts.filters', label: 'Search and filters on the Contacts page (companies / people, created and updated dates, country, province / state, tags, orders, machines, owner, “Probably companies”, archived)', levels: V, requires: 'contacts' },
+      { key: 'contacts.favourites', label: 'Saved favourite filters on the Contacts page (own favourites: save, use, make default, remove)', levels: E, requires: 'contacts.filters', db: true },
+      { key: 'contacts.select', label: 'Select contacts in the list (one by one, all on this page, all matching the filter) for merging, archiving, exporting or changing their type', levels: V, requires: 'contacts' },
+      { key: 'contacts.type', label: 'Change a contact between Person and Company (on its page and for several selected contacts at once)', levels: E, requires: 'contacts.edit', db: true },
+      { key: 'contacts.owner', label: 'Owner of a contact (the teammate responsible for it): see it (view); change it (edit)', levels: VE, requires: 'contacts', db: true },
       { key: 'contacts.create', label: '“Create” a contact (company or person) without an order', levels: E, requires: 'contacts', db: true },
       { key: 'contacts.edit', label: 'Change a contact: name, company, job title, website, country, tax region, language, tags, notes', levels: E, requires: 'contacts', db: true },
       { key: 'contacts.tags.create', label: 'Make a new tag while editing a contact', levels: E, requires: 'contacts.edit', db: true },
@@ -586,6 +605,9 @@ export const CATALOG: PermissionItem[] = [
       { key: 'boards.card.checklists', label: 'Checklists, sub-tasks and % done (edit: add tasks and sub-tasks, mark them complete, remove them)', levels: VE, requires: 'boards', db: true },
       { key: 'boards.task.assign', label: 'Who does a task or sub-task (edit: assign or change, also while it is running)', levels: VE, requires: 'boards.card.checklists', db: true },
       { key: 'boards.task.due', label: 'Due date of a task or sub-task (edit: set or change)', levels: VE, requires: 'boards.card.checklists', db: true },
+      { key: 'boards.task.details', label: 'Build checklist details on a task: quantity, unit, part number, material or finish notes (edit: change them on the card)', levels: VE, requires: 'boards.card.checklists', db: true },
+      { key: 'boards.task.files', label: 'Pictures, drawings and 3D files on checklist items, and “Should look like” comparisons (edit: add photos and files, compare when finishing)', levels: VE, requires: 'boards.card.checklists', db: true },
+      { key: 'boards.task.signoff', label: 'Sign off checklist items that need a sign-off (full name and time), and reopen signed items', levels: E, requires: 'boards.card.checklists', db: true },
       { key: 'boards.card.timing', label: 'Start / Pause / Resume / Finish, active time, pause history and the usual time (edit: press the buttons)', levels: VE, requires: 'boards.card.open', db: true },
       { key: 'boards.card.comments', label: 'Comments (edit: write comments)', levels: VE, requires: 'boards.card.open', db: true },
       { key: 'boards.card.history', label: 'Card history', levels: V, requires: 'boards.card.open', db: true },
@@ -628,6 +650,7 @@ export const CATALOG: PermissionItem[] = [
       { key: 'notices.reactions.who', label: 'See who reacted (select a reaction to list the names)', levels: V, requires: 'notices', db: true },
       { key: 'notices.comments', label: 'Comments under notices (edit: write comments)', levels: VE, requires: 'notices', db: true },
       { key: 'notices.print', label: 'Print a notice on one page with the company letterhead', levels: V, requires: 'notices' },
+      { key: 'notices.attachments', label: 'Attachments on notices and events: open them (view, only people the notice or event is for); add and archive them on notices and events one can change (edit)', levels: VE, requires: 'notices', db: true },
     ],
     Events: [
       { key: 'notices.events', label: 'Upcoming events panel: events meant for them, with the countdown (also in the Calendar for people who can open it)', levels: V, requires: 'notices', db: true },
@@ -650,6 +673,10 @@ export const CATALOG: PermissionItem[] = [
       { key: 'service.list.completed', label: 'List: completed', levels: V, requires: 'service' },
       { key: 'service.summary', label: 'Summary boxes: travel, on-site training and service call days so far and scheduled, with dates', levels: V, requires: 'service', db: true },
       { key: 'service.training.done', label: 'Mark Training as Done on training orders (also completes the chosen board cards and the order’s calendar entries)', levels: E, requires: 'service', db: true },
+    ],
+    'Unassigned work': [
+      { key: 'service.unassigned', label: 'Unassigned: service calls, training visits and travel days with no technician (card, list and an alert when the work is less than 14 days away; service calls also need “Service calls”)', levels: V, requires: 'service', db: true },
+      { key: 'service.unassigned.assign', label: 'Assign a technician and the dates (also puts the work on the technician’s calendar and tells them)', levels: E, requires: 'service.unassigned', db: true },
     ],
     'Service log': [
       { key: 'service.log', label: 'Day log and timeline (edit: add and change days, machines worked on, notes)', levels: VE, requires: 'service', db: true },
@@ -714,6 +741,7 @@ export const CATALOG: PermissionItem[] = [
       { key: 'timesheets.reports', label: 'Timesheet reports: hours per employee per week or month, overtime, banked hours, leave taken (all years, imported ones too)', levels: V, db: true },
       { key: 'timesheets.reports.export', label: 'Export reports as CSV or Excel for payroll', levels: V, requires: 'timesheets.reports' },
       { key: 'timesheets.reports.copy', label: 'Copy buttons on the weekly payroll report (each total, and “Copy All Totals” for the payroll app)', levels: V, requires: 'timesheets.reports' },
+      { key: 'timesheets.reports.range', label: 'Payroll report for any dates (from / to): total hours per employee with the same columns and copy buttons', levels: V, requires: 'timesheets.reports', db: true },
     ],
     Timers: [
       { key: 'timers', label: 'My Timers page: their running timers, “Still working?” questions, pauses and time per day (edit: correct their own paused time, with a note)', levels: VE, page: true, db: true },
@@ -750,7 +778,7 @@ export const CATALOG: PermissionItem[] = [
       { key: 'chat.search', label: 'Search across their conversations', levels: V, requires: 'chat', db: true },
       { key: 'chat.presence', label: 'See who is online or away', levels: V, requires: 'chat' },
       { key: 'chat.members', label: 'Conversation details (who started it and when, members, shared links, pinned messages, notifications for the conversation)', levels: V, requires: 'chat' },
-      { key: 'chat.attachments', label: 'Photos and files in chat (available in a future update)', levels: V, requires: 'chat' },
+      { key: 'chat.attachments', label: 'Photos and files in chat: open them (view); attach them with the paperclip, drag and drop, a pasted screenshot or the phone camera (edit). Only members of the conversation can open them', levels: VE, requires: 'chat', db: true },
     ],
   }),
 
@@ -762,6 +790,7 @@ export const CATALOG: PermissionItem[] = [
       { key: 'reports.department_delays.print', label: 'Print the department delays report', levels: V, requires: 'reports.department_delays' },
       { key: 'reports.department_delays.summary', label: 'Summary boxes: on time %, average days early, average days late, worst department this month', levels: V, requires: 'reports.department_delays' },
       { key: 'reports.department_delays.by_month', label: 'Table: by month', levels: V, requires: 'reports.department_delays' },
+      { key: 'reports.department_delays.items', label: 'Table: checklist item deadlines (on time, days late, overdue now)', levels: V, requires: 'reports.department_delays' },
       { key: 'reports.department_delays.period', label: 'Choose the period (last 3 / 6 / 12 months, all time)', levels: V, requires: 'reports.department_delays' },
     ],
     'Build times': [
@@ -835,6 +864,7 @@ export const CATALOG: PermissionItem[] = [
       { key: 'settings.weekly_summary', label: 'Weekly summary email: what they did, time spent, planned and actual hours, what is coming next week (day, time, what is included; the money section needs “Money in summaries and reports”)', levels: E, requires: 'settings', db: true, hint: 'A summary only ever holds what that person is allowed to see.' },
       { key: 'settings.timers', label: 'Timers: turn on running more than one timer at once (only with “Run more than one timer at once”)', levels: E, requires: 'settings', db: true },
       { key: 'settings.mailbox', label: 'Email: connect their own sending mailbox (emails they send come from their own address; password stored encrypted)', levels: VE, requires: 'settings', db: true, hint: 'Without one, their emails come from the office address with their name and Reply-To set to their email.' },
+      { key: 'settings.profile', label: 'My profile: their own first and last name, job title, work phone, mobile and profile photo (shown on chat, boards, comments, notices and the menu; departments only shown) (Edit: change them)', levels: VE, requires: 'settings', db: true },
       { key: 'settings.email_signature', label: 'Email signature: their own signature (text and logo) added after emails to customers, or an optional template from the office; send a sample to themselves (Edit: change it)', levels: VE, requires: 'settings', db: true },
       { key: 'settings.change_email', label: 'Change their own sign-in email (confirmed at the old and the new address; admins are told)', levels: E, requires: 'settings', db: true },
       { key: 'settings.signature', label: 'My signature: upload a scanned signature and sign with it (“Use my saved signature”); only they can see or use it (edit: upload, replace, remove)', levels: VE, requires: 'settings', db: true },
@@ -864,6 +894,7 @@ export const CATALOG: PermissionItem[] = [
       { key: 'admin.templates', label: 'Templates (commissioning certificate and service report text)', levels: E, db: true },
       { key: 'admin.calendar', label: 'Calendar: the Service / Training team that service and training entries are shared with', levels: E, db: true },
       { key: 'admin.email_signatures', label: 'Email signatures: signature templates (mandatory or optional), who gets them, end date; see who uses which signature', levels: E, db: true },
+      { key: 'admin.customer_tracking', label: 'Customer tracking page: on / off, its address, how long codes work after shipping, serial numbers, limits for wrong codes, the email text, download the page', levels: E, db: true },
       { key: 'admin.email_templates', label: 'Email templates (default subject and CC of the commissioning certificate and service report emails)', levels: E, db: true },
       { key: 'admin.automations', label: 'Manage all automations: see, pause and edit everyone’s automations, limits, templates, automations of removed people', levels: E, db: true },
       { key: 'admin.dashboards', label: 'Dashboard templates: build templates, give them to people or departments as their starting dashboards, lock them', levels: E, db: true },

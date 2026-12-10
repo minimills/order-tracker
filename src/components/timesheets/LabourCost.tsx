@@ -13,6 +13,8 @@ import { supabase } from '../../lib/supabase'
 import { showHours, usePayrollSettings } from '../../lib/timesheets'
 import { useDepartments } from '../../lib/useDepartments'
 import PrintButton from '../print/PrintButton'
+import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 type CostRow = {
   employee_id: string
@@ -86,6 +88,7 @@ export default function LabourCost({ print = false }: { print?: boolean }) {
     setParams(p, { replace: true })
   }
 
+  const liveVersion = useLiveVersion(['labour_cost_weeks'])
   useEffect(() => {
     if (!supabase) return
     const from = `${Math.min(year, compare ?? year)}-01-01`
@@ -95,7 +98,7 @@ export default function LabourCost({ print = false }: { print?: boolean }) {
       setRows(((data as CostRow[]) ?? []).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v) && k !== 'week_start' ? Number(v) : v])) as CostRow))
       setLoading(false)
     })
-  }, [year, compare])
+  }, [year, compare, liveVersion])
 
   const inDept = (r: CostRow) => !dept || r.department_id === dept
   const yearRows = rows.filter((r) => r.week_start.startsWith(String(year)) && inDept(r))
@@ -204,17 +207,17 @@ export default function LabourCost({ print = false }: { print?: boolean }) {
       <div className="flex flex-wrap items-end gap-2 text-sm print:hidden">
         <label className="flex flex-col">
           <span className="text-xs text-slate-600">Year</span>
-          <select className={narrowInputClass} value={year} onChange={(e) => set('year', e.target.value)}>
+          <SearchSelect className={narrowInputClass} value={year} onChange={(e) => set('year', e.target.value)}>
             {years.map((y) => (
               <option key={y} value={y}>
                 {y}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </label>
         <label className="flex flex-col">
           <span className="text-xs text-slate-600">Compare with</span>
-          <select className={narrowInputClass} value={compare ?? 'none'} onChange={(e) => set('compare', e.target.value)}>
+          <SearchSelect className={narrowInputClass} value={compare ?? 'none'} onChange={(e) => set('compare', e.target.value)}>
             <option value="none">No comparison</option>
             {years
               .filter((y) => y !== year)
@@ -223,18 +226,18 @@ export default function LabourCost({ print = false }: { print?: boolean }) {
                   {y}
                 </option>
               ))}
-          </select>
+          </SearchSelect>
         </label>
         <label className="flex flex-col">
           <span className="text-xs text-slate-600">Department</span>
-          <select className={narrowInputClass} value={dept} onChange={(e) => set('dept', e.target.value)}>
+          <SearchSelect className={narrowInputClass} value={dept} onChange={(e) => set('dept', e.target.value)}>
             <option value="">All</option>
             {departments.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </label>
         <div className="ml-auto flex gap-2">
           <Can permission="timesheets.reports.export">

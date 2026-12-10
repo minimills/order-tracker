@@ -7,6 +7,8 @@ import { usePermissions } from '../../lib/permissions'
 import { supabase } from '../../lib/supabase'
 import Can from '../Can'
 import { inputClass, narrowInputClass, secondaryButtonClass, Switch } from '../form'
+import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type Settings = {
   morning_enabled: boolean
@@ -73,6 +75,7 @@ export default function DailySummary() {
     for (const r of (m.data as { kind: string; channel: string; mode: string }[] | null) ?? []) out[`${r.kind}:${r.channel}`] = r.mode
     setModes(out)
   }, [me])
+  useLiveReload(['notification_kinds', 'notification_settings', 'summary_settings'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -129,7 +132,7 @@ export default function DailySummary() {
               </label>
               <label className="min-w-0 flex-1">
                 <span className="mb-1 block text-slate-600">What is included</span>
-                <select
+                <SearchSelect
                   className={inputClass}
                   value={preset}
                   onChange={(e) => {
@@ -143,7 +146,7 @@ export default function DailySummary() {
                       {p.label}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </label>
             </div>
             {preset === 'custom' && (

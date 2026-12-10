@@ -10,6 +10,8 @@ import { formatMoney, friendlyError } from '../../lib/format'
 import type { Breakdown } from '../../lib/freight'
 import { supabase } from '../../lib/supabase'
 import { inputClass } from '../form'
+import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 type Group = 'day' | 'week' | 'month' | 'quarter' | 'year'
 const GROUPS: { key: Group; label: string }[] = [
@@ -87,6 +89,7 @@ export default function ProfitLoss() {
       { replace: true },
     )
 
+  const liveVersion = useLiveVersion(['freight_breakdowns'])
   useEffect(() => {
     if (!supabase) return
     fetchAll<Row>(() =>
@@ -95,7 +98,7 @@ export default function ProfitLoss() {
       if (r.error) toast.error(friendlyError(r.error))
       setRows(r.data)
     })
-  }, [])
+  }, [liveVersion])
 
   const data = useMemo(() => {
     const all = rows ?? []
@@ -150,13 +153,13 @@ export default function ProfitLoss() {
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <label className="flex flex-col gap-0.5">
           <span className="text-xs text-slate-600">Group by</span>
-          <select className={`${inputClass} w-32`} value={group} onChange={(e) => set('pgroup', e.target.value === 'month' ? '' : e.target.value)}>
+          <SearchSelect className={`${inputClass} w-32`} value={group} onChange={(e) => set('pgroup', e.target.value === 'month' ? '' : e.target.value)}>
             {GROUPS.map((g) => (
               <option key={g.key} value={g.key}>
                 {g.label}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </label>
         <label className="flex flex-col gap-0.5">
           <span className="text-xs text-slate-600">Ship date from</span>

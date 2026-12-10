@@ -13,6 +13,8 @@ import { usePermissions } from '../../lib/permissions'
 import { looksLikeCardNumber, PERIODS, SUB_STATUSES, type Period, type Person, type SubStatus, type SubscriptionRow } from '../../lib/subscriptions'
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../SearchSelect'
+import { useEditGuard, useLiveVersion } from '../../lib/live'
 
 export default function SubscriptionDialog({ row, onClose, onSaved }: { row: SubscriptionRow | null; onClose: () => void; onSaved: (id: string) => void }) {
   const { can } = usePermissions()
@@ -44,6 +46,7 @@ export default function SubscriptionDialog({ row, onClose, onSaved }: { row: Sub
   const [addNotify, setAddNotify] = useState('')
   const [saving, setSaving] = useState(false)
 
+  const liveVersion = useLiveVersion(['subscription_notify_people', 'subscription_people'])
   useEffect(() => {
     if (!supabase) return
     supabase.rpc('subscription_people').then(({ data }) => setPeople((data as Person[] | null) ?? []))
@@ -54,12 +57,17 @@ export default function SubscriptionDialog({ row, onClose, onSaved }: { row: Sub
         .eq('subscription_id', row.id)
         .then(({ data }) => setNotifyPeople(((data as { user_email: string }[] | null) ?? []).map((x) => x.user_email)))
     }
-  }, [row])
+  }, [row, liveVersion])
   const nameOf = (e: string) => people.find((p) => p.email === e)?.name ?? e
+
+  // Someone else saves this while the window is open: a notice, and a choice before saving over it
+  // ("Use Their Version" closes the window; the page behind it already shows their version).
+  const guard = useEditGuard({ table: 'subscriptions', id: row?.id, loaded: row?.id, dirty: true, what: row?.name, reload: onClose })
 
   async function save() {
     if (!supabase) return
     if (!f.name.trim()) return toast.error('Enter the name of the subscription.')
+    if (!(await guard.beforeSave())) return
     if (f.payment_method && looksLikeCardNumber(f.payment_method)) {
       return toast.error('Enter only a label for the payment method, for example “Visa ending 4242”. Never enter a card number.')
     }
@@ -133,21 +141,21 @@ export default function SubscriptionDialog({ row, onClose, onSaved }: { row: Sub
                 <input id="sd-amount" type="number" min="0" step="0.01" className={inputClass} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
               </Field>
               <Field label="Currency" htmlFor="sd-currency">
-                <select id="sd-currency" className={inputClass} value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value as 'CAD' | 'USD' })}>
+                <SearchSelect id="sd-currency" className={inputClass} value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value as 'CAD' | 'USD' })}>
                   <option value="CAD">CAD</option>
                   <option value="USD">USD</option>
-                </select>
+                </SearchSelect>
               </Field>
             </>
           )}
           <Field label="Billing cycle" htmlFor="sd-period">
-            <select id="sd-period" className={inputClass} value={f.period} onChange={(e) => setF({ ...f, period: e.target.value as Period })}>
+            <SearchSelect id="sd-period" className={inputClass} value={f.period} onChange={(e) => setF({ ...f, period: e.target.value as Period })}>
               {PERIODS.map((p) => (
                 <option key={p.key} value={p.key}>
                   {p.label}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
           <Field label="Started on" htmlFor="sd-start">
             <input id="sd-start" type="date" className={inputClass} value={f.start_date} onChange={(e) => setF({ ...f, start_date: e.target.value })} />
@@ -161,23 +169,23 @@ export default function SubscriptionDialog({ row, onClose, onSaved }: { row: Sub
             </Field>
           )}
           <Field label="Account owner" htmlFor="sd-owner" hint="The person who holds the login and can cancel it.">
-            <select id="sd-owner" className={inputClass} value={f.owner_email} onChange={(e) => setF({ ...f, owner_email: e.target.value })}>
+            <SearchSelect id="sd-owner" className={inputClass} value={f.owner_email} onChange={(e) => setF({ ...f, owner_email: e.target.value })}>
               <option value="">Nobody</option>
               {people.map((p) => (
                 <option key={p.email} value={p.email}>
                   {p.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
           <Field label="Status" htmlFor="sd-status">
-            <select id="sd-status" className={inputClass} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as SubStatus })}>
+            <SearchSelect id="sd-status" className={inputClass} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as SubStatus })}>
               {SUB_STATUSES.map((s) => (
                 <option key={s.key} value={s.key}>
                   {s.label}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
           <Field label="Login page" htmlFor="sd-url" className="[grid-column:1/-1]">
             <input id="sd-url" type="url" className={inputClass} maxLength={500} value={f.login_url} onChange={(e) => setF({ ...f, login_url: e.target.value })} placeholder="https://" />
@@ -198,7 +206,7 @@ export default function SubscriptionDialog({ row, onClose, onSaved }: { row: Sub
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
-            <select aria-label="Add a user" className={`${inputClass} max-w-xs`} value={addUser} onChange={(e) => setAddUser(e.target.value)}>
+            <SearchSelect aria-label="Add a user" className={`${inputClass} max-w-xs`} value={addUser} onChange={(e) => setAddUser(e.target.value)}>
               <option value="">Choose a person…</option>
               {people
                 .filter((p) => !f.users.includes(p.email))
@@ -207,7 +215,7 @@ export default function SubscriptionDialog({ row, onClose, onSaved }: { row: Sub
                     {p.name}
                   </option>
                 ))}
-            </select>
+            </SearchSelect>
             <button
               type="button"
               className={secondaryButtonClass}
@@ -245,7 +253,7 @@ export default function SubscriptionDialog({ row, onClose, onSaved }: { row: Sub
                 </button>
               </span>
             ))}
-            <select aria-label="Also remind" className={`${inputClass} max-w-xs`} value={addNotify} onChange={(e) => setAddNotify(e.target.value)}>
+            <SearchSelect aria-label="Also remind" className={`${inputClass} max-w-xs`} value={addNotify} onChange={(e) => setAddNotify(e.target.value)}>
               <option value="">Also remind…</option>
               {people
                 .filter((p) => !notifyPeople.includes(p.email))
@@ -254,7 +262,7 @@ export default function SubscriptionDialog({ row, onClose, onSaved }: { row: Sub
                     {p.name}
                   </option>
                 ))}
-            </select>
+            </SearchSelect>
             <button
               type="button"
               className={secondaryButtonClass}

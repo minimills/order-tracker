@@ -18,6 +18,7 @@ import { friendlyError } from '../../lib/format'
 import { usePermissions } from '../../lib/permissions'
 import { hoursText, LEVEL, type Project } from '../../lib/prototyping'
 import { supabase } from '../../lib/supabase'
+import { useLiveReload } from '../../lib/live'
 
 type Schedule = {
   board: { id: string; name: string; closed: boolean; archived: boolean; can_open: boolean } | null
@@ -38,6 +39,7 @@ export default function ProjectSchedule({ project, level, reload }: { project: P
     if (error) toast.error(friendlyError(error))
     setData((s as Schedule | null) ?? { board: null, tasks: [], calendar: [] })
   }, [project.id])
+  useLiveReload(['proto_schedule'], load)
   useEffect(() => {
     load()
   }, [load])

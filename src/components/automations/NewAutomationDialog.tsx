@@ -6,6 +6,7 @@ import { Modal, buttonClass, secondaryButtonClass } from '../form'
 import { loadTemplates, templateAllowed, type Catalog, type Choices, type Template } from '../../lib/automations'
 import { friendlyError } from '../../lib/format'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../SearchSelect'
 
 /** New Automation: start from an example (only those the person may use) or from scratch. */
 export default function NewAutomationDialog({ catalog, choices, boardId, onClose }: { catalog: Catalog; choices: Choices; boardId: string | null; onClose: () => void }) {
@@ -50,14 +51,14 @@ export default function NewAutomationDialog({ catalog, choices, boardId, onClose
           <label htmlFor="new-au-board" className="mb-1 block font-medium text-slate-700">
             Who sees it
           </label>
-          <select id="new-au-board" className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" value={board} onChange={(e) => setBoard(e.target.value)}>
+          <SearchSelect id="new-au-board" className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" value={board} onChange={(e) => setBoard(e.target.value)}>
             <option value="">Only me (My Automations; I can share it later)</option>
             {editableBoards.map((b) => (
               <option key={b.id} value={b.id}>
                 Board automation: everyone on {b.name}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </div>
       )}
       <h3 className="text-sm font-semibold text-slate-700">Start from an example</h3>

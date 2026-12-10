@@ -7,6 +7,7 @@ import { narrowInputClass } from '../form'
 import { showDate, todayISO } from '../../lib/dates'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
+import { useLiveVersion } from '../../lib/live'
 
 type Summary = {
   today: string
@@ -32,6 +33,7 @@ export default function ServiceSummary() {
   const to = params.get('sto') || `${year}-12-31`
   const [s, setS] = useState<Summary | null>(null)
 
+  const liveVersion = useLiveVersion(['service_day_summary'])
   useEffect(() => {
     if (!supabase || !from || !to || to < from) return
     let off = false
@@ -43,7 +45,7 @@ export default function ServiceSummary() {
     return () => {
       off = true
     }
-  }, [from, to])
+  }, [from, to, liveVersion])
 
   const set = (key: string, value: string) =>
     setParams(

@@ -17,6 +17,8 @@ import { serviceDates, useServiceInfo, type ServiceInfo } from '../lib/service'
 import { useOptionList } from '../lib/useOptionList'
 import SerialNumber from '../components/SerialNumber'
 import PrintButton from '../components/print/PrintButton'
+import SearchSelect from '../components/SearchSelect'
+import { isLiveReload, liveNewClass, useLiveReload } from '../lib/live'
 
 type Value = string | number | null
 /** An order, with its on-site training plan when a service column is shown. */
@@ -379,7 +381,7 @@ export default function OrdersListPage() {
 
   const load = useCallback(async () => {
     if (!supabase) return
-    setLoading(true)
+    if (!isLiveReload()) setLoading(true)
     const { data, error } = await fetchAll<Row>(() => {
       let query = supabase!.from('order_summary').select('*').order('id')
       if (!showArchived) query = query.eq('archived', false)
@@ -389,6 +391,7 @@ export default function OrdersListPage() {
     setOrders(data)
     setLoading(false)
   }, [showArchived])
+  useLiveReload(['order_summary'], load)
 
   useEffect(() => {
     // load() only sets state after the database answers.
@@ -427,7 +430,7 @@ export default function OrdersListPage() {
       if (training === 'no' && o.service?.training_needed) return false
       if (mayHideRows && !showHiddenRows && hiddenRows.includes(o.id)) return false
       if (words.length) {
-        const text = [o.order_code, o.customer_name, o.customer_company, o.customer_country, o.customer_state_province, o.serials, o.machines_list]
+        const text = [o.order_code, o.old_numbers, o.customer_name, o.customer_company, o.customer_country, o.customer_state_province, o.serials, o.machines_list]
           .join(' ')
           .toLowerCase()
         if (!words.every((w) => text.includes(w))) return false
@@ -532,13 +535,13 @@ export default function OrdersListPage() {
               type="search"
               aria-label="Search"
               className={inputClass}
-              placeholder="Search by customer, company, country, serial or order #"
+              placeholder="Search by customer, company, country, serial or order # (old numbers too)"
               value={q}
               onChange={(e) => setFilter('q', e.target.value)}
             />
           </Can>
           <Can permission="orders.list.filter.stage">
-            <select aria-label="Stage" className={inputClass} value={stageFilter} onChange={(e) => setFilter('stage', e.target.value)}>
+            <SearchSelect aria-label="Stage" className={inputClass} value={stageFilter} onChange={(e) => setFilter('stage', e.target.value)}>
               <option value="open">Open orders</option>
               <option value="all">{someStagesHidden ? 'All stages I may see' : 'All stages'}</option>
               {allowedStages.map((s) => (
@@ -546,27 +549,27 @@ export default function OrdersListPage() {
                   {stageLabel(s)}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Can>
           <Can permission="orders.list.filter.voltage">
-            <select aria-label="Voltage" className={inputClass} value={voltage} onChange={(e) => setFilter('voltage', e.target.value)}>
+            <SearchSelect aria-label="Voltage" className={inputClass} value={voltage} onChange={(e) => setFilter('voltage', e.target.value)}>
               <option value="">Any voltage</option>
               {voltageChoices.map((v) => (
                 <option key={v} value={v}>
                   {v}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Can>
           <Can permission="orders.list.filter.payment">
-            <select aria-label="Payment" className={inputClass} value={payment} onChange={(e) => setFilter('payment', e.target.value)}>
+            <SearchSelect aria-label="Payment" className={inputClass} value={payment} onChange={(e) => setFilter('payment', e.target.value)}>
               <option value="">Any payment status</option>
               {PAYMENT_STATUSES.map((s) => (
                 <option key={s} value={s}>
                   {s}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Can>
           <Can anyOf={MORE_KEYS}>
             <button type="button" className={`${secondaryButtonClass} whitespace-nowrap`} onClick={() => setMore(!more)} aria-expanded={more}>
@@ -612,24 +615,24 @@ export default function OrdersListPage() {
               <Can permission="orders.list.filter.currency">
                 <fieldset>
                   <legend className="mb-1 font-medium">Currency</legend>
-                  <select aria-label="Currency" className={inputClass} value={currency} onChange={(e) => setFilter('currency', e.target.value)}>
+                  <SearchSelect aria-label="Currency" className={inputClass} value={currency} onChange={(e) => setFilter('currency', e.target.value)}>
                     <option value="">Any currency</option>
                     {currencies.map((c) => (
                       <option key={c} value={c}>
                         {c}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </fieldset>
               </Can>
               <Can permission="orders.list.filter.training">
                 <fieldset>
                   <legend className="mb-1 font-medium">On-site training</legend>
-                  <select aria-label="On-site training" className={inputClass} value={training} onChange={(e) => setFilter('training', e.target.value)}>
+                  <SearchSelect aria-label="On-site training" className={inputClass} value={training} onChange={(e) => setFilter('training', e.target.value)}>
                     <option value="">Any</option>
                     <option value="yes">Training needed</option>
                     <option value="no">No training</option>
-                  </select>
+                  </SearchSelect>
                 </fieldset>
               </Can>
               <Can permission="orders.list.filter.checkboxes">
@@ -710,7 +713,7 @@ export default function OrdersListPage() {
                 <tr
                   key={o.id}
                   onClick={opensOrders ? () => navigate(`/orders/${o.id}`) : undefined}
-                  className={`odd:bg-white even:bg-slate-50 ${opensOrders ? 'cursor-pointer hover:bg-blue-50' : ''} ${o.archived || hiddenRows.includes(o.id) ? 'text-slate-400' : ''}`}
+                  className={`odd:bg-white even:bg-slate-50 ${opensOrders ? 'cursor-pointer hover:bg-blue-50' : ''} ${o.archived || hiddenRows.includes(o.id) ? 'text-slate-400' : ''} ${liveNewClass('orders', o.id)}`}
                 >
                   {visibleColumns.map((c) => (
                     <Can key={c.key} permission={c.permission}>

@@ -24,6 +24,8 @@ import {
   type TabLayout,
 } from '../../lib/timesheetImport'
 import { showHours, usePayrollSettings, type Employee } from '../../lib/timesheets'
+import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type SavedLayout = { id: string; name: string; config: LayoutConfig }
 type ImportRun = { id: string; file_name: string | null; layout_name: string | null; rows_saved: number; rows_skipped: number; needs_review: number; imported_by_name: string | null; imported_at: string }
@@ -59,6 +61,7 @@ export default function TimesheetImport({ employees, reloadEmployees }: { employ
     setLayouts((l.data as SavedLayout[]) ?? [])
     setRuns((r.data as ImportRun[]) ?? [])
   }, [])
+  useLiveReload(['timesheet_import_layouts', 'timesheet_imports'], loadMeta)
   useEffect(() => {
     // loadMeta() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -198,14 +201,14 @@ export default function TimesheetImport({ employees, reloadEmployees }: { employ
       {step === 'file' && (
         <div className="flex flex-wrap items-center gap-3">
           {layouts.length > 0 && (
-            <select aria-label="Saved layout" className={narrowInputClass} value={layoutName} onChange={(e) => setLayoutName(e.target.value)}>
+            <SearchSelect aria-label="Saved layout" className={narrowInputClass} value={layoutName} onChange={(e) => setLayoutName(e.target.value)}>
               <option value="">No saved layout</option>
               {layouts.map((l) => (
                 <option key={l.id} value={l.name}>
                   {l.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           )}
           <label className={buttonClass}>
             Choose File
@@ -218,14 +221,14 @@ export default function TimesheetImport({ employees, reloadEmployees }: { employ
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{fileName}</span>
-            <select aria-label="Apply a saved layout" className={narrowInputClass} value={layoutName} onChange={(e) => applyLayout(e.target.value)}>
+            <SearchSelect aria-label="Apply a saved layout" className={narrowInputClass} value={layoutName} onChange={(e) => applyLayout(e.target.value)}>
               <option value="">Apply a saved layout…</option>
               {layouts.map((l) => (
                 <option key={l.id} value={l.name}>
                   {l.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
             <button type="button" className={secondaryButtonClass} onClick={saveLayout}>
               Save Layout As…
             </button>
@@ -271,14 +274,14 @@ export default function TimesheetImport({ employees, reloadEmployees }: { employ
                   </label>
                   <label className="flex items-center gap-1 text-xs">
                     This whole tab is
-                    <select className={tiny} value={t.employee_id ?? ''} onChange={(e) => setTab(sh.name, { employee_id: e.target.value || null })}>
+                    <SearchSelect className={tiny} value={t.employee_id ?? ''} onChange={(e) => setTab(sh.name, { employee_id: e.target.value || null })}>
                       <option value="">(read the employee from a column)</option>
                       {employees.map((e) => (
                         <option key={e.id} value={e.id}>
                           {e.name}
                         </option>
                       ))}
-                    </select>
+                    </SearchSelect>
                   </label>
                 </div>
                 {t.include && (
@@ -293,13 +296,13 @@ export default function TimesheetImport({ employees, reloadEmployees }: { employ
                                 <div className="mb-1 truncate font-medium" title={head[i]?.w}>
                                   {colLetter(i)}: {head[i]?.w || '(no heading)'}
                                 </div>
-                                <select aria-label={`Column ${colLetter(i)} means`} className={`${tiny} w-full`} value={t.fields[k] ?? 'ignore'} onChange={(e) => setTab(sh.name, { fields: { ...t.fields, [k]: e.target.value as FieldKey } })}>
+                                <SearchSelect aria-label={`Column ${colLetter(i)} means`} className={`${tiny} w-full`} value={t.fields[k] ?? 'ignore'} onChange={(e) => setTab(sh.name, { fields: { ...t.fields, [k]: e.target.value as FieldKey } })}>
                                   {FIELDS.filter((f) => !(f.key === 'employee' && t.employee_id)).map((f) => (
                                     <option key={f.key} value={f.key}>
                                       {f.label}
                                     </option>
                                   ))}
-                                </select>
+                                </SearchSelect>
                                 {sh.rows.slice(t.header_row, t.header_row + 3).map((r, j) => (
                                   <div key={j} className="mt-0.5 truncate text-slate-500">
                                     {r[i]?.w || '·'}
@@ -407,14 +410,14 @@ export default function TimesheetImport({ employees, reloadEmployees }: { employ
                         {d.tab}, {d.row}
                       </td>
                       <td className={cell}>
-                        <select aria-label="Employee" className={`${tiny} w-36`} value={d.employee_id} onChange={(e) => edit(d.key, { employee_id: e.target.value })}>
+                        <SearchSelect aria-label="Employee" className={`${tiny} w-36`} value={d.employee_id} onChange={(e) => edit(d.key, { employee_id: e.target.value })}>
                           <option value="">{d.employeeText ? `Unknown: ${d.employeeText}` : 'Choose'}</option>
                           {employees.map((e) => (
                             <option key={e.id} value={e.id}>
                               {e.name}
                             </option>
                           ))}
-                        </select>
+                        </SearchSelect>
                       </td>
                       <td className={cell}>{inp('date', 'w-32', 'date')}</td>
                       <td className={cell}>{inp('start', 'w-24', 'time')}</td>
@@ -437,11 +440,11 @@ export default function TimesheetImport({ employees, reloadEmployees }: { employ
                         ))}
                       </td>
                       <td className={cell}>
-                        <select aria-label="Action" className={tiny} value={d.action} onChange={(e) => edit(d.key, { action: e.target.value as Action, actionChosen: true })}>
+                        <SearchSelect aria-label="Action" className={tiny} value={d.action} onChange={(e) => edit(d.key, { action: e.target.value as Action, actionChosen: true })}>
                           <option value="import">Import</option>
                           <option value="keep">Keep as-is (needs review)</option>
                           <option value="skip">Skip</option>
-                        </select>
+                        </SearchSelect>
                       </td>
                     </tr>
                   )
@@ -511,7 +514,7 @@ function UnknownName({ name, employees, onChoose }: { name: string; employees: E
     <li className="flex flex-wrap items-center gap-2">
       <span className="w-40 truncate font-medium">“{name}”</span>
       <span>is</span>
-      <select aria-label={`Who is ${name}`} className={narrowInputClass} value={id} onChange={(e) => setId(e.target.value)}>
+      <SearchSelect aria-label={`Who is ${name}`} className={narrowInputClass} value={id} onChange={(e) => setId(e.target.value)}>
         <option value="">Choose an employee</option>
         {employees.map((e) => (
           <option key={e.id} value={e.id}>
@@ -519,7 +522,7 @@ function UnknownName({ name, employees, onChoose }: { name: string; employees: E
           </option>
         ))}
         <option value="__new">A new employee without a login</option>
-      </select>
+      </SearchSelect>
       {id && id !== '__new' && (
         <label className="flex items-center gap-1 text-xs">
           <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />

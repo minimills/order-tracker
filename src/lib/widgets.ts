@@ -9,7 +9,7 @@ import type { Layouts } from './gridLayout'
  * database as well).
  */
 
-export type WidgetKind = 'kpi' | 'chart' | 'list' | 'board' | 'calendar' | 'events' | 'holidays' | 'whos_off' | 'notices' | 'chats' | 'freight' | 'labour' | 'note' | 'schedule' | 'work'
+export type WidgetKind = 'kpi' | 'chart' | 'list' | 'board' | 'calendar' | 'events' | 'holidays' | 'whos_off' | 'notices' | 'chats' | 'freight' | 'labour' | 'note' | 'schedule' | 'work' | 'service_unassigned' | 'payroll_hours'
 
 export type WidgetDef = {
   key: string
@@ -159,6 +159,8 @@ export const WIDGETS: WidgetDef[] = [
   { key: 'calendar:today', kind: 'calendar', title: 'Today’s Calendar', group: 'Calendar and People', description: 'Your calendar for today, with entries shared with you.', permission: 'dashboard.widget.calendar', w: 4, h: 4 },
   { key: 'events:upcoming', kind: 'events', title: 'Upcoming Events', group: 'Calendar and People', description: 'Company events meant for you.', permission: 'dashboard.widget.events', w: 4, h: 4, limit: 5 },
   { key: 'holidays:upcoming', kind: 'holidays', title: 'Upcoming Holidays', group: 'Calendar and People', description: 'Holidays and office closures still to come this year.', permission: 'dashboard.widget.holidays', w: 4, h: 4, limit: 6 },
+  { key: 'service:unassigned', kind: 'service_unassigned', title: 'Unassigned Service Work', group: 'Calendar and People', description: 'Service calls, training visits and travel days with no technician, by date, with Assign.', permission: 'dashboard.widget.service_unassigned', needs: ['service.unassigned'], w: 6, h: 6, limit: 6 },
+  { key: 'timesheets:last_week', kind: 'payroll_hours', title: 'Last Week’s Hours', group: 'Freight and Money', description: 'Total paid hours per employee for last week, with the week number.', permission: 'dashboard.widget.payroll_hours', needs: ['timesheets.reports'], w: 4, h: 6, limit: 20 },
   { key: 'people:whos_off', kind: 'whos_off', title: 'Who’s Off Today', group: 'Calendar and People', description: 'People on approved time off today.', permission: 'dashboard.whos_off', w: 4, h: 4 },
   { key: 'notices:latest', kind: 'notices', title: 'Latest Notices', group: 'Messages', description: 'The newest notices meant for you.', permission: 'dashboard.widget.notices', w: 4, h: 5, limit: 5 },
   { key: 'chats:unread', kind: 'chats', title: 'Unread Chats', group: 'Messages', description: 'Conversations with messages you have not read.', permission: 'dashboard.widget.chats', w: 4, h: 4, limit: 6 },

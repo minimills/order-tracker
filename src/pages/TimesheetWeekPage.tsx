@@ -12,9 +12,11 @@ import { usePermissions } from '../lib/permissions'
 import { supabase } from '../lib/supabase'
 import {
   hoursFrom,
+  isoDow,
   KINDS,
   kindLabel,
   loadBalances,
+  loadStatDays,
   loadWeekRows,
   previewWeek,
   showHours,
@@ -24,10 +26,13 @@ import {
   weekStartOf,
   type Balances,
   type Employee,
+  type StatDay,
   type WeekRow,
 } from '../lib/timesheets'
 import { ACTION } from '../lib/wording'
 import PrintButton from '../components/print/PrintButton'
+import SearchSelect from '../components/SearchSelect'
+import { useLiveReload } from '../lib/live'
 
 type Draft = {
   key: string
@@ -92,6 +97,9 @@ export default function TimesheetWeekPage() {
   const [banked, setBanked] = useState<Banked[]>([])
   const [events, setEvents] = useState<Event[]>([])
   const [balances, setBalances] = useState<Balances | null>(null)
+  /** Days with stat holiday pay this week (0074) and the company days off. */
+  const [statDays, setStatDays] = useState<StatDay[]>([])
+  const [daysOff, setDaysOff] = useState<Map<string, string>>(new Map())
   const [busy, setBusy] = useState(false)
   const [banking, setBanking] = useState(false)
   const [choosing, setChoosing] = useState<{ total: number; worked: number; banked: number; extra: number; resolve: (c: 'overtime' | 'regular' | null) => void } | null>(null)
@@ -130,7 +138,15 @@ export default function TimesheetWeekPage() {
       setEvents((ev.data as Event[]) ?? [])
     } else setEvents([])
     setBalances(await loadBalances(id, Number(ws.slice(0, 4))))
+    setStatDays(await loadStatDays(ws, addDaysISO(ws, 6), id).catch(() => [] as StatDay[]))
+    const off = await supabase.rpc('holiday_off_dates', { p_from: ws, p_to: addDaysISO(ws, 6) })
+    setDaysOff(new Map(((off.data as { day: string; name: string }[]) ?? []).map((h) => [String(h.day).slice(0, 10), h.name])))
   }, [id, ws])
+  // Hours being typed are never replaced by a change made elsewhere (a notice instead).
+  useLiveReload(['banked_hours', 'employee_balances', 'employees', 'time_entries', 'timesheet_weeks', 'timesheet_week_events', 'timesheet_week_rows', 'timesheet_stat_days', 'holiday_off_dates'], load, {
+    dirty: JSON.stringify(drafts) !== loadedJson,
+    what: 'Timesheet week',
+  })
 
   useEffect(() => {
     // load() only sets state after the database answers.
@@ -142,20 +158,70 @@ export default function TimesheetWeekPage() {
   const editable = can('timesheets.enter', 'edit') && !locked
   const dirty = JSON.stringify(drafts) !== loadedJson
   const rowHours = (r: Draft) => {
-    const h = hoursFrom(r.start_time, r.end_time, Number(r.break_minutes) || 0)
+    if (r.kind === 'unpaid') return 0
+    const h = r.kind === 'work' ? hoursFrom(r.start_time, r.end_time, Number(r.break_minutes) || 0) : null
     return h ?? (Number(r.hours) || 0)
   }
-  const preview = previewWeek(drafts.map((r) => ({ kind: r.kind, hours: rowHours(r) })), settings.overtime_weekly_hours, emp?.pay_type ?? 'hourly', week?.ot_choice ?? null)
+  const preview = previewWeek(drafts.map((r) => ({ kind: r.kind, hours: rowHours(r), work_date: r.work_date })), settings.overtime_weekly_hours, emp?.pay_type ?? 'hourly', week?.ot_choice ?? null)
+  const hpd = String(emp?.hours_per_day ?? settings.hours_per_day)
+  /** Paid company holidays the employee is eligible for, by day (paid automatically unless the day is marked otherwise). */
+  const autoStat = new Map(statDays.filter((d) => d.source === 'holiday').map((d) => [d.day, d]))
+  // Stat holiday hours shown before saving: days marked Stat holiday + eligible holidays not marked.
+  const statPreview = preview.stat + [...autoStat.values()].filter((d) => !drafts.some((r) => r.work_date === d.day && r.kind === 'stat')).reduce((n, d) => n + d.hours, 0)
+  // Banked hours: the saved balance already takes off what this week used when it was loaded.
+  const savedBankedThisWeek = (JSON.parse(loadedJson) as Draft[]).filter((r) => r.kind === 'banked').reduce((n, r) => n + (Number(r.hours) || 0), 0)
+  const bankAvailable = (balances?.banked.balance ?? 0) + savedBankedThisWeek
+  const bankedTyped = drafts.filter((r) => r.kind === 'banked').reduce((n, r) => n + (Number(r.hours) || 0), 0)
+  const availableFor = (key: string) =>
+    Math.max(0, Math.round((bankAvailable - drafts.filter((r) => r.kind === 'banked' && r.key !== key).reduce((n, r) => n + (Number(r.hours) || 0), 0)) * 100) / 100)
+  const bankOver = bankedTyped > bankAvailable + 0.001
+  /** The type of a day: its one non-work type, else Worked when it has worked rows, else none. */
+  const dayType = (day: string) => {
+    const rows = drafts.filter((r) => r.work_date === day)
+    return rows.find((r) => r.kind !== 'work')?.kind ?? (rows.length ? 'work' : '')
+  }
 
   const setRow = (key: string, patch: Partial<Draft>) => setDrafts((list) => list.map((r) => (r.key === key ? { ...r, ...patch } : r)))
-  const addRow = (day: string, kind = 'work') =>
-    setDrafts((list) => [...list, { key: newKey(), work_date: day, kind, start_time: '', end_time: '', break_minutes: '', hours: kind === 'work' ? '' : String(emp?.hours_per_day ?? settings.hours_per_day), notes: '' }])
+  const blank = (day: string, kind: string): Draft => ({
+    key: newKey(),
+    work_date: day,
+    kind,
+    start_time: '',
+    end_time: '',
+    break_minutes: '',
+    // Vacation, sick and stat holiday start at the employee's hours per day; banked hours used starts empty (the box shows what is available).
+    hours: ['vacation', 'sick', 'stat'].includes(kind) ? hpd : '',
+    notes: '',
+  })
+  const addRow = (day: string) => setDrafts((list) => [...list, blank(day, 'work')])
+  /** Change the type of a day: the day's main entry is replaced; worked hours added to a non-work day stay (not with unpaid time off). */
+  const setDayType = (day: string, kind: string) =>
+    setDrafts((list) => {
+      const prev = list.filter((r) => r.work_date === day)
+      const prevType = prev.find((r) => r.kind !== 'work')?.kind ?? (prev.length ? 'work' : '')
+      const others = list.filter((r) => r.work_date !== day)
+      if (!kind) return others
+      if (kind === 'work') {
+        const work = prev.filter((r) => r.kind === 'work')
+        return [...others, ...(work.length ? work : [blank(day, 'work')])]
+      }
+      const keepWork = kind !== 'unpaid' && prevType !== 'work' && prevType !== '' ? prev.filter((r) => r.kind === 'work') : []
+      const old = prev.find((r) => r.kind === prevType && r.kind !== 'work')
+      // Keep the saved row (its id) when only the type changes.
+      const main: Draft = old ? { ...old, kind, start_time: '', end_time: '', break_minutes: '', hours: ['vacation', 'sick', 'stat'].includes(kind) ? (Number(old.hours) > 0 ? old.hours : hpd) : kind === 'unpaid' ? '0' : '' } : blank(day, kind)
+      return [...others, main, ...keepWork]
+    })
+  /** Fill Weekdays: the fill hours on empty working weekdays; a paid stat holiday is marked Stat holiday instead; other company days off are left empty. */
   const fillWeek = () =>
     setDrafts((list) => [
       ...list,
       ...days
-        .filter((d) => [1, 2, 3, 4, 5].includes(new Date(`${d}T12:00:00Z`).getUTCDay()) && !list.some((r) => r.work_date === d))
-        .map((d) => ({ key: newKey(), work_date: d, kind: 'work', start_time: settings.fill_start ?? '08:00', end_time: settings.fill_end ?? '16:30', break_minutes: String(settings.fill_break_minutes ?? 30), hours: '', notes: '' })),
+        .filter((d) => isoDow(d) <= 5 && !list.some((r) => r.work_date === d) && (autoStat.has(d) || !daysOff.has(d)))
+        .map((d) =>
+          autoStat.has(d)
+            ? { ...blank(d, 'stat'), hours: String(autoStat.get(d)!.hours) }
+            : { ...blank(d, 'work'), start_time: settings.fill_start ?? '08:00', end_time: settings.fill_end ?? '16:30', break_minutes: String(settings.fill_break_minutes ?? 30) },
+        ),
     ])
 
   function askChoice(total: number, worked: number, bankedUsed: number, extra: number) {
@@ -164,6 +230,7 @@ export default function TimesheetWeekPage() {
 
   async function save() {
     if (!supabase || !emp) return
+    if (bankOver) return toast.error(`Only ${showHours(bankAvailable)} banked hours are available. Lower the banked hours used.`, { duration: 10000 })
     const loaded = previewWeek(
       (JSON.parse(loadedJson) as Draft[]).map((r) => ({ kind: r.kind, hours: rowHours(r) })),
       settings.overtime_weekly_hours,
@@ -181,16 +248,19 @@ export default function TimesheetWeekPage() {
       if (!choice) return
     }
     setBusy(true)
-    const payload = drafts.map((r) => ({
-      id: r.id ?? null,
-      work_date: r.work_date,
-      kind: r.kind,
-      start_time: r.start_time || null,
-      end_time: r.end_time || null,
-      break_minutes: Number(r.break_minutes) || 0,
-      hours: r.start_time && r.end_time ? null : Number(r.hours) || 0,
-      notes: r.notes,
-    }))
+    const payload = drafts.map((r) => {
+      const timed = r.kind === 'work' || (r.start_time && r.end_time && r.kind !== 'unpaid' && r.kind !== 'stat')
+      return {
+        id: r.id ?? null,
+        work_date: r.work_date,
+        kind: r.kind,
+        start_time: timed ? r.start_time || null : null,
+        end_time: timed ? r.end_time || null : null,
+        break_minutes: timed ? Number(r.break_minutes) || 0 : 0,
+        hours: r.kind === 'unpaid' ? 0 : timed && r.start_time && r.end_time ? null : Number(r.hours) || 0,
+        notes: r.notes,
+      }
+    })
     const { error } = await supabase.rpc('save_timesheet_week', { p_employee: emp.id, p_week_start: ws, p_entries: payload, p_ot_choice: choice })
     setBusy(false)
     if (error) return toast.error(friendlyError(error), { duration: 10000 })
@@ -295,39 +365,80 @@ export default function TimesheetWeekPage() {
                 <tbody>
                   {days.map((day) => {
                     const rows = drafts.filter((r) => r.work_date === day)
-                    const total = rows.reduce((s, r) => s + rowHours(r), 0)
+                    const total = rows.reduce((n, r) => n + rowHours(r), 0)
+                    const type = dayType(day)
+                    const main = rows.find((r) => r.kind !== 'work') ?? rows[0]
+                    const ordered = main ? [main, ...rows.filter((r) => r !== main)] : []
+                    const holiday = autoStat.get(day)?.holiday ?? daysOff.get(day)
+                    const dayCell = (
+                      <td className={`${cell} whitespace-nowrap align-top`}>
+                        {showDate(day, 'EEE MMM d')}
+                        {holiday && <p className="text-xs text-slate-500">{holiday}</p>}
+                      </td>
+                    )
+                    const typeSelect = (
+                      <SearchSelect aria-label={`Type of day, ${showDate(day, 'EEE MMM d')}`} className={small} disabled={!editable} value={type} onChange={(e) => setDayType(day, e.target.value)}>
+                        <option value="">No hours</option>
+                        {KINDS.map((k) => (
+                          <option key={k.key} value={k.key}>
+                            {k.label}
+                          </option>
+                        ))}
+                      </SearchSelect>
+                    )
                     return (
                       <Fragment key={day}>
-                        {rows.map((r, i) => {
-                          const auto = hoursFrom(r.start_time, r.end_time, Number(r.break_minutes) || 0)
+                        {ordered.length === 0 && (
+                          <tr className="border-t border-slate-100">
+                            {dayCell}
+                            <td className={cell}>{typeSelect}</td>
+                            <td className={`${cell} text-xs text-slate-400`} colSpan={6}>
+                              {autoStat.has(day) ? `Stat holiday pay ${showHours(autoStat.get(day)!.hours)} hours (paid automatically).` : 'No hours.'}
+                            </td>
+                          </tr>
+                        )}
+                        {ordered.map((r, i) => {
+                          const isWork = r.kind === 'work'
+                          const timed = isWork
+                          const auto = timed ? hoursFrom(r.start_time, r.end_time, Number(r.break_minutes) || 0) : null
+                          const over = r.kind === 'banked' && (Number(r.hours) || 0) > availableFor(r.key) + 0.001
                           return (
-                            <tr key={r.key} className={`border-t border-slate-100 ${r.needs_review ? 'bg-amber-50' : ''}`}>
-                              <td className={`${cell} whitespace-nowrap`}>{i === 0 ? showDate(day, 'EEE MMM d') : ''}</td>
+                            <tr key={r.key} className={`${i === 0 ? 'border-t border-slate-100' : ''} ${r.needs_review ? 'bg-amber-50' : ''}`}>
+                              {i === 0 ? dayCell : <td className={cell} />}
+                              <td className={cell}>{i === 0 ? typeSelect : <span className="text-xs text-slate-600">Hours worked</span>}</td>
                               <td className={cell}>
-                                <select aria-label="Type of hours" className={small} disabled={!editable} value={r.kind} onChange={(e) => setRow(r.key, { kind: e.target.value })}>
-                                  {KINDS.map((k) => (
-                                    <option key={k.key} value={k.key}>
-                                      {k.label}
-                                    </option>
-                                  ))}
-                                </select>
+                                <input type="time" aria-label="Start" className={`${small} w-28`} disabled={!editable || !timed} value={timed ? r.start_time : ''} onChange={(e) => setRow(r.key, { start_time: e.target.value })} />
                               </td>
                               <td className={cell}>
-                                <input type="time" aria-label="Start" className={`${small} w-28`} disabled={!editable} value={r.start_time} onChange={(e) => setRow(r.key, { start_time: e.target.value })} />
+                                <input type="time" aria-label="End" className={`${small} w-28`} disabled={!editable || !timed} value={timed ? r.end_time : ''} onChange={(e) => setRow(r.key, { end_time: e.target.value })} />
                               </td>
                               <td className={cell}>
-                                <input type="time" aria-label="End" className={`${small} w-28`} disabled={!editable} value={r.end_time} onChange={(e) => setRow(r.key, { end_time: e.target.value })} />
+                                <input inputMode="numeric" aria-label="Unpaid break in minutes" className={`${small} w-20`} disabled={!editable || !timed} value={timed ? r.break_minutes : ''} onChange={(e) => setRow(r.key, { break_minutes: e.target.value.replace(/[^0-9]/g, '') })} />
                               </td>
                               <td className={cell}>
-                                <input inputMode="numeric" aria-label="Unpaid break in minutes" className={`${small} w-20`} disabled={!editable} value={r.break_minutes} onChange={(e) => setRow(r.key, { break_minutes: e.target.value.replace(/[^0-9]/g, '') })} />
-                              </td>
-                              <td className={cell}>
-                                {auto != null ? (
+                                {r.kind === 'unpaid' ? (
+                                  <span className="text-xs text-slate-600">One unpaid day off</span>
+                                ) : auto != null ? (
                                   <span className="tabular-nums" title="Worked out from the start, end and break">
                                     {showHours(auto)}
                                   </span>
                                 ) : (
-                                  <input inputMode="decimal" aria-label="Hours" className={`${small} w-20`} disabled={!editable} value={r.hours} onChange={(e) => setRow(r.key, { hours: e.target.value.replace(/[^0-9.]/g, '') })} />
+                                  <>
+                                    <input
+                                      inputMode="decimal"
+                                      aria-label={r.kind === 'banked' ? 'Banked hours used' : 'Hours'}
+                                      aria-invalid={over || undefined}
+                                      className={`${small} ${r.kind === 'banked' ? 'w-40' : 'w-20'} ${over ? 'border-red-500' : ''}`}
+                                      disabled={!editable}
+                                      placeholder={r.kind === 'banked' ? `${showHours(availableFor(r.key))} hours available` : undefined}
+                                      value={r.hours}
+                                      onChange={(e) => {
+                                        const v = e.target.value.replace(/[^0-9.]/g, '')
+                                        setRow(r.key, { hours: v })
+                                      }}
+                                    />
+                                    {over && <p className="mt-0.5 text-xs text-red-700">Only {showHours(availableFor(r.key))} hours are available.</p>}
+                                  </>
                                 )}
                               </td>
                               <td className={cell}>
@@ -335,7 +446,7 @@ export default function TimesheetWeekPage() {
                                 {r.needs_review && <p className="mt-0.5 text-xs text-amber-800">Imported – needs review{r.review_note ? `: ${r.review_note}` : ''}</p>}
                               </td>
                               <td className={cell}>
-                                {editable && (
+                                {editable && (i > 0 || rows.length === 1) && (
                                   <button type="button" className="text-slate-500 hover:text-red-700" aria-label="Remove this row" onClick={() => setDrafts((l) => l.filter((x) => x.key !== r.key))}>
                                     ✕
                                   </button>
@@ -344,19 +455,19 @@ export default function TimesheetWeekPage() {
                             </tr>
                           )
                         })}
-                        <tr className={rows.length ? '' : 'border-t border-slate-100'}>
-                          <td className={`${cell} whitespace-nowrap`}>{rows.length === 0 ? showDate(day, 'EEE MMM d') : ''}</td>
-                          <td className={cell} colSpan={7}>
-                            {editable ? (
-                              <button type="button" className="text-xs text-blue-700 underline" onClick={() => addRow(day)}>
-                                + Add Hours
-                              </button>
-                            ) : (
-                              rows.length === 0 && <span className="text-xs text-slate-400">No hours.</span>
-                            )}
-                            {rows.length > 0 && <span className="float-right text-xs text-slate-500">Day total {showHours(total)}</span>}
-                          </td>
-                        </tr>
+                        {ordered.length > 0 && (
+                          <tr>
+                            <td className={cell} />
+                            <td className={cell} colSpan={7}>
+                              {editable && type !== 'unpaid' && (
+                                <button type="button" className="text-xs text-blue-700 underline" onClick={() => addRow(day)}>
+                                  {type === 'work' ? '+ Add Another Time' : '+ Add Hours Worked'}
+                                </button>
+                              )}
+                              <span className="float-right text-xs text-slate-500">{type === 'unpaid' ? 'Unpaid day off' : `Day total ${showHours(total)}`}</span>
+                            </td>
+                          </tr>
+                        )}
                       </Fragment>
                     )
                   })}
@@ -443,8 +554,8 @@ export default function TimesheetWeekPage() {
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
               <dt>Worked</dt>
               <dd className="text-right tabular-nums">{showHours(preview.worked)}</dd>
-              <dt>Banked time used</dt>
-              <dd className="text-right tabular-nums">{showHours(preview.banked)}</dd>
+              <dt>Banked hours used</dt>
+              <dd className={`text-right tabular-nums ${bankOver ? 'text-red-700' : ''}`}>{showHours(preview.banked)}</dd>
               <dt className="font-medium">Counted for overtime</dt>
               <dd className="text-right font-medium tabular-nums">{showHours(preview.total)}</dd>
               <dt>Regular</dt>
@@ -455,10 +566,10 @@ export default function TimesheetWeekPage() {
               <dd className="text-right tabular-nums">{showHours(preview.vacation)}</dd>
               <dt>Sick</dt>
               <dd className="text-right tabular-nums">{showHours(preview.sick)}</dd>
+              <dt>Stat holiday</dt>
+              <dd className="text-right tabular-nums">{showHours(statPreview)}</dd>
               <dt>Unpaid time off</dt>
-              <dd className="text-right tabular-nums">{showHours(preview.unpaid)}</dd>
-              <dt>Statutory holiday</dt>
-              <dd className="text-right tabular-nums">{showHours(week?.stat ?? 0)}</dd>
+              <dd className="text-right tabular-nums">{preview.unpaidDays === 1 ? '1 day' : `${preview.unpaidDays} days`}</dd>
               <dt>Banked this week (not paid now)</dt>
               <dd className="text-right tabular-nums">{showHours((week?.earned_regular ?? 0) + (week?.earned_overtime ?? 0))}</dd>
             </dl>
@@ -598,13 +709,13 @@ function BankDialog({
       <div className="space-y-3 text-sm">
         <p className="text-slate-600">The employee keeps these hours in the bank instead of being paid for them now, and uses them later for a full day or some hours.</p>
         <Field label="Day" htmlFor="bank-day">
-          <select id="bank-day" className={inputClass} value={day} onChange={(e) => setDay(e.target.value)}>
+          <SearchSelect id="bank-day" className={inputClass} value={day} onChange={(e) => setDay(e.target.value)}>
             {days.map((d) => (
               <option key={d} value={d}>
                 {showDate(d, 'EEEE MMM d')}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         <Field label="Hours" htmlFor="bank-hours" hint="A full day or part of a day.">
           <input id="bank-hours" inputMode="decimal" className={inputClass} value={hours} onChange={(e) => setHours(e.target.value.replace(/[^0-9.]/g, ''))} />

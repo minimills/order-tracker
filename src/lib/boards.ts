@@ -61,7 +61,17 @@ export type Card = {
   link_text?: string | null
   customer_label?: string | null
 }
-export type Checklist = { id: string; card_id: string; title: string; sort_order: number; stage_id: string | null; merge_into: string | null }
+export type Checklist = {
+  id: string
+  card_id: string
+  title: string
+  sort_order: number
+  stage_id: string | null
+  merge_into: string | null
+  /** 0073: copied from the build checklist (notes and "Should look like" pictures of the whole list). */
+  template_notes?: string | null
+  template_files?: string[]
+}
 export type ChecklistItem = {
   id: string
   checklist_id: string
@@ -78,6 +88,16 @@ export type ChecklistItem = {
   assignee_email?: string | null
   due_date?: string | null
   assigned_auto?: boolean
+  /** 0073: build checklist details copied from the template, and the sign-off. */
+  kind?: 'part' | 'task' | null
+  quantity?: number | null
+  unit?: string | null
+  part_number?: string | null
+  material_notes?: string | null
+  needs_signoff?: boolean
+  signoff_name?: string | null
+  signoff_at?: string | null
+  template_files?: string[]
 }
 /** One pause of a card's timer (item_id empty) or a task's (0038). */
 export type Pause = {
@@ -274,6 +294,8 @@ export function eventText(e: CardEvent) {
     case 'leftover_created': return `Leftover card created for ${d.machine} (${d.stage})`
     case 'leftover_merged': return `${d.count} leftover item${Number(d.count) === 1 ? '' : 's'} merged back as completed (${d.reason})`
     case 'task_renamed': return `Task renamed from “${d.old}” to “${d.new}”`
+    case 'task_signed': return `“${d.task}” signed off by ${d.name}`
+    case 'photo_compared': return `Photo of “${d.task}” compared with its reference`
     case 'task_due': return d.new ? `“${d.task}” due ${d.new}${d.old ? ` (was ${d.old})` : ''}` : `Due date of “${d.task}” removed`
     case 'task_assigned':
       return d.name

@@ -1,3 +1,4 @@
+import { useLiveReload } from './live'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { addDaysISO, todayISO } from './dates'
 import { fetchAll } from './fetchAll'
@@ -103,6 +104,11 @@ export function useSchedule(enabled = true, alsoOrderId?: string) {
     setDeadlines(dl)
     setLoading(false)
   }, [enabled, alsoOrderId, today])
+  useLiveReload(
+    ['app_settings', 'holiday_off_dates', 'machine_types', 'machine_type_step_stats', 'orders', 'order_machine_status', 'machine_steps', 'order_deadlines'],
+    load,
+    { enabled, delay: 800 },
+  )
 
   useEffect(() => {
     // load() only sets state after the database answers.

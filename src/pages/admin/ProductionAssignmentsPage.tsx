@@ -8,6 +8,8 @@ import { confirmAction } from '../../lib/confirm'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { useDepartments } from '../../lib/useDepartments'
+import SearchSelect from '../../components/SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type TemplateStage = { id: string; name: string; step: string; sort_order: number }
 type Rule = { id: string; stage_template_id: string; machine_type_id: string | null; assignee_type: 'user' | 'department'; user_email: string | null; department_id: string | null; applies_to: 'card' | 'tasks' | 'both' }
@@ -48,6 +50,7 @@ export default function ProductionAssignmentsPage() {
     setPeople(((p.data as Person[]) ?? []).sort((a, b) => a.name.localeCompare(b.name)))
     setTypes((t.data as MachineType[]) ?? [])
   }, [])
+  useLiveReload(['machine_types', 'people_choices', 'production_assignments', 'production_stage_template'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -149,13 +152,13 @@ export default function ProductionAssignmentsPage() {
                 <div className="space-y-2 border-t border-slate-100 pt-3">
                   <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))]">
                     <Field label="Assign" htmlFor={`pa-kind-${s.id}`}>
-                      <select id={`pa-kind-${s.id}`} className={`${narrowInputClass} w-full`} value={d.kind} onChange={(e) => set({ kind: e.target.value as Draft['kind'], who: '' })}>
+                      <SearchSelect id={`pa-kind-${s.id}`} className={`${narrowInputClass} w-full`} value={d.kind} onChange={(e) => set({ kind: e.target.value as Draft['kind'], who: '' })}>
                         <option value="user">A person</option>
                         <option value="department">A department</option>
-                      </select>
+                      </SearchSelect>
                     </Field>
                     <Field label={d.kind === 'user' ? 'Person' : 'Department'} htmlFor={`pa-who-${s.id}`}>
-                      <select id={`pa-who-${s.id}`} className={`${narrowInputClass} w-full`} value={d.who} onChange={(e) => set({ who: e.target.value })}>
+                      <SearchSelect id={`pa-who-${s.id}`} className={`${narrowInputClass} w-full`} value={d.who} onChange={(e) => set({ who: e.target.value })}>
                         <option value="">Choose…</option>
                         {d.kind === 'user'
                           ? people.map((p) => (
@@ -168,27 +171,27 @@ export default function ProductionAssignmentsPage() {
                                 {dep.name}
                               </option>
                             ))}
-                      </select>
+                      </SearchSelect>
                     </Field>
                     <Field label="Machine type" htmlFor={`pa-type-${s.id}`}>
-                      <select id={`pa-type-${s.id}`} className={`${narrowInputClass} w-full`} value={d.type} onChange={(e) => set({ type: e.target.value })}>
+                      <SearchSelect id={`pa-type-${s.id}`} className={`${narrowInputClass} w-full`} value={d.type} onChange={(e) => set({ type: e.target.value })}>
                         <option value="">Every machine type</option>
                         {types.map((t) => (
                           <option key={t.id} value={t.id}>
                             {t.name}
                           </option>
                         ))}
-                      </select>
+                      </SearchSelect>
                     </Field>
                     {d.kind === 'user' && (
                       <Field label="Put on" htmlFor={`pa-applies-${s.id}`}>
-                        <select id={`pa-applies-${s.id}`} className={`${narrowInputClass} w-full`} value={d.applies} onChange={(e) => set({ applies: e.target.value as Rule['applies_to'] })}>
+                        <SearchSelect id={`pa-applies-${s.id}`} className={`${narrowInputClass} w-full`} value={d.applies} onChange={(e) => set({ applies: e.target.value as Rule['applies_to'] })}>
                           {Object.entries(APPLIES).map(([k, v]) => (
                             <option key={k} value={k}>
                               {v}
                             </option>
                           ))}
-                        </select>
+                        </SearchSelect>
                       </Field>
                     )}
                   </div>

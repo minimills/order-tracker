@@ -8,6 +8,7 @@ import { fetchAll } from '../lib/fetchAll'
 import { friendlyError } from '../lib/format'
 import { stageLabel } from '../lib/stages'
 import { supabase } from '../lib/supabase'
+import { useLiveVersion } from '../lib/live'
 
 type OrderInfo = { order_code: string; customer_name: string; customer_company: string | null; customer_country: string | null; stage: string }
 
@@ -25,6 +26,7 @@ export default function ChecklistPrintPage() {
   const [sig, setSig] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const liveVersion = useLiveVersion(['machine_checklist_items', 'machine_checklist_status', 'machine_checklists', 'order_summary'])
   useEffect(() => {
     if (!supabase || !machineId) return
     let cancelled = false
@@ -54,7 +56,7 @@ export default function ChecklistPrintPage() {
     return () => {
       cancelled = true
     }
-  }, [machineId])
+  }, [machineId, liveVersion])
 
   const signed = Boolean(checklist?.signed_at)
 

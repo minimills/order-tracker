@@ -6,6 +6,9 @@ import Can from '../Can'
 import SerialNumber from '../SerialNumber'
 import { inputClass, narrowInputClass } from '../form'
 import Icon from '../Icon'
+import SearchSelect from '../SearchSelect'
+import ContactPicker from '../contacts/ContactPicker'
+import { useLiveVersion } from '../../lib/live'
 
 type Kind = 'order' | 'customer' | 'machine' | 'text'
 type Hit = { id: string; text: string; serial?: string | null }
@@ -19,6 +22,7 @@ export default function LinkPicker({ card, editable, busy, onSave }: { card: Car
   const [hits, setHits] = useState<Hit[] | null>(null)
   const [freeText, setFreeText] = useState('')
 
+  const liveVersion = useLiveVersion(['customer_list', 'order_machine_status', 'order_summary'])
   useEffect(() => {
     if (!supabase) return
     let stop = false
@@ -39,11 +43,11 @@ export default function LinkPicker({ card, editable, busy, onSave }: { card: Car
     return () => {
       stop = true
     }
-  }, [card.order_id, card.customer_id, card.machine_id])
+  }, [card.order_id, card.customer_id, card.machine_id, liveVersion])
 
   // The list shows straight away (latest first) and narrows as people type.
   useEffect(() => {
-    if (!supabase || kind === 'text') return
+    if (!supabase || kind === 'text' || kind === 'customer') return
     const term = q.trim().replace(/[%_,()]/g, '')
     const like = `%${term}%`
     const t = setTimeout(async () => {
@@ -57,11 +61,6 @@ export default function LinkPicker({ card, editable, busy, onSave }: { card: Car
             text: `Order ${r.order_code} · ${r.customer_company || r.customer_name}`,
           })),
         )
-      } else if (kind === 'customer') {
-        let qy = supabase!.from('customer_list').select('id, name, company').eq('archived', false)
-        if (term) qy = qy.or(`name.ilike.${like},company.ilike.${like}`)
-        const { data } = await qy.order('company', { nullsFirst: false }).order('name').limit(25)
-        setHits(((data ?? []) as { id: string; name: string; company: string | null }[]).map((r) => ({ id: r.id, text: r.company ? `${r.company} · ${r.name}` : r.name })))
       } else {
         let qy = supabase!.from('order_machine_status').select('id, serial_number, machine_type')
         if (term) qy = qy.or(`serial_number.ilike.${like},machine_type.ilike.${like}`)
@@ -107,7 +106,7 @@ export default function LinkPicker({ card, editable, busy, onSave }: { card: Car
         <Can permission="boards.card.link" level="edit">
           <div className="space-y-1">
             <div className="flex gap-1">
-              <select
+              <SearchSelect
                 aria-label="Link to"
                 className={`${narrowInputClass} w-28 py-1`}
                 value={kind}
@@ -118,10 +117,10 @@ export default function LinkPicker({ card, editable, busy, onSave }: { card: Car
                 }}
               >
                 <option value="order">Order</option>
-                <option value="customer">Customer</option>
+                <option value="customer">Contact</option>
                 <option value="machine">Machine</option>
                 <option value="text">Free text</option>
-              </select>
+              </SearchSelect>
               {kind === 'text' ? (
                 <input
                   aria-label="Link text"
@@ -137,11 +136,21 @@ export default function LinkPicker({ card, editable, busy, onSave }: { card: Car
                     }
                   }}
                 />
+              ) : kind === 'customer' ? (
+                <div className="min-w-0 flex-1">
+                  <ContactPicker
+                    aria-label="Contact"
+                    className={`${inputClass} py-1`}
+                    value=""
+                    disabled={busy}
+                    onChange={(id) => id && onSave({ ...keep, customer_id: id })}
+                  />
+                </div>
               ) : (
                 <input
                   aria-label="Search the list"
                   className={`${inputClass} py-1`}
-                  placeholder={kind === 'order' ? 'Search order # or customer' : kind === 'customer' ? 'Search name or company' : 'Search serial or machine'}
+                  placeholder={kind === 'order' ? 'Search order # or customer' : 'Search serial or machine'}
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                 />
@@ -159,7 +168,7 @@ export default function LinkPicker({ card, editable, busy, onSave }: { card: Car
               >
                 Save Changes
               </button>
-            ) : (
+            ) : kind === 'customer' ? null : (
               <ul className="max-h-48 overflow-y-auto rounded border border-slate-200 text-sm">
                 {hits === null && <li className="px-2 py-1 text-xs text-slate-500">Loading…</li>}
                 {hits?.length === 0 && <li className="px-2 py-1 text-xs text-slate-500">No matches found. Choose “Free text” to type a link.</li>}

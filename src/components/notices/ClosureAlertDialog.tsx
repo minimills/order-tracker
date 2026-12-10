@@ -7,6 +7,7 @@ import { CLOSURE_KINDS, refreshClosureAlerts, toLocalInput, type ClosureAlert, t
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
 import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../form'
+import SearchSelect from '../SearchSelect'
 
 /**
  * Post a closure / delay alert, or an update to one. Either way everyone is
@@ -64,7 +65,7 @@ export default function ClosureAlertDialog({ alert, onClose, onSaved }: { alert:
           Everyone receives this in the app, by phone push (even during quiet hours) and by email. It shows as a banner at the top of every page until you end it or its last date has passed.
         </p>
         <Field label="Type" htmlFor="ca-kind">
-          <select
+          <SearchSelect
             id="ca-kind"
             className={inputClass}
             value={kind}
@@ -80,7 +81,7 @@ export default function ClosureAlertDialog({ alert, onClose, onSaved }: { alert:
                 {k.label}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         <Field label="Title" htmlFor="ca-title">
           <input id="ca-title" className={inputClass} maxLength={120} value={title} placeholder="For example Office closed due to weather" onChange={(e) => setTitle(e.target.value)} />

@@ -1,3 +1,4 @@
+import { onLive } from './live'
 import { useEffect, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { cleanRichText } from './richText'
@@ -46,6 +47,8 @@ export type ChatMessage = {
   pinned_at: string | null
   pinned_by: string | null
   created_at: string
+  /** Photos and files attached (ids in `files`, record type chat_conversation; 0075). */
+  files?: string[]
 }
 export type Reaction = { message_id: string; user_email: string; emoji: string }
 export type Member = { conversation_id: string; user_email: string; role: string; notify: NotifyMode; removed: boolean; last_read_at: string }
@@ -127,15 +130,18 @@ export function useChatUnread(enabled: boolean) {
     if (!enabled || !supabase) return
     unreadListeners.push(setN)
     void refreshChatUnread()
-    const timer = window.setInterval(() => void refreshChatUnread(), 30_000)
-    const ch = supabase
-      .channel('chat-inbox')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, () => void refreshChatUnread())
-      .subscribe()
+    // Live through the shared connection (src/lib/live); a slow check stays as a fallback.
+    const timer = window.setInterval(() => void refreshChatUnread(), 120_000)
+    let t: number | undefined
+    const stop = onLive(['chat_unread_total'], () => {
+      window.clearTimeout(t)
+      t = window.setTimeout(() => void refreshChatUnread(), 300)
+    })
     return () => {
       unreadListeners = unreadListeners.filter((l) => l !== setN)
       window.clearInterval(timer)
-      void supabase?.removeChannel(ch)
+      window.clearTimeout(t)
+      stop()
     }
   }, [enabled])
   return n

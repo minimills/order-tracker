@@ -9,6 +9,8 @@ import { CURRENCIES, type Currency, type OrderSummaryRow } from '../../lib/types
 import { useOptionList } from '../../lib/useOptionList'
 import Can from '../Can'
 import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../form'
+import SearchSelect from '../SearchSelect'
+import { useEditGuard } from '../../lib/live'
 
 type Props = { order: OrderSummaryRow; onClose: () => void; onDone: () => void }
 
@@ -43,6 +45,30 @@ export default function EditOrderDialog({ order, onClose, onDone }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
+  // Someone else saves this order while the window is open: a notice, and a choice before saving over it.
+  const guard = useEditGuard({
+    table: 'orders',
+    id: order.id,
+    loaded: order.id,
+    dirty: true,
+    what: `Order ${order.order_code}`,
+    reload: async () => {
+      if (!supabase) return
+      const { data } = await supabase.from('order_summary').select('*').eq('id', order.id).maybeSingle()
+      const o = data as typeof order | null
+      if (!o) return
+      setExpected(o.expected_ship_date ?? '')
+      setQuote(o.quote_number ?? '')
+      setInvoice(o.invoice_number ?? '')
+      setActual(o.actual_ship_date ?? '')
+      setVoltage(o.voltage)
+      setDelivery(o.delivery_equipment)
+      setFreight(o.freight_type ?? '')
+      setCurrency(o.currency)
+      setTotal(o.order_total === null ? '' : String(o.order_total))
+    },
+  })
+
   // Keep the order's current value in the list even if it has since been archived.
   const voltageOptions = useOptionList('voltage', order.voltage)
   const deliveryOptions = useOptionList('delivery_equipment', order.delivery_equipment)
@@ -52,6 +78,7 @@ export default function EditOrderDialog({ order, onClose, onDone }: Props) {
 
   async function save() {
     if (!supabase) return
+    if (!(await guard.beforeSave())) return
     const changes: Record<string, unknown> = {}
     if (may.expected) changes.expected_ship_date = expected || null
     if (may.actual) changes.actual_ship_date = actual || null
@@ -142,30 +169,30 @@ export default function EditOrderDialog({ order, onClose, onDone }: Props) {
         </Can>
         <Can permission="order.field.voltage" level="edit">
           <Field label="Voltage" htmlFor="ed-voltage">
-            <select id="ed-voltage" className={inputClass} value={voltage} onChange={(e) => setVoltage(e.target.value)}>
+            <SearchSelect id="ed-voltage" className={inputClass} value={voltage} onChange={(e) => setVoltage(e.target.value)}>
               {voltageOptions.options.map((o) => (
                 <option key={o}>{o}</option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
         </Can>
         <Can permission="order.field.delivery_equipment" level="edit">
           <Field label="Delivery equipment" htmlFor="ed-delivery">
-            <select id="ed-delivery" className={inputClass} value={delivery} onChange={(e) => setDelivery(e.target.value)}>
+            <SearchSelect id="ed-delivery" className={inputClass} value={delivery} onChange={(e) => setDelivery(e.target.value)}>
               {deliveryOptions.options.map((o) => (
                 <option key={o}>{o}</option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
         </Can>
         <Can permission="order.field.freight_type" level="edit">
           <Field label="Freight type" htmlFor="ed-freight">
-            <select id="ed-freight" className={inputClass} value={freight} onChange={(e) => setFreight(e.target.value)}>
+            <SearchSelect id="ed-freight" className={inputClass} value={freight} onChange={(e) => setFreight(e.target.value)}>
               <option value="">Not decided yet</option>
               {freightOptions.options.map((o) => (
                 <option key={o}>{o}</option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
         </Can>
         <Can permission="order.field.order_total" level="edit">
@@ -175,7 +202,7 @@ export default function EditOrderDialog({ order, onClose, onDone }: Props) {
         </Can>
         <Can permission="order.field.currency" level="edit">
           <Field label="Currency" htmlFor="ed-currency">
-            <select
+            <SearchSelect
               id="ed-currency"
               className={inputClass}
               value={currency}
@@ -184,7 +211,7 @@ export default function EditOrderDialog({ order, onClose, onDone }: Props) {
               {CURRENCIES.map((c) => (
                 <option key={c}>{c}</option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
         </Can>
       </div>

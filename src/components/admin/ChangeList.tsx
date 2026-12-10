@@ -1,5 +1,5 @@
 export type SerialChange = { order: string; machine_type?: string; old: string | null; new: string | null }
-const place = (n: number | null) => {
+export const queuePlaceText = (n: number | null) => {
   if (n === null) return 'not in the queue'
   const s = ['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : Math.min(n % 10, 4) % 4] ?? 'th'
   return `${n}${n % 10 > 3 || n % 10 === 0 ? 'th' : s} in the queue`
@@ -21,7 +21,7 @@ export default function ChangeList({ positions = [], serials = [] }: { positions
           <ul className="mt-1 grid gap-x-6 sm:grid-cols-2">
             {positions.map((p) => (
               <li key={p.order} className="tabular-nums">
-                Order {p.order}: {place(p.old)} → <strong>{place(p.new)}</strong>
+                Order {p.order}: {queuePlaceText(p.old)} → <strong>{queuePlaceText(p.new)}</strong>
               </li>
             ))}
           </ul>

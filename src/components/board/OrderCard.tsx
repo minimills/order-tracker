@@ -11,6 +11,7 @@ import MachineChips, { type ChipMachine } from './MachineChips'
 import { kindBadge } from '../../lib/machines'
 import { DEADLINE_TONE, STEP_LABEL, type PromisedItem } from '../../lib/schedule'
 import { serviceDates, type ServiceInfo } from '../../lib/service'
+import { liveNewClass } from '../../lib/live'
 
 type Props = {
   order: OrderSummaryRow
@@ -77,7 +78,7 @@ export default function OrderCard(props: Props) {
       aria-label={opens ? `Order ${o.order_code}, open` : undefined}
       className={`relative rounded-md border border-slate-200 bg-white p-3 text-sm shadow-sm ${opens ? 'cursor-pointer hover:border-slate-400 hover:shadow focus:ring-2 focus:ring-blue-400 focus:outline-none' : ''} ${
         props.draggable ? 'cursor-grab active:cursor-grabbing' : ''
-      } ${props.dragging ? 'opacity-40' : ''}`}
+      } ${props.dragging ? 'opacity-40' : ''} ${liveNewClass('orders', o.id)}`}
     >
       {dropHint === 'before' && <div className="absolute -top-1.5 right-0 left-0 h-1 rounded bg-blue-500" />}
       {dropHint === 'after' && <div className="absolute right-0 -bottom-1.5 left-0 h-1 rounded bg-blue-500" />}

@@ -7,6 +7,8 @@ import { supabase } from '../../lib/supabase'
 import { useTargets } from '../../lib/useTargets'
 import { buttonClass, narrowInputClass, Modal, secondaryButtonClass } from '../form'
 import TargetPicker, { type Target } from './TargetPicker'
+import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 /** Share a board with people, groups, departments or everyone. */
 export default function ShareDialog({ board, onClose, onChanged }: { board: Board; onClose: () => void; onChanged: () => void }) {
@@ -20,6 +22,7 @@ export default function ShareDialog({ board, onClose, onChanged }: { board: Boar
     const { data } = await supabase!.from('board_shares').select('*').eq('board_id', board.id).order('created_at')
     setShares((data as Share[]) ?? [])
   }, [board.id])
+  useLiveReload(['board_shares'], load)
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect
     load()
@@ -73,13 +76,13 @@ export default function ShareDialog({ board, onClose, onChanged }: { board: Boar
         {shares.map((s) => (
           <li key={s.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
             <span className="flex-1">{nameOf(s.share_type, s.target)}</span>
-            <select aria-label={`Access for ${nameOf(s.share_type, s.target)}`} className={`${narrowInputClass} w-48 py-1`} value={s.level} onChange={(e) => change(s, e.target.value as ShareLevel)}>
+            <SearchSelect aria-label={`Access for ${nameOf(s.share_type, s.target)}`} className={`${narrowInputClass} w-48 py-1`} value={s.level} onChange={(e) => change(s, e.target.value as ShareLevel)}>
               {(Object.keys(SHARE_LEVEL_TEXT) as ShareLevel[]).map((l) => (
                 <option key={l} value={l}>
                   {SHARE_LEVEL_TEXT[l]}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
             <button type="button" className="text-xs text-red-700 underline" onClick={() => remove(s)}>
               Stop Sharing
             </button>
@@ -91,13 +94,13 @@ export default function ShareDialog({ board, onClose, onChanged }: { board: Boar
         <div className="text-sm font-medium">Share with</div>
         <TargetPicker value={target} onChange={setTarget} />
         <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="Access" className={`${narrowInputClass} w-56`} value={level} onChange={(e) => setLevel(e.target.value as ShareLevel)}>
+          <SearchSelect aria-label="Access" className={`${narrowInputClass} w-56`} value={level} onChange={(e) => setLevel(e.target.value as ShareLevel)}>
             {(Object.keys(SHARE_LEVEL_TEXT) as ShareLevel[]).map((l) => (
               <option key={l} value={l}>
                 {SHARE_LEVEL_TEXT[l]}
               </option>
             ))}
-          </select>
+          </SearchSelect>
           <button type="button" className={buttonClass} onClick={add} disabled={busy}>
             Share
           </button>

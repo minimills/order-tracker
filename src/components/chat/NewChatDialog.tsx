@@ -9,6 +9,7 @@ import type { Person } from '../../lib/chat'
 import { friendlyError } from '../../lib/format'
 import { usePermissions } from '../../lib/permissions'
 import { supabase } from '../../lib/supabase'
+import { useLiveVersion } from '../../lib/live'
 
 /** Start a direct message (one person) or a group chat (a name and several people). */
 export default function NewChatDialog({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
@@ -23,9 +24,10 @@ export default function NewChatDialog({ onClose, onCreated }: { onClose: () => v
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
 
+  const liveVersion = useLiveVersion(['chat_people'])
   useEffect(() => {
     supabase?.rpc('chat_people').then(({ data }) => setPeople(((data as Person[] | null) ?? []).filter((p) => p.email !== me)))
-  }, [me])
+  }, [me, liveVersion])
 
   const shown = people.filter((p) => `${p.name} ${p.email}`.toLowerCase().includes(q.trim().toLowerCase()))
 

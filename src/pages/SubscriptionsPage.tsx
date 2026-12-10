@@ -19,6 +19,8 @@ import { usePermissions } from '../lib/permissions'
 import { daysUntil, loadSubscriptions, periodOf, PERIODS, renewalText, statusOf, SUB_STATUSES, type SubscriptionRow, type Totals } from '../lib/subscriptions'
 import { supabase } from '../lib/supabase'
 import { ACTION } from '../lib/wording'
+import SearchSelect from '../components/SearchSelect'
+import { useLiveReload } from '../lib/live'
 
 const cad = (n: number | null | undefined) => (n == null ? '—' : formatMoney(n, 'CAD'))
 
@@ -49,6 +51,7 @@ export default function SubscriptionsPage() {
       setTotals((data as Totals | null) ?? null)
     }
   }, [archived, costs])
+  useLiveReload(['subscription_list', 'subscription_totals'], load)
   useEffect(() => {
     load()
   }, [load])
@@ -171,7 +174,7 @@ export default function SubscriptionsPage() {
             <input id="sp-q" className={`${narrowInputClass} w-56`} value={q} placeholder="Name, vendor, plan or person" onChange={(e) => set('q', e.target.value || null)} />
           </Field>
           <Field label="Status" htmlFor="sp-status">
-            <select id="sp-status" className={narrowInputClass} value={status} onChange={(e) => set('status', e.target.value === 'open' ? null : e.target.value)}>
+            <SearchSelect id="sp-status" className={narrowInputClass} value={status} onChange={(e) => set('status', e.target.value === 'open' ? null : e.target.value)}>
               <option value="open">Active and to be cancelled</option>
               <option value="all">Every status</option>
               {SUB_STATUSES.map((s) => (
@@ -179,17 +182,17 @@ export default function SubscriptionsPage() {
                   {s.label}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
           <Field label="Billing cycle" htmlFor="sp-period">
-            <select id="sp-period" className={narrowInputClass} value={period} onChange={(e) => set('period', e.target.value || null)}>
+            <SearchSelect id="sp-period" className={narrowInputClass} value={period} onChange={(e) => set('period', e.target.value || null)}>
               <option value="">Every cycle</option>
               {PERIODS.map((p) => (
                 <option key={p.key} value={p.key}>
                   {p.label}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
           {can('subscriptions') && (
             <label className="flex items-center gap-2 pb-2 text-sm">

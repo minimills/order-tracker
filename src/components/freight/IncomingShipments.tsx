@@ -16,6 +16,8 @@ import { usePermissions } from '../../lib/permissions'
 import { supabase } from '../../lib/supabase'
 import { useOptionList } from '../../lib/useOptionList'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 export type Incoming = {
   id: string
@@ -62,7 +64,7 @@ export default function IncomingShipments() {
   const from = params.get('ifrom2') ?? `${today.slice(0, 4)}-01-01`
   const to = params.get('ito2') ?? today
   const showArchived = params.get('iarch') === '1'
-  const { options: types } = useOptionList('incoming_delivery_type')
+  const { options: types, create: createType } = useOptionList('incoming_delivery_type')
   const set = (k: string, v: string) =>
     setParams(
       (p) => {
@@ -80,6 +82,7 @@ export default function IncomingShipments() {
     if (r.error) toast.error(friendlyError(r.error))
     setRows(r.data)
   }, [])
+  useLiveReload(['incoming_shipments'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -141,14 +144,14 @@ export default function IncomingShipments() {
         </label>
         <label className="flex flex-col gap-0.5">
           <span className="text-xs text-slate-600">Type of delivery</span>
-          <select className={`${inputClass} w-40`} value={type} onChange={(e) => set('itype', e.target.value)}>
+          <SearchSelect className={`${inputClass} w-40`} value={type} onChange={(e) => set('itype', e.target.value)}>
             <option value="">Every type</option>
             {types.map((t) => (
               <option key={t} value={t}>
                 {t}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </label>
         <label className="flex flex-col gap-0.5">
           <span className="text-xs text-slate-600">Received from</span>
@@ -257,6 +260,7 @@ export default function IncomingShipments() {
         <IncomingDialog
           shipment={editing === 'new' ? null : editing}
           types={types}
+          createType={createType}
           readOnly={!can('freight.incoming', 'edit')}
           onClose={() => setEditing(null)}
           onSaved={() => {
@@ -270,7 +274,7 @@ export default function IncomingShipments() {
 }
 
 /** Add or change one incoming shipment. */
-function IncomingDialog({ shipment, types, readOnly, onClose, onSaved }: { shipment: Incoming | null; types: string[]; readOnly: boolean; onClose: () => void; onSaved: () => void }) {
+function IncomingDialog({ shipment, types, createType, readOnly, onClose, onSaved }: { shipment: Incoming | null; types: string[]; createType?: (text: string) => Promise<string | undefined>; readOnly: boolean; onClose: () => void; onSaved: () => void }) {
   const [f, setF] = useState(() => ({
     supplier: shipment?.supplier ?? '',
     description: shipment?.description ?? '',
@@ -340,7 +344,7 @@ function IncomingDialog({ shipment, types, readOnly, onClose, onSaved }: { shipm
           <input id="inc-received" type="date" className={inputClass} disabled={readOnly} value={f.received_on} onChange={(e) => setF({ ...f, received_on: e.target.value })} />
         </Field>
         <Field label="Type of delivery" htmlFor="inc-type">
-          <select id="inc-type" className={inputClass} disabled={readOnly} value={f.delivery_type} onChange={(e) => setF({ ...f, delivery_type: e.target.value })}>
+          <SearchSelect id="inc-type" className={inputClass} disabled={readOnly} value={f.delivery_type} onChange={(e) => setF({ ...f, delivery_type: e.target.value })} onCreate={createType}>
             <option value="">Not set</option>
             {f.delivery_type && !types.includes(f.delivery_type) && <option value={f.delivery_type}>{f.delivery_type}</option>}
             {types.map((t) => (
@@ -348,16 +352,16 @@ function IncomingDialog({ shipment, types, readOnly, onClose, onSaved }: { shipm
                 {t}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         {text('carrier', 'Carrier')}
         {text('tracking_number', 'Tracking number')}
         <div className="grid grid-cols-2 gap-3">
           <Field label="Currency" htmlFor="inc-cur">
-            <select id="inc-cur" className={inputClass} disabled={readOnly} value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })}>
+            <SearchSelect id="inc-cur" className={inputClass} disabled={readOnly} value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })}>
               <option value="CAD">CAD</option>
               <option value="USD">USD</option>
-            </select>
+            </SearchSelect>
           </Field>
           {f.currency === 'USD' && (
             <Field label="Exchange rate" htmlFor="inc-rate" hint="USD to CAD">

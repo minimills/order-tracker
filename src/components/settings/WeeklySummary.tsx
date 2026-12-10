@@ -5,6 +5,8 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import Can from '../Can'
 import { narrowInputClass, secondaryButtonClass, Switch } from '../form'
+import SearchSelect from '../SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type Block = { key: string; title: string; description: string; allowed: boolean }
 type Data = {
@@ -43,6 +45,7 @@ export default function WeeklySummary() {
     setModes(out)
     setMe(u.data.user?.email?.toLowerCase() ?? '')
   }, [])
+  useLiveReload(['my_weekly_summary', 'notification_kinds', 'notification_settings'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -88,13 +91,13 @@ export default function WeeklySummary() {
           <div className="flex flex-wrap items-end gap-3">
             <label>
               <span className="mb-1 block text-slate-600">Day</span>
-              <select className={`${narrowInputClass} w-36`} value={s.weekday} onChange={(e) => save({ weekday: Number(e.target.value) })}>
+              <SearchSelect className={`${narrowInputClass} w-36`} value={s.weekday} onChange={(e) => save({ weekday: Number(e.target.value) })}>
                 {DAYS.map((x, i) => (
                   <option key={x} value={i + 1}>
                     {x}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </label>
             <label>
               <span className="mb-1 block text-slate-600">Time (Halifax)</span>

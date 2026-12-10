@@ -1,3 +1,4 @@
+// @live-exempt only saves; the notices come from the Notice Board page, which reloads live.
 // @permission-scope notices
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
@@ -26,6 +27,10 @@ import ReactionChip from './ReactionChip'
 import Icon from '../Icon'
 import RichText from '../RichText'
 import { narrowInputClass } from '../form'
+import Avatar from '../Avatar'
+import FilesPanel from '../files/FilesPanel'
+import type { RecordFiles } from '../../lib/files'
+import { liveNewClass } from '../../lib/live'
 
 type Props = {
   notice: Notice
@@ -44,6 +49,8 @@ type Props = {
   onChanged: () => void
   /** Called once when an unread notice has been on the screen (it is then marked read). */
   onSeen?: () => void
+  /** Attachments of every notice on the board, loaded once by the page. */
+  files?: RecordFiles
 }
 
 /** One notice: a sticky note (or a white pinned card) on the board. */
@@ -135,7 +142,7 @@ export default function NoticeCard(props: Props) {
       style={style}
       className={`keep-light relative flex flex-col rounded-sm border px-4 pb-3 pt-5 text-slate-800 ${boardLook} ${
         n.priority === 'urgent' ? 'ring-2 ring-red-500/70' : ''
-      } ${highlight ? 'outline outline-3 outline-offset-4 outline-blue-500' : ''} ${scheduled ? 'opacity-80' : ''}`}
+      } ${highlight ? 'outline outline-3 outline-offset-4 outline-blue-500' : ''} ${scheduled ? 'opacity-80' : ''} ${liveNewClass('notices', n.id)}`}
     >
       {/* Pin or tape at the top */}
       {layout === 'board' &&
@@ -173,8 +180,16 @@ export default function NoticeCard(props: Props) {
         </button>
       )}
 
+      {props.files?.files.some((f) => f.record_id === n.id) && (
+        <Can permission="notices.attachments">
+          <div className="mt-2">
+            <FilesPanel recordType="notice" recordId={n.id} permission="notices.attachments" canAdd={false} compact store={props.files} filter={(f) => f.record_id === n.id} />
+          </div>
+        </Can>
+      )}
       <div className="mt-3 space-y-0.5 border-t border-black/10 pt-2 text-xs text-slate-600">
         <div>
+          <Avatar email={n.author_email} name={n.author_name ?? 'Former user'} size="xs" className="mr-1 align-[-0.3em]" />
           Posted by {n.author_name ?? 'someone who has left'} · {showDay(n.created_at)}
           {n.edited_at && (
             <span title={`Updated ${showDateTime(n.edited_at)}${n.edited_by ? ` by ${n.edited_by}` : ''}`}> · Updated {showDay(n.edited_at)}</span>
@@ -294,6 +309,7 @@ export default function NoticeCard(props: Props) {
             {comments.map((c) => (
               <div key={c.id} className="group">
                 <div className="text-xs text-slate-500">
+                  <Avatar email={c.author_email} name={c.author_name ?? 'Former user'} size="xs" className="mr-1 align-[-0.3em]" />
                   <span className="font-medium text-slate-700">{c.author_name ?? 'Former user'}</span> · {showDateTime(c.created_at)}
                   {(c.author_email === me || canManage) && (
                     <button type="button" className="ml-2 text-red-700 underline" onClick={() => deleteComment(c.id)}>

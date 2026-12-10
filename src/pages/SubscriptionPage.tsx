@@ -20,6 +20,7 @@ import { formatMoney, friendlyError } from '../lib/format'
 import { DECISIONS, loadSubscription, periodOf, renewalText, statusOf, type Decision, type SubscriptionRow } from '../lib/subscriptions'
 import { supabase } from '../lib/supabase'
 import { ACTION, confirmText } from '../lib/wording'
+import { useLiveReload } from '../lib/live'
 
 type DecisionRow = { id: string; renewal_date: string | null; decision: Decision; note: string | null; by_name: string | null; at: string }
 type Check = { id: string; user_email: string; renewal_date: string | null; asked_at: string; asked_by_name: string | null; answer: 'using' | 'not_using' | null; answered_at: string | null; note: string | null }
@@ -52,6 +53,7 @@ export default function SubscriptionPage() {
     setChecks((c.data as Check[] | null) ?? [])
     setEvents((e.data as Event[] | null) ?? [])
   }, [id])
+  useLiveReload(['subscription_decisions', 'subscription_events', 'subscription_list', 'subscription_usage_checks'], load)
   useEffect(() => {
     load()
   }, [load])

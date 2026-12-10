@@ -1,3 +1,4 @@
+// @live-exempt draws the rows CalendarPage loads (live there); reads nothing itself.
 // @permission-scope service.calendar, service.calendar.navigate
 // The views of the Calendar (only reachable from CalendarPage, which
 // decides who may create, open, move and resize entries).

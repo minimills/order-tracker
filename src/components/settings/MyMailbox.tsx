@@ -1,3 +1,4 @@
+// @live-exempt own mailbox settings; user_mailboxes holds secrets and is not published.
 // @permission-scope settings.mailbox
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -11,6 +12,7 @@ import { ACTION } from '../../lib/wording'
 import Can from '../Can'
 import { buttonClass, Field, inputClass, narrowInputClass, secondaryButtonClass } from '../form'
 import SenderLine from '../email/SenderLine'
+import SearchSelect from '../SearchSelect'
 
 type Form = { from_address: string; from_name: string; smtp_host: string; smtp_port: string; smtp_security: 'ssl' | 'starttls'; smtp_username: string; password: string; save_sent: boolean; imap_host: string; imap_port: string }
 
@@ -153,7 +155,7 @@ export default function MyMailbox() {
               <Field label="Port and security" htmlFor="mb-port">
                 <div className="flex gap-2">
                   <input id="mb-port" inputMode="numeric" className={`${narrowInputClass} w-20 flex-none`} value={f.smtp_port} onChange={set('smtp_port')} />
-                  <select
+                  <SearchSelect
                     aria-label="Security"
                     className={`${narrowInputClass} min-w-0 flex-1`}
                     value={f.smtp_security}
@@ -161,7 +163,7 @@ export default function MyMailbox() {
                   >
                     <option value="ssl">SSL / TLS (port 465)</option>
                     <option value="starttls">STARTTLS (port 587)</option>
-                  </select>
+                  </SearchSelect>
                 </div>
               </Field>
             </div>

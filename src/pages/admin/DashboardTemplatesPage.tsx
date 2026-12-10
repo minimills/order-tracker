@@ -12,6 +12,7 @@ import { supabase } from '../../lib/supabase'
 import { useDepartments } from '../../lib/useDepartments'
 import type { Widget } from '../../lib/widgets'
 import { ACTION } from '../../lib/wording'
+import { useLiveReload } from '../../lib/live'
 
 type Template = { id: string; name: string; description: string | null; widgets: Widget[]; layouts: Layouts; locked: boolean; archived: boolean; updated_at: string }
 type Target = { template_id: string; target_type: 'user' | 'department'; target: string }
@@ -38,6 +39,7 @@ export default function DashboardTemplatesPage() {
     setTargets((g.data as Target[]) ?? [])
     setPeople(((p.data as { email: string; name: string | null }[]) ?? []).map((x) => ({ email: x.email, name: x.name || x.email })))
   }, [])
+  useLiveReload(['dashboard_template_people_choices', 'dashboard_template_targets', 'dashboard_templates'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect

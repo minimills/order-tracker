@@ -19,6 +19,15 @@ export const RECORD_LABELS: Record<string, string> = {
   proto_project: 'R&D project',
   proto_material: 'R&D cost receipt',
   proto_log_entry: 'R&D progress log',
+  profile: 'Profile photo',
+  customer_update: 'Customer update',
+  build_checklist_item: 'Build checklist item',
+  build_checklist: 'Build checklist',
+  board_checklist_item: 'Card checklist item',
+  board_checklist: 'Card checklist',
+  chat_conversation: 'Chat',
+  notice: 'Notice',
+  company_event: 'Event',
 }
 
 export type FileSettings = {
@@ -28,6 +37,8 @@ export type FileSettings = {
   free_limit_gb: number
   warn_percent: number
   stop_at_limit: boolean
+  /** The largest total of files attached to one email (0075). */
+  email_attach_mb: number
 }
 
 export const DEFAULT_FILE_SETTINGS: FileSettings = {
@@ -37,6 +48,7 @@ export const DEFAULT_FILE_SETTINGS: FileSettings = {
   free_limit_gb: 10,
   warn_percent: 80,
   stop_at_limit: true,
+  email_attach_mb: 15,
 }
 
 /** Pictures the browser can shrink (GIFs keep their animation, SVGs are drawings: both kept as they are). */

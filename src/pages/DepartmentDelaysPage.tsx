@@ -10,6 +10,9 @@ import { addDays, STEP_LABEL, STEPS, type StepKey } from '../lib/schedule'
 import { supabase } from '../lib/supabase'
 import { BOARD_STAGES, type OrderSummaryRow } from '../lib/types'
 import PrintButton from '../components/print/PrintButton'
+import SearchSelect from '../components/SearchSelect'
+import { useLiveVersion } from '../lib/live'
+import { usePermissions } from '../lib/permissions'
 
 type Dept = StepKey | 'shipping'
 const DEPTS: Dept[] = [...STEPS.map((s) => s.key), 'shipping']
@@ -40,9 +43,26 @@ export default function DepartmentDelaysPage() {
   const period = PERIODS.some((p) => p.value === params.get('months')) ? params.get('months')! : '12'
   const [results, setResults] = useState<Result[]>([])
   const [overdue, setOverdue] = useState<Open[]>([])
+  // 0073: deadlines of build checklist items (and any task with a due date on a production board).
+  const [itemResults, setItemResults] = useState<Result[]>([])
+  const [itemOverdue, setItemOverdue] = useState<Map<string, number>>(new Map())
+  const { can } = usePermissions()
+  const itemsVersion = useLiveVersion(['checklist_item_results', 'board_checklist_items'])
+  useEffect(() => {
+    if (!supabase || !can('reports.department_delays.items')) return
+    Promise.all([
+      fetchAll<Omit<Result, 'dept'> & { step: StepKey }>(() => supabase!.from('checklist_item_results').select('step, due_on, done_on, days_late').order('item_id')),
+      supabase.rpc('checklist_items_overdue'),
+    ]).then(([r, o]) => {
+      if (r.error) toast.error(friendlyError(r.error))
+      setItemResults(r.data.map((x) => ({ ...x, dept: x.step as Dept })))
+      setItemOverdue(new Map(((o.data as { step: string; items: number }[] | null) ?? []).map((x) => [x.step, x.items])))
+    })
+  }, [itemsVersion, can])
   const [loading, setLoading] = useState(true)
   const today = todayISO()
 
+  const liveVersion = useLiveVersion(['deadline_results', 'machine_steps', 'order_deadlines', 'order_summary'])
   useEffect(() => {
     if (!supabase) return
     Promise.all([
@@ -64,10 +84,11 @@ export default function DepartmentDelaysPage() {
       setOverdue(d.data.filter((x) => onBoard.has(x.order_id) && !doneSet.has(`${x.machine_id}:${x.step}`)))
       setLoading(false)
     })
-  }, [today])
+  }, [today, liveVersion])
 
   const from = period === 'all' ? '' : addDays(today, -Math.round(Number(period) * 30.44))
   const shown = useMemo(() => results.filter((r) => r.done_on >= from), [results, from])
+  const itemsShown = useMemo(() => itemResults.filter((r) => r.done_on >= from), [itemResults, from])
   const months = useMemo(() => [...new Set(shown.map((r) => r.done_on.slice(0, 7)))].sort().reverse(), [shown])
 
   // Summary boxes: the whole period, plus the worst department this month.
@@ -107,7 +128,7 @@ export default function DepartmentDelaysPage() {
             </p>
           </div>
           <Can permission="reports.department_delays.period">
-            <select
+            <SearchSelect
               aria-label="Period"
               className={`${inputClass} w-44`}
               value={period}
@@ -121,7 +142,7 @@ export default function DepartmentDelaysPage() {
                   {p.label}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Can>
         </div>
 
@@ -191,6 +212,46 @@ export default function DepartmentDelaysPage() {
               Days are calendar days. “Overdue now” means deadlines that have passed on orders in the shop queue and are
               not yet marked complete. {from && `Showing work finished since ${showDate(from)}.`}
             </p>
+
+            <Can permission="reports.department_delays.items">
+              <section className="rounded-lg border border-slate-200 bg-white p-4" data-print-section="Checklist Item Deadlines">
+                <h2 className="font-semibold">Checklist Item Deadlines</h2>
+                <p className="mb-2 text-xs text-slate-500">
+                  Parts and tasks on production cards that have their own deadline (from Admin → Build Checklists or set on the card), by the
+                  department of the stage they belong to.
+                </p>
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-sm">
+                    <thead className="text-left text-xs text-slate-500">
+                      <tr>
+                        <th className="py-1 pr-3 font-normal">Department</th>
+                        <th className="px-2 py-1 text-right font-normal">Finished</th>
+                        <th className="px-2 py-1 text-right font-normal">On time</th>
+                        <th className="px-2 py-1 text-right font-normal">Average days late (when late)</th>
+                        <th className="px-2 py-1 text-right font-normal">Overdue now</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {STEPS.map(({ key }) => {
+                        const sum = summarize(itemsShown.filter((r) => r.dept === key))
+                        const open = itemOverdue.get(key) ?? 0
+                        return (
+                          <tr key={key}>
+                            <td className="py-1.5 pr-3 font-medium">{STEP_LABEL[key]}</td>
+                            <td className="px-2 py-1.5 text-right tabular-nums">{sum.count}</td>
+                            <td className={`px-2 py-1.5 text-right tabular-nums ${sum.onTime !== null && sum.onTime < 80 ? 'font-medium text-red-700' : ''}`}>
+                              {sum.onTime === null ? '—' : `${sum.onTime}%`}
+                            </td>
+                            <td className="px-2 py-1.5 text-right tabular-nums">{sum.avgLate === null ? '—' : sum.avgLate}</td>
+                            <td className={`px-2 py-1.5 text-right tabular-nums ${open ? 'font-medium text-red-700' : 'text-slate-400'}`}>{open}</td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </Can>
 
             <Can permission="reports.department_delays.by_month">
               <section className="rounded-lg border border-slate-200 bg-white p-4">

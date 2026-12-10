@@ -28,8 +28,11 @@ import {
 } from '../lib/notices'
 import { usePermissions } from '../lib/permissions'
 import { supabase } from '../lib/supabase'
+import { useRecordFiles } from '../lib/files'
 import { useOptionList } from '../lib/useOptionList'
 import PrintButton from '../components/print/PrintButton'
+import SearchSelect from '../components/SearchSelect'
+import { isLiveReload, useLiveReload } from '../lib/live'
 
 const EMPTY: BoardData = { notices: [], audience: [], reads: [], reactions: [], comments: [] }
 
@@ -73,13 +76,14 @@ export default function NoticeBoardPage() {
     }
     setLoading(false)
   }, [tab, can])
+  useLiveReload(['notice_audience', 'notice_comments', 'notice_reactions', 'notice_reads', 'notices'], load)
 
   // Scheduled notices and reminders are also sent by the database every minute;
   // opening the board sends any that are due straight away.
   useEffect(() => {
     if (view !== 'team') return
     // oxlint-disable-next-line react/set-state-in-effect
-    setLoading(true)
+    if (!isLiveReload()) setLoading(true)
     void (supabase?.rpc('notice_board_tick') ?? Promise.resolve()).then(() => load())
   }, [view, load])
 
@@ -140,6 +144,8 @@ export default function NoticeBoardPage() {
   const newCount = newIds?.size ?? 0
   const filtering = !!(q || cat || pri || mine || onlyNew)
 
+  const noticeIds = useMemo(() => data.notices.map((n) => n.id), [data.notices])
+  const noticeFiles = useRecordFiles('notice', can('notices.attachments') && noticeIds.length ? noticeIds : null)
   const audienceText = (n: Notice) => (n.audience_everyone ? 'Everyone' : audienceOf(n.id).map(choices.nameOf).join(', ') || 'Chosen people')
   // Drawn inside the page's <Can permission="notices"> below.
   /* @rendered-inside-can */ const card = (n: Notice, layout: 'board' | 'list') => (
@@ -159,6 +165,7 @@ export default function NoticeBoardPage() {
       onEdit={() => setEditing(n)}
       onAcks={() => setAcks(n)}
       onChanged={load}
+      files={noticeFiles}
     />
   )
   const grid = 'grid grid-cols-1 items-start gap-6 sm:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] md:gap-8'
@@ -276,22 +283,22 @@ export default function NoticeBoardPage() {
                       onChange={(e) => set({ q: e.target.value || null })}
                     />
                   </label>
-                  <select aria-label="Category" className={`${narrowInputClass} w-40`} value={cat} onChange={(e) => set({ cat: e.target.value || null })}>
+                  <SearchSelect aria-label="Category" className={`${narrowInputClass} w-40`} value={cat} onChange={(e) => set({ cat: e.target.value || null })}>
                     <option value="">All categories</option>
                     {categories.options.map((c) => (
                       <option key={c} value={c}>
                         {c}
                       </option>
                     ))}
-                  </select>
-                  <select aria-label="Priority" className={`${narrowInputClass} w-36`} value={pri} onChange={(e) => set({ pri: e.target.value || null })}>
+                  </SearchSelect>
+                  <SearchSelect aria-label="Priority" className={`${narrowInputClass} w-36`} value={pri} onChange={(e) => set({ pri: e.target.value || null })}>
                     <option value="">All priorities</option>
                     {(Object.keys(PRIORITY) as Priority[]).map((p) => (
                       <option key={p} value={p}>
                         {PRIORITY[p].label}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                   <label className="flex items-center gap-1.5 text-sm">
                     <input type="checkbox" className="h-4 w-4" checked={mine} onChange={(e) => set({ mydept: e.target.checked ? '1' : null })} />
                     For my department

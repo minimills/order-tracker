@@ -1,4 +1,4 @@
-import { Route, Routes, Navigate, useLocation } from 'react-router-dom'
+import { Route, Routes, Navigate, useLocation, useParams } from 'react-router-dom'
 import Layout from './components/Layout'
 import HomeRedirect from './components/HomeRedirect'
 import Page from './components/Page'
@@ -25,6 +25,7 @@ import TemplatesPage from './pages/admin/TemplatesPage'
 import CeAdminPage from './pages/admin/CeAdminPage'
 import EmailTemplatesPage from './pages/admin/EmailTemplatesPage'
 import EmailSignaturesPage from './pages/admin/EmailSignaturesPage'
+import CustomerTrackingPage from './pages/admin/CustomerTrackingPage'
 import CalendarSettingsPage from './pages/admin/CalendarSettingsPage'
 import BoardAdminPage from './pages/admin/BoardAdminPage'
 import CompanyPage from './pages/admin/CompanyPage'
@@ -191,8 +192,9 @@ export default function App() {
         <Route path="orders/new" element={<Page permission="orders.new" level="edit"><NewOrderPage /></Page>} />
         <Route path="orders/:id" element={<Page permission="order.page"><OrderPage /></Page>} />
         <Route path="contacts" element={<Page permission="contacts"><ContactsPage /></Page>} />
-        <Route path="contacts/new" element={<Page permission="contacts.create" level="edit"><ContactPage /></Page>} />
-        <Route path="contacts/:id" element={<Page permission="contacts"><ContactPage /></Page>} />
+        {/* Keyed: /contacts/new and /contacts/:id must not share one page instance (the "Add Person" bug, December 2026). */}
+        <Route path="contacts/new" element={<Page permission="contacts.create" level="edit"><ContactPage key="new" /></Page>} />
+        <Route path="contacts/:id" element={<Page permission="contacts"><KeyedContactPage /></Page>} />
         <Route path="machines" element={<Page permission="machines"><MachinePage /></Page>} />
         <Route path="machines/refurb/:id" element={<Page permission="refurb"><RefurbPage /></Page>} />
         <Route path="machines/:id" element={<Page permission="machines"><MachinePage /></Page>} />
@@ -272,6 +274,7 @@ export default function App() {
           <Route path="calendar" element={<Page permission="admin.calendar" level="edit"><CalendarSettingsPage /></Page>} />
           <Route path="email-templates" element={<Page permission="admin.email_templates" level="edit"><EmailTemplatesPage /></Page>} />
           <Route path="email-signatures" element={<Page permission="admin.email_signatures" level="edit"><EmailSignaturesPage /></Page>} />
+          <Route path="customer-tracking" element={<Page permission="admin.customer_tracking" level="edit"><CustomerTrackingPage /></Page>} />
           <Route path="build-checklists" element={<Page permission="admin.build_checklists" level="edit"><BuildChecklistsPage /></Page>} />
           <Route path="production" element={<Page permission="admin.production" level="edit"><ProductionPage /></Page>} />
           <Route path="production-assignments" element={<Page permission="admin.production_assignments"><ProductionAssignmentsPage /></Page>} />
@@ -290,4 +293,11 @@ export default function App() {
       </Route>
     </Routes>
   )
+}
+
+/** Each contact gets a fresh page (its form, lists and dialogs start afresh). Rendered inside <Page permission="contacts">. */
+/* @rendered-inside-can */
+function KeyedContactPage() {
+  const { id } = useParams()
+  return <ContactPage key={id} />
 }

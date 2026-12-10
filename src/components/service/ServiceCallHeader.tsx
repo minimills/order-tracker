@@ -11,6 +11,9 @@ import { showDate } from '../../lib/dates'
 import { friendlyError } from '../../lib/format'
 import { serviceDates, type ServiceCallInfo } from '../../lib/service'
 import { supabase } from '../../lib/supabase'
+import ContactPicker from '../contacts/ContactPicker'
+import SearchSelect from '../SearchSelect'
+import { useEditGuard, useLiveVersion } from '../../lib/live'
 
 type Stage = { id: string; name: string; sort_order: number }
 
@@ -19,6 +22,7 @@ export default function ServiceCallHeader({ call, onChanged }: { call: ServiceCa
   const [editing, setEditing] = useState(false)
   const [stages, setStages] = useState<Stage[]>([])
 
+  const liveVersion = useLiveVersion(['board_stages'])
   useEffect(() => {
     supabase
       ?.from('board_stages')
@@ -27,7 +31,7 @@ export default function ServiceCallHeader({ call, onChanged }: { call: ServiceCa
       .eq('archived', false)
       .order('sort_order')
       .then(({ data }) => setStages((data as Stage[] | null) ?? []))
-  }, [call.board_id])
+  }, [call.board_id, liveVersion])
 
   async function moveTo(stageId: string) {
     if (!supabase || stageId === call.stage_id) return
@@ -79,13 +83,13 @@ export default function ServiceCallHeader({ call, onChanged }: { call: ServiceCa
         </Can>
         {stages.length > 0 && (
           <Can permission="boards.card.move" level="edit">
-            <select aria-label="Stage" className={`${narrowInputClass} w-48`} value={call.stage_id} onChange={(e) => moveTo(e.target.value)}>
+            <SearchSelect aria-label="Stage" className={`${narrowInputClass} w-48`} value={call.stage_id} onChange={(e) => moveTo(e.target.value)}>
               {stages.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Can>
         )}
         <Can permission="boards.card.open">
@@ -116,8 +120,6 @@ function ServiceCallDialog({ call, onClose, onSaved }: { call: ServiceCallInfo; 
   const [customer, setCustomer] = useState<CustomerHit | null>(
     call.customer_id ? { id: call.customer_id, name: call.customer_name ?? '', company: call.customer_company, country: call.customer_country } : null,
   )
-  const [query, setQuery] = useState('')
-  const [hits, setHits] = useState<CustomerHit[]>([])
   const [machines, setMachines] = useState<CustomerMachine[]>([])
   const [picked, setPicked] = useState<Set<string>>(new Set(call.machines.map((m) => m.machine_id)))
   const [tech, setTech] = useState(call.technician_email ?? '')
@@ -126,30 +128,16 @@ function ServiceCallDialog({ call, onClose, onSaved }: { call: ServiceCallInfo; 
   const [people, setPeople] = useState<{ email: string; name: string }[]>([])
   const [saving, setSaving] = useState(false)
 
+  const liveVersion2 = useLiveVersion(['technician_choices'])
   useEffect(() => {
     supabase?.rpc('technician_choices').then(({ data }) => setPeople((data as { email: string; name: string }[] | null) ?? []))
-  }, [])
+  }, [liveVersion2])
 
-  const cleaned = query.replace(/[,()%*\\]/g, ' ').trim()
-  useEffect(() => {
-    if (!supabase || !cleaned) return
-    const timer = setTimeout(async () => {
-      const { data } = await supabase!
-        .from('customer_list')
-        .select('id, name, company, country')
-        .eq('archived', false)
-        .or(`name.ilike.%${cleaned}%,company.ilike.%${cleaned}%`)
-        .order('name')
-        .limit(8)
-      setHits((data as CustomerHit[] | null) ?? [])
-    }, 250)
-    return () => clearTimeout(timer)
-  }, [cleaned])
-
+  const liveVersion3 = useLiveVersion(['customer_machines'])
   useEffect(() => {
     if (!supabase || !customer) return
     supabase.rpc('customer_machines', { p_customer: customer.id }).then(({ data }) => setMachines((data as CustomerMachine[] | null) ?? []))
-  }, [customer])
+  }, [customer, liveVersion3])
 
   const shownMachines = customer ? machines : []
   const toggle = (id: string) =>
@@ -160,9 +148,14 @@ function ServiceCallDialog({ call, onClose, onSaved }: { call: ServiceCallInfo; 
       return n
     })
 
+  // Someone else saves this while the window is open: a notice, and a choice before saving over it
+  // ("Use Their Version" closes the window; the page behind it already shows their version).
+  const guard = useEditGuard({ table: 'board_cards', id: call.card_id, loaded: call.card_id, dirty: true, what: call.title, reload: onClose })
+
   async function save() {
     if (!supabase) return
     if (start && end && end < start) return toast.error('The end date must be on or after the start date.')
+    if (!(await guard.beforeSave())) return
     setSaving(true)
     const { error } = await supabase.rpc('update_service_call', {
       p_card: call.card_id,
@@ -198,49 +191,15 @@ function ServiceCallDialog({ call, onClose, onSaved }: { call: ServiceCallInfo; 
     >
       <div className="space-y-4">
         <Field label="Customer" htmlFor="sc-customer">
-          {customer ? (
-            <div className="flex items-center justify-between gap-2 rounded-md border border-slate-300 px-3 py-2 text-sm">
-              <span>
-                {customer.name}
-                {customer.company ? ` · ${customer.company}` : ''}
-                {customer.country ? ` · ${countryFlag(customer.country)} ${customer.country}` : ''}
-              </span>
-              <button
-                type="button"
-                className="text-xs underline"
-                onClick={() => {
-                  setCustomer(null)
-                  setPicked(new Set())
-                }}
-              >
-                Change
-              </button>
-            </div>
-          ) : (
-            <>
-              <input
-                id="sc-customer"
-                type="search"
-                className={inputClass}
-                placeholder="Type a name or company"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-              {cleaned && (
-                <ul className="mt-1 divide-y divide-slate-100 rounded-md border border-slate-200 text-sm">
-                  {hits.length === 0 && <li className="px-3 py-2 text-slate-500">No customers match.</li>}
-                  {hits.map((h) => (
-                    <li key={h.id}>
-                      <button type="button" className="w-full px-3 py-2 text-left hover:bg-slate-50" onClick={() => setCustomer(h)}>
-                        {h.name}
-                        {h.company ? <span className="text-slate-500"> · {h.company}</span> : null}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
+          <ContactPicker
+            id="sc-customer"
+            aria-label="Customer"
+            value={customer?.id ?? ''}
+            onChange={(id, c) => {
+              setPicked(new Set())
+              setCustomer(id && c ? { id, name: c.name, company: c.is_company ? null : c.parent_name || c.company, country: c.country } : null)
+            }}
+          />
         </Field>
         {customer && (
           <div>
@@ -263,7 +222,7 @@ function ServiceCallDialog({ call, onClose, onSaved }: { call: ServiceCallInfo; 
           </div>
         )}
         <Field label="Technician" htmlFor="sc-tech">
-          <select id="sc-tech" className={inputClass} value={tech} onChange={(e) => setTech(e.target.value)}>
+          <SearchSelect id="sc-tech" className={inputClass} value={tech} onChange={(e) => setTech(e.target.value)}>
             <option value="">Not assigned</option>
             {tech && !people.some((p) => p.email === tech) && <option value={tech}>{call.technician_name ?? tech}</option>}
             {people.map((p) => (
@@ -271,7 +230,7 @@ function ServiceCallDialog({ call, onClose, onSaved }: { call: ServiceCallInfo; 
                 {p.name}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Planned start" htmlFor="sc-start">

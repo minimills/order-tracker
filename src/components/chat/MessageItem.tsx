@@ -1,7 +1,8 @@
 // @permission-scope chat
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import Can from '../Can'
 import { clockTime, linkHref, loadPreview, messageHtml, REACTIONS, type ChatLink, type ChatMessage, type Preview, type Reaction } from '../../lib/chat'
+import Avatar from '../Avatar'
 
 /** Small previews under a message for the orders, machines, boards and cards it mentions. */
 /* @rendered-inside-can */
@@ -44,6 +45,7 @@ export default function MessageItem({
   myGroups,
   replied,
   reactions,
+  attachments,
   names,
   showHeader,
   highlight,
@@ -61,6 +63,8 @@ export default function MessageItem({
   myGroups: Set<string>
   replied: ChatMessage | null | undefined
   reactions: Reaction[]
+  /** Photos and files of the message (drawn by the conversation, which loads them once). */
+  attachments?: ReactNode
   names: Map<string, string>
   showHeader: boolean
   highlight: boolean
@@ -98,7 +102,8 @@ export default function MessageItem({
       onClick={() => setOpen((o) => !o)}
     >
       {showHeader && (
-        <div className="flex items-baseline gap-2 pt-1">
+        <div className="flex items-center gap-2 pt-1">
+          <Avatar email={m.author_email} name={m.author_name} size="sm" />
           <span className="text-sm font-semibold">{m.author_name ?? 'Someone'}</span>
           <span className="text-[0.6875rem] text-slate-400">{clockTime(m.created_at)}</span>
         </div>
@@ -146,6 +151,7 @@ export default function MessageItem({
         {m.edited_at && !m.deleted_at && <span>(edited)</span>}
         {m.pinned_at && <span className="text-amber-700">Pinned{m.pinned_by ? ` by ${m.pinned_by}` : ''}</span>}
       </div>
+      {attachments}
       {!m.deleted_at && m.links?.length > 0 && <LinkPreviews links={m.links} />}
 
       {grouped.length > 0 && (

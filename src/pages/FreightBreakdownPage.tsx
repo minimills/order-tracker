@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import Can from '../components/Can'
 import { buttonClass, Field, inputClass, narrowInputClass, Section, secondaryButtonClass } from '../components/form'
 import { useBreadcrumbs } from '../lib/breadcrumbs'
-import { askText, confirmAction } from '../lib/confirm'
+import { confirmAction } from '../lib/confirm'
 import { fetchAll } from '../lib/fetchAll'
 import { formatMoney, friendlyError } from '../lib/format'
 import {
@@ -29,6 +29,8 @@ import { usePermissions } from '../lib/permissions'
 import { supabase } from '../lib/supabase'
 import { ACTION } from '../lib/wording'
 import PrintButton from '../components/print/PrintButton'
+import SearchSelect from '../components/SearchSelect'
+import { useEditGuard, useLiveVersion } from '../lib/live'
 
 type Form = {
   order_id: string
@@ -88,6 +90,8 @@ export default function FreightBreakdownPage() {
   const [orders, setOrders] = useState<OrderChoice[]>([])
   const [f, setF] = useState<Form | null>(null)
   const [saved, setSaved] = useState<Breakdown | null>(null)
+  // Bumped to load the saved breakdown again ("Use Their Version").
+  const [reloadKey, setReloadKey] = useState(0)
   const [orderCode, setOrderCode] = useState<string | null>(null)
   const [filled, setFilled] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
@@ -174,9 +178,27 @@ export default function FreightBreakdownPage() {
     return () => {
       off = true
     }
-    // Loads once per breakdown.
+    // Loads once per breakdown (and again when the person chooses someone else's version).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id])
+  }, [id, reloadKey])
+  // The lists to choose from follow changes by others at once.
+  const choicesVersion = useLiveVersion(['freight_agents', 'order_summary'])
+  useEffect(() => {
+    if (!choicesVersion) return
+    loadAgents().then(setAgents)
+    fetchAll<OrderChoice>(() => supabase!.from('order_summary').select('id, order_code, customer_name').eq('archived', false).order('order_number', { ascending: false })).then((r) =>
+      setOrders(r.data),
+    )
+  }, [choicesVersion])
+  // Someone else saves this breakdown while it is open here: a notice, and a choice before saving over it.
+  const guard = useEditGuard({
+    table: 'freight_breakdowns',
+    id: id ?? null,
+    loaded: saved?.updated_at ?? saved?.id,
+    dirty: true,
+    what: 'Cost breakdown',
+    reload: () => setReloadKey((k) => k + 1),
+  })
 
   const agent = agents.find((a) => a.id === f?.agent_id) ?? null
   const invoice = f ? evaluateExpression(f.invoice_total) : 0
@@ -207,17 +229,22 @@ export default function FreightBreakdownPage() {
     up({ currency: c, hourly_rate: String(settings.rates[c].hourly), plywood_rate: String(settings.rates[c].plywood), broker_fees: f!.broker_standard ? String(settings.broker_fee) : f!.broker_fees })
   }
 
-  async function changeAgent(v: string) {
-    if (v !== 'new') {
-      const a = agents.find((x) => x.id === v)
-      return up({ agent_id: v, insurance_auto: !!a?.auto_insurance, sub_contractor: a?.sub_contractor ? f!.sub_contractor : '' })
-    }
-    const name = await askText('Name of the new shipping agent', { label: 'Shipping agent', confirmLabel: 'Add Shipping Agent' })
-    if (!name?.trim() || !supabase) return
+  function changeAgent(v: string) {
+    const a = agents.find((x) => x.id === v)
+    up({ agent_id: v, insurance_auto: !!a?.auto_insurance, sub_contractor: a?.sub_contractor ? f!.sub_contractor : '' })
+  }
+
+  /** "Create “…”" in the agent box: a new shipping agent with that name. */
+  async function createAgent(name: string) {
+    if (!supabase) return
     const { data, error } = await supabase.rpc('add_freight_agent', { p_name: name.trim() })
-    if (error) return toast.error(friendlyError(error))
+    if (error) {
+      toast.error(friendlyError(error))
+      return
+    }
     setAgents(await loadAgents())
-    up({ agent_id: data as string, insurance_auto: false })
+    toast.success(`Shipping agent ${name.trim()} added.`)
+    return data as string
   }
 
   async function changeOrder(v: string) {
@@ -240,6 +267,7 @@ export default function FreightBreakdownPage() {
 
   async function save() {
     if (!supabase) return
+    if (id && !(await guard.beforeSave())) return
     if (invoice === null) return toast.error('The invoice total is not a valid amount or sum. Use numbers with + − × ÷ only, for example 12000+850.')
     if (f!.currency === 'USD' && fx <= 0) return toast.error('Enter the exchange rate (USD to CAD).')
     setBusy(true)
@@ -348,7 +376,7 @@ export default function FreightBreakdownPage() {
           <Section title="Order and Invoice">
             <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))]">
               <Field label="Order" htmlFor="fb-order" hint="Choosing an order fills in its details.">
-                <select id="fb-order" className={inputClass} value={f.order_id} disabled={ro} onChange={(e) => changeOrder(e.target.value)}>
+                <SearchSelect id="fb-order" className={inputClass} value={f.order_id} disabled={ro} onChange={(e) => changeOrder(e.target.value)}>
                   <option value="">Not linked to an order</option>
                   {f.order_id && !orders.some((o) => o.id === f.order_id) && <option value={f.order_id}>Order {orderCode ?? ''}</option>}
                   {orders.map((o) => (
@@ -356,7 +384,7 @@ export default function FreightBreakdownPage() {
                       {o.order_code} · {o.customer_name ?? ''}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </Field>
               <Field label="Customer" htmlFor="fb-customer">
                 <input id="fb-customer" className={inputClass} value={f.customer_name} disabled={ro} onChange={(e) => up({ customer_name: e.target.value })} />
@@ -368,10 +396,10 @@ export default function FreightBreakdownPage() {
                 <input id="fb-invoice" className={inputClass} value={f.invoice_number} disabled={ro} onChange={(e) => up({ invoice_number: e.target.value })} />
               </Field>
               <Field label="Invoice currency" htmlFor="fb-currency">
-                <select id="fb-currency" className={inputClass} value={f.currency} disabled={ro} onChange={(e) => changeCurrency(e.target.value as FreightCurrency)}>
+                <SearchSelect id="fb-currency" className={inputClass} value={f.currency} disabled={ro} onChange={(e) => changeCurrency(e.target.value as FreightCurrency)}>
                   <option value="CAD">CAD</option>
                   <option value="USD">USD</option>
-                </select>
+                </SearchSelect>
               </Field>
               {f.currency === 'USD' && (
                 <Field label="Exchange rate (USD to CAD)" htmlFor="fb-fx" hint="Used to store every amount in CAD as well.">
@@ -395,7 +423,14 @@ export default function FreightBreakdownPage() {
           <Section title="Shipment Details">
             <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))]">
               <Field label="Shipping agent" htmlFor="fb-agent">
-                <select id="fb-agent" className={inputClass} value={f.agent_id} disabled={ro} onChange={(e) => changeAgent(e.target.value)}>
+                <SearchSelect
+                  id="fb-agent"
+                  className={inputClass}
+                  value={f.agent_id}
+                  disabled={ro}
+                  onChange={(e) => changeAgent(e.target.value)}
+                  onCreate={can('freight.agents.add', 'edit') ? createAgent : undefined}
+                >
                   <option value="">{saved?.agent_name && !f.agent_id ? saved.agent_name : 'Choose…'}</option>
                   {agents
                     .filter((a) => !a.archived || a.id === f.agent_id)
@@ -404,8 +439,7 @@ export default function FreightBreakdownPage() {
                         {a.name}
                       </option>
                     ))}
-                  {can('freight.agents.add', 'edit') && <option value="new">Add new…</option>}
-                </select>
+                </SearchSelect>
               </Field>
               <Field label="Agent ref #" htmlFor="fb-ref">
                 <input id="fb-ref" className={inputClass} value={f.agent_ref} disabled={ro} onChange={(e) => up({ agent_ref: e.target.value })} />
@@ -422,11 +456,11 @@ export default function FreightBreakdownPage() {
                 <input id="fb-tracking" className={inputClass} value={f.tracking_number} disabled={ro} onChange={(e) => up({ tracking_number: e.target.value })} />
               </Field>
               <Field label="Freight type" htmlFor="fb-type">
-                <select id="fb-type" className={inputClass} value={f.freight_type} disabled={ro} onChange={(e) => up({ freight_type: e.target.value as FreightType })}>
+                <SearchSelect id="fb-type" className={inputClass} value={f.freight_type} disabled={ro} onChange={(e) => up({ freight_type: e.target.value as FreightType })}>
                   {FREIGHT_TYPES.map((t) => (
                     <option key={t}>{t}</option>
                   ))}
-                </select>
+                </SearchSelect>
               </Field>
             </div>
           </Section>

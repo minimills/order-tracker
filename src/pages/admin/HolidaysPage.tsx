@@ -8,6 +8,8 @@ import { friendlyError } from '../../lib/format'
 import { HOLIDAY_KIND, holidayApiUrl, rangeText, showDateTime, type Holiday } from '../../lib/notices'
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../../components/SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type Settings = { province?: string; last_import_at?: string; last_import_count?: number; last_error?: string | null }
 type Status = { scheduled: boolean; pg_cron: boolean; pg_net: boolean }
@@ -44,6 +46,7 @@ export default function HolidaysPage() {
     setSettings((s.data?.value as Settings) ?? {})
     setStatus((st.data as Status) ?? null)
   }, [])
+  useLiveReload(['app_settings', 'company_holidays', 'holiday_schedule_status'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -128,7 +131,7 @@ export default function HolidaysPage() {
         <h2 className="font-semibold">Statutory Holidays</h2>
         <div className="flex flex-wrap items-end gap-3">
           <Field label="Province" htmlFor="hol-prov">
-            <select
+            <SearchSelect
               id="hol-prov"
               className={`${narrowInputClass} w-64`}
               value={province}
@@ -139,7 +142,7 @@ export default function HolidaysPage() {
                   {name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
           <button type="button" className={secondaryButtonClass} disabled={busy} onClick={importNow}>
             {busy ? 'Importing…' : 'Import Now'}
@@ -172,7 +175,7 @@ export default function HolidaysPage() {
         )}
       </section>
 
-      <section className="[grid-column:1/-1] rounded-lg border border-slate-200 bg-white p-5">
+      <section className="[column-span:all] rounded-lg border border-slate-200 bg-white p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-semibold">All Holidays and Closures</h2>
           <div className="flex gap-4 text-sm">
@@ -261,13 +264,13 @@ export default function HolidaysPage() {
               </Field>
             </div>
             <Field label="Type" htmlFor="hol-kind">
-              <select id="hol-kind" className={inputClass} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as Holiday['kind'] })}>
+              <SearchSelect id="hol-kind" className={inputClass} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as Holiday['kind'] })}>
                 {(Object.keys(HOLIDAY_KIND) as Holiday['kind'][]).map((k) => (
                   <option key={k} value={k}>
                     {HOLIDAY_KIND[k]}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </Field>
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-0.5 h-4 w-4" checked={form.day_off} onChange={(e) => setForm({ ...form, day_off: e.target.checked })} />

@@ -1,3 +1,4 @@
+import { onLive } from './live'
 import { useEffect, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { useAuth } from './auth'
@@ -30,6 +31,8 @@ type Prefs = {
   shopBoardView: ShopBoardView
   /** Shop board: order numbers lowest first (asc) or highest first (desc) (0051). */
   shopBoardSort: 'asc' | 'desc'
+  /** Menu groups this person has open (null = not chosen yet: the group of the current page opens) (0067). */
+  menuOpen: string[] | null
   /** True once the database has answered. */
   loaded: boolean
 }
@@ -76,6 +79,7 @@ async function load(email: string) {
     desktopNotifications: (p.data?.desktop_notifications as boolean | undefined) ?? current.desktopNotifications,
     shopBoardView: (p.data?.shop_board_view as ShopBoardView | undefined) ?? current.shopBoardView,
     shopBoardSort: (p.data?.shop_board_sort as 'asc' | 'desc' | undefined) ?? current.shopBoardSort,
+    menuOpen: (p.data?.menu_open as string[] | null | undefined) ?? current.menuOpen,
     loaded: true,
   }
   byEmail.set(email, next)
@@ -101,10 +105,17 @@ function localPrefs(): Prefs {
     desktopNotifications: readLocal('bmm.desktop') !== 'off',
     shopBoardView: (readLocal('bmm.shopview') as ShopBoardView | null) ?? 'rows',
     shopBoardSort: readLocal('bmm.shopsort') === 'desc' ? 'desc' : 'asc',
+    menuOpen: localMenuOpen(),
     loaded: false,
   }
 }
+function localMenuOpen(): string[] | null {
+  const v = readLocal('bmm.menuopen')
+  if (v === null) return null
+  return v ? v.split(',') : []
+}
 function rememberLook(p: Prefs) {
+  if (p.menuOpen) writeLocal('bmm.menuopen', p.menuOpen.join(','))
   writeLocal('bmm.theme', p.theme)
   writeLocal('bmm.glassbase', p.glassBase)
   writeLocal('bmm.sidebar', p.sidebarCollapsed ? 'collapsed' : 'open')
@@ -114,7 +125,7 @@ function rememberLook(p: Prefs) {
   applyTheme(p.theme, p.glassBase)
 }
 
-const fallback: Prefs = localPrefs()
+let fallback: Prefs = localPrefs()
 
 export function usePreferences() {
   const { session } = useAuth()
@@ -122,7 +133,14 @@ export function usePreferences() {
   const prefs = useSyncExternalStore(subscribe, () => (email && byEmail.get(email)) || fallback)
 
   useEffect(() => {
-    if (email) load(email)
+    if (!email) return
+    load(email)
+    // Changed in another window or by an administrator (start page): follow at once.
+    return onLive(['user_preferences', 'allowed_users'], (changes) => {
+      if (!changes.some((c) => c.catchUp || !c.record || String(c.record.user_email ?? c.record.email ?? '').toLowerCase() === email)) return
+      loading.delete(email)
+      load(email)
+    })
   }, [email])
 
   async function setUnits(units: Units) {
@@ -145,10 +163,10 @@ export function usePreferences() {
   }
 
   /** Saves theme / sidebar / desktop choices for me (shown straight away, then saved). */
-  async function setLook(patch: Partial<Pick<Prefs, 'theme' | 'glassBase' | 'sidebarCollapsed' | 'desktopNotifications' | 'shopBoardView' | 'shopBoardSort'>>) {
+  async function setLook(patch: Partial<Pick<Prefs, 'theme' | 'glassBase' | 'sidebarCollapsed' | 'desktopNotifications' | 'shopBoardView' | 'shopBoardSort' | 'menuOpen'>>) {
     const next = { ...prefs, ...patch }
     if (email) byEmail.set(email, next)
-    else Object.assign(fallback, patch)
+    else fallback = { ...fallback, ...patch }
     rememberLook(next)
     emit()
     if (!email || !supabase) return
@@ -159,6 +177,7 @@ export function usePreferences() {
     if (patch.desktopNotifications !== undefined) p.desktop_notifications = patch.desktopNotifications
     if (patch.shopBoardView) p.shop_board_view = patch.shopBoardView
     if (patch.shopBoardSort) p.shop_board_sort = patch.shopBoardSort
+    if (patch.menuOpen) p.menu_open = patch.menuOpen
     const { error } = await supabase.rpc('set_my_preferences', { p })
     if (error) toast.error(`Could not remember your choice: ${friendlyError(error)}`)
   }
@@ -171,6 +190,7 @@ export function usePreferences() {
     desktopNotifications: prefs.desktopNotifications,
     shopBoardView: prefs.shopBoardView,
     shopBoardSort: prefs.shopBoardSort,
+    menuOpen: prefs.menuOpen,
     setLook,
     myName: prefs.name ?? email,
     startPage: prefs.startPage,

@@ -6,6 +6,8 @@ import { stageLabel, useStageLabels } from '../../lib/stages'
 import { supabase } from '../../lib/supabase'
 import { STAGES } from '../../lib/types'
 import { narrowInputClass } from '../form'
+import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 const small = 'rounded-md border border-slate-300 bg-white px-2.5 py-1 text-sm hover:bg-slate-50 disabled:opacity-40'
 
@@ -17,6 +19,7 @@ type OrderChoice = {
   customer_name: string | null
   customer_company: string | null
   stage: string
+  old_numbers: string | null
 }
 
 let cache: OrderChoice[] | null = null
@@ -29,12 +32,13 @@ export default function OrderNavigator({ orderId }: { orderId: string }) {
   useStageLabels()
   const navigate = useNavigate()
   const [orders, setOrders] = useState<OrderChoice[] | null>(cache)
+  const liveVersion = useLiveVersion(['order_summary'])
   useEffect(() => {
     if (!supabase) return
     fetchAll<OrderChoice>(() =>
       supabase!
         .from('order_summary')
-        .select('id, order_code, order_number, split_number, customer_name, customer_company, stage')
+        .select('id, order_code, order_number, split_number, customer_name, customer_company, stage, old_numbers')
         .eq('archived', false)
         .order('order_number')
         .order('split_number', { nullsFirst: true })
@@ -46,13 +50,14 @@ export default function OrderNavigator({ orderId }: { orderId: string }) {
       cache = list
       setOrders(list)
     })
-  }, [])
+  }, [liveVersion])
 
   const list = orders ?? []
   const pos = list.findIndex((o) => o.id === orderId)
   const prev = pos > 0 ? list[pos - 1] : null
   const next = pos >= 0 && pos < list.length - 1 ? list[pos + 1] : null
-  const text = (o: OrderChoice) => `Order ${o.order_code}${o.customer_company || o.customer_name ? ` – ${o.customer_company || o.customer_name}` : ''}`
+  const text = (o: OrderChoice) =>
+    `Order ${o.order_code}${o.old_numbers ? ` (was ${o.old_numbers})` : ''}${o.customer_company || o.customer_name ? ` – ${o.customer_company || o.customer_name}` : ''}`
   const go = (o: OrderChoice | null) => o && navigate(`/orders/${o.id}`)
 
   return (
@@ -68,7 +73,7 @@ export default function OrderNavigator({ orderId }: { orderId: string }) {
       <button type="button" className={small} disabled={!next} title={next ? text(next) : undefined} onClick={() => go(next)} aria-label="Next order">
         Next →
       </button>
-      <select
+      <SearchSelect
         aria-label="Go to an order"
         className={`${narrowInputClass} w-64 max-w-full py-1`}
         value=""
@@ -87,7 +92,7 @@ export default function OrderNavigator({ orderId }: { orderId: string }) {
             </optgroup>
           ) : null
         })}
-      </select>
+      </SearchSelect>
     </div>
   )
 }

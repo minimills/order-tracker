@@ -11,7 +11,9 @@ import { downloadCsv, downloadXlsx } from '../../lib/csv'
 import { addDaysISO, showDate, todayISO } from '../../lib/dates'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
-import { clockText, isoDow, kindLabel, loadWeekRows, showHours, usePayrollSettings, weekDays, weekStartOf, type Employee, type WeekRow } from '../../lib/timesheets'
+import { clockText, isoDow, kindLabel, loadWeekRows, showHours, usePayrollSettings, weekDays, weekLabel, weekStartOf, type Employee, type WeekRow } from '../../lib/timesheets'
+import { useLiveVersion } from '../../lib/live'
+import { copyText, PAY_COLS } from '../../lib/payrollReport'
 
 type Entry = {
   employee_id: string
@@ -26,17 +28,6 @@ type Entry = {
 }
 type Holiday = { day: string; name: string }
 
-/** The numbers columns of the payroll report, in order. */
-const PAY_COLS = [
-  ['worked', 'Worked'],
-  ['banked_used', 'Banked used'],
-  ['stat', 'Stat holiday'],
-  ['vacation', 'Vacation'],
-  ['sick', 'Sick'],
-  ['total', 'Total paid hours'],
-  ['overtime', 'Overtime'],
-  ['banked_earned', 'Banked earned'],
-] as const
 type ColKey = (typeof PAY_COLS)[number][0]
 type PayRow = Record<ColKey, number> & { row: WeekRow; name: string; flags: Flag[]; missing: string[] }
 type Flag = { key: 'missing' | 'open' | 'over' | 'review'; text: string; tone: string }
@@ -46,36 +37,9 @@ const th = 'px-2 py-1.5 text-left font-medium'
 const td = 'px-2 py-1.5'
 const num = `${td} text-right tabular-nums`
 
-/** "Week 47, Nov 16 – 22, 2026" (ISO week number of the week). */
-function weekLabel(ws: string) {
-  const we = addDaysISO(ws, 6)
-  const n = getISOWeek(new Date(`${addDaysISO(ws, 3)}T12:00:00`))
-  const dates =
-    ws.slice(0, 4) !== we.slice(0, 4)
-      ? `${showDate(ws)} – ${showDate(we)}`
-      : ws.slice(0, 7) !== we.slice(0, 7)
-        ? `${showDate(ws, 'MMM d')} – ${showDate(we, 'MMM d, yyyy')}`
-        : `${showDate(ws, 'MMM d')} – ${showDate(we, 'd, yyyy')}`
-  return `Week ${n}, ${dates}`
-}
-
 /** Total paid hours = what payroll pays: regular and overtime paid (worked + banked used − banked this week) + stat + vacation + sick. */
 const totalPaid = (r: WeekRow) => r2(r.paid_regular + r.paid_overtime + r.stat + r.vacation + r.sick)
 
-async function copyText(text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-  } catch {
-    const t = document.createElement('textarea')
-    t.value = text
-    t.style.position = 'fixed'
-    t.style.opacity = '0'
-    document.body.appendChild(t)
-    t.select()
-    document.execCommand('copy')
-    t.remove()
-  }
-}
 
 /**
  * The weekly payroll report: one row per employee for one pay week (last
@@ -106,6 +70,7 @@ export default function WeeklyPayroll({ employees, dept, employee }: { employees
     setOpen(null)
   }
 
+  const liveVersion = useLiveVersion(['app_settings'])
   useEffect(() => {
     if (!supabase) return
     supabase
@@ -117,8 +82,9 @@ export default function WeeklyPayroll({ employees, dept, employee }: { employees
         const days = (data?.value as { working_days?: number[] } | null)?.working_days
         if (Array.isArray(days) && days.length) setWorkingDays(days.map(Number))
       })
-  }, [])
+  }, [liveVersion])
 
+  const liveVersion2 = useLiveVersion(['holiday_off_dates', 'time_entries', 'timesheet_week_rows'])
   useEffect(() => {
     if (!supabase) return
     let gone = false
@@ -146,7 +112,7 @@ export default function WeeklyPayroll({ employees, dept, employee }: { employees
     return () => {
       gone = true
     }
-  }, [ws, we])
+  }, [ws, we, liveVersion2])
 
   const empById = new Map(employees.map((e) => [e.id, e]))
   const holidayOn = new Map(holidays.map((h) => [h.day, h.name]))
@@ -186,6 +152,7 @@ export default function WeeklyPayroll({ employees, dept, employee }: { employees
         stat: r.stat,
         vacation: r.vacation,
         sick: r.sick,
+        unpaid_days: r.unpaid_days,
         total: totalPaid(r),
         overtime: r.overtime,
         banked_earned: r2(r.earned_regular + r.earned_overtime),
@@ -318,7 +285,7 @@ export default function WeeklyPayroll({ employees, dept, employee }: { employees
                         </td>
                       ) : (
                         <td key={k} className={`${num} ${p[k] === 0 ? 'text-slate-400' : ''}`}>
-                          {showHours(p[k])}
+                          {k === 'unpaid_days' ? p[k] : showHours(p[k])}
                         </td>
                       ),
                     )}
@@ -366,7 +333,7 @@ export default function WeeklyPayroll({ employees, dept, employee }: { employees
       </div>
       <p className="text-xs text-slate-500">
         Total paid hours = worked + banked used + stat holiday + vacation + sick − banked earned (hours put in the bank are paid later, when used). Overtime is included in the total; pay it at the overtime
-        rate. Weeks over {showHours(settings.overtime_weekly_hours)} hours, weeks not approved and working days without hours (up to today) are flagged.
+        rate. Unpaid time off is counted in days and is not paid. Weeks over {showHours(settings.overtime_weekly_hours)} hours, weeks not approved and working days without hours (up to today) are flagged.
       </p>
     </div>
   )

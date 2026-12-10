@@ -7,6 +7,7 @@ import { showDate } from '../lib/dates'
 import { PRIORITY, showDay, type Notice } from '../lib/notices'
 import { supabase } from '../lib/supabase'
 import { ACTION } from '../lib/wording'
+import { useLiveVersion } from '../lib/live'
 
 /**
  * One notice laid out for printing on a single page with the company
@@ -17,6 +18,7 @@ export default function NoticePrintPage() {
   const company = useCompany()
   const [notice, setNotice] = useState<Notice | null | undefined>(undefined)
 
+  const liveVersion = useLiveVersion(['notices'])
   useEffect(() => {
     supabase
       ?.from('notices')
@@ -24,7 +26,7 @@ export default function NoticePrintPage() {
       .eq('id', id!)
       .maybeSingle()
       .then(({ data }) => setNotice((data as Notice | null) ?? null))
-  }, [id])
+  }, [id, liveVersion])
 
   return (
     <Can permission="notices.print">

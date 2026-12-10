@@ -1,3 +1,4 @@
+// @live-exempt the files come from useRecordFiles (src/lib/files.ts), which reloads live; this only signs view links.
 /**
  * THE photo and file box, used everywhere files are allowed (see CLAUDE.md →
  * FILE AND PHOTO STORAGE): drag and drop, Take Photo on a phone, several files
@@ -20,6 +21,9 @@ import { ACTION, confirmText } from '../../lib/wording'
 import { fileProblem, formatBytes } from '../../lib/fileRules'
 import { showDate } from '../../lib/dates'
 import { archiveFile, fileLinks, loadFileSettings, openFile, prepareFile, uploadFile, useRecordFiles, type RecordFiles, type StoredFile } from '../../lib/files'
+import SearchSelect from '../SearchSelect'
+import ModelViewer from './ModelViewer'
+import { isModelFile, modelFormat } from '../../lib/buildChecklists'
 
 type Choice = { value: string; label: string }
 
@@ -181,6 +185,8 @@ function FilesPanelInner({
 
   // ---- viewer and archive ----
   const [viewing, setViewing] = useState<number | null>(null)
+  // 0073: STL / OBJ / GLB / GLTF / STEP files open in the 3D viewer.
+  const [model, setModel] = useState<StoredFile | null>(null)
   async function archive(f: StoredFile) {
     if (!(await confirmAction(confirmText.archive(`“${f.name}”`), { confirmLabel: ACTION.archive, danger: true }))) return
     const problem = await archiveFile(f.id)
@@ -205,26 +211,26 @@ function FilesPanelInner({
               {tagChoices && (
                 <label className="flex items-center gap-2 text-sm">
                   <span className="text-slate-600">{tagLabel}</span>
-                  <select className={`${narrowInputClass} py-1`} value={pickedTag} onChange={(e) => setPickedTag(e.target.value)}>
+                  <SearchSelect className={`${narrowInputClass} py-1`} value={pickedTag} onChange={(e) => setPickedTag(e.target.value)}>
                     {tagChoices.map((c) => (
                       <option key={c.value} value={c.value}>
                         {c.label}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </label>
               )}
               {machineChoices && machineChoices.length > 0 && (
                 <label className="flex items-center gap-2 text-sm">
                   <span className="text-slate-600">Machine</span>
-                  <select className={`${narrowInputClass} py-1`} value={pickedMachine} onChange={(e) => setPickedMachine(e.target.value)}>
+                  <SearchSelect className={`${narrowInputClass} py-1`} value={pickedMachine} onChange={(e) => setPickedMachine(e.target.value)}>
                     <option value="">No particular machine</option>
                     {machineChoices.map((c) => (
                       <option key={c.value} value={c.value}>
                         {c.label}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </label>
               )}
             </div>
@@ -358,6 +364,11 @@ function FilesPanelInner({
                 {caption(f) && ` · ${caption(f)}`}
               </span>
               <span className="flex gap-3 text-xs print:hidden">
+                {isModelFile(f.name) && (
+                  <button type="button" className="underline" onClick={() => setModel(f)} title={modelFormat(f.name) === 'step' ? 'STEP files are converted in the browser first' : undefined}>
+                    View in 3D
+                  </button>
+                )}
                 <button type="button" className="underline" onClick={() => open(f, true)}>
                   Download
                 </button>
@@ -371,6 +382,8 @@ function FilesPanelInner({
           ))}
         </ul>
       )}
+
+      {model && <ModelViewer fileId={model.id} name={model.name} size={model.size_bytes} onClose={() => setModel(null)} />}
 
       {viewing !== null && photos[viewing] && (
         <PhotoViewer

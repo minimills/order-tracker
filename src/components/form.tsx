@@ -122,5 +122,11 @@ export function Switch({
   )
 }
 
-/** Settings cards side by side, as many as fit (Settings and Admin pages). */
-export const cardGridClass = 'grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,26rem),1fr))]'
+/**
+ * Settings / Admin cards in a masonry layout (December 2026 fix): as many columns of at
+ * least 26rem as fit, each card only as tall as its content and stacked
+ * straight under the one above, so there are no empty gaps between rows (a
+ * CSS grid makes every row as tall as its tallest card). A card that must use
+ * the whole width gets [column-span:all].
+ */
+export const cardGridClass = 'columns-[26rem] gap-4 [&>*]:mb-4 [&>*]:break-inside-avoid [&>*]:align-top'

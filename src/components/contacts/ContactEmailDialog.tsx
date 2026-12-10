@@ -6,8 +6,11 @@ import { isEmptyRichText } from '../../lib/richText'
 import { ACTION } from '../../lib/wording'
 import SenderLine from '../email/SenderLine'
 import { useSender } from '../../lib/emailSignatures'
+import { customerSendProblem } from '../../lib/sender'
 import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../form'
 import RichTextEditor from '../RichTextEditor'
+import AttachFiles from '../email/AttachFiles'
+import { prepareEmailAttachments, type EmailAttachment } from '../../lib/emailAttachments'
 
 /**
  * "Send Email" on a contact's page: a plain email (no template) from the
@@ -34,6 +37,7 @@ export default function ContactEmailDialog({
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
   const [busy, setBusy] = useState(false)
+  const [files, setFiles] = useState<EmailAttachment[]>([])
   // Emails to customers only from a company address (0064).
   const sender = useSender()
   const others = emails.filter((e) => !to.toLowerCase().includes(e))
@@ -41,8 +45,10 @@ export default function ContactEmailDialog({
   async function send() {
     if (!to.trim()) return toast.error('Enter at least one email address in To.')
     if (!subject.trim() || isEmptyRichText(body)) return toast.error('The email needs a subject and a message.')
+    const extra = await prepareEmailAttachments(files, (m) => toast.error(m))
+    if (extra === null) return
     setBusy(true)
-    const r = await callFunction('send-email', { action: 'contact_email_send', contact_id: contactId, to, cc, bcc, subject, body })
+    const r = await callFunction('send-email', { action: 'contact_email_send', contact_id: contactId, to, cc, bcc, subject, body, extra_files: extra })
     setBusy(false)
     if (!r.ok) return toast.error(r.message)
     toast.success(r.message)
@@ -60,7 +66,7 @@ export default function ContactEmailDialog({
           <button type="button" className={secondaryButtonClass} onClick={onClose} disabled={busy}>
             {ACTION.cancel}
           </button>
-          <button type="button" className={buttonClass} onClick={send} disabled={busy || sender?.allowed === false}>
+          <button type="button" className={buttonClass} onClick={send} disabled={busy || customerSendProblem(sender) !== null}>
             {busy ? 'Sending…' : 'Send Email'}
           </button>
         </>
@@ -92,6 +98,7 @@ export default function ContactEmailDialog({
           <input id="ce-subject" className={inputClass} value={subject} onChange={(e) => setSubject(e.target.value)} />
         </Field>
         <RichTextEditor label="Message" minHeight="12rem" value={body} onChange={setBody} />
+        <AttachFiles value={files} onChange={setFiles} contactId={contactId} />
         <SenderLine />
         <p className="text-xs text-slate-500">A copy is saved on this contact’s timeline.</p>
       </div>

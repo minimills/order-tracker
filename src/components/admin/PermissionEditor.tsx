@@ -1,3 +1,4 @@
+// @live-exempt only saves; the permissions it edits come from Admin → Users, which reloads live.
 // @permission-scope admin.users
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -10,6 +11,7 @@ import type { Department } from '../../lib/types'
 import { buttonClass, inputClass, secondaryButtonClass } from '../form'
 import { askText, confirmAction } from '../../lib/confirm'
 import Icon from '../Icon'
+import SearchSelect from '../SearchSelect'
 
 export type Template = { id: string; name: string; perms: Perms }
 export type OtherUser = { email: string; name: string | null; perms: Perms }
@@ -265,7 +267,7 @@ export default function PermissionEditor(props: Props) {
             aria-label="Search permissions"
           />
           <div className="flex gap-1">
-            <select
+            <SearchSelect
               aria-label="Start from"
               className={inputClass}
               value={shortcut}
@@ -303,7 +305,7 @@ export default function PermissionEditor(props: Props) {
                 <option value="all:">Everything except Admin</option>
                 <option value="none:">Nothing</option>
               </optgroup>
-            </select>
+            </SearchSelect>
             <button type="button" className={secondaryButtonClass} disabled={!shortcut} onClick={() => applyShortcut(shortcut)}>
               Apply
             </button>
@@ -316,7 +318,7 @@ export default function PermissionEditor(props: Props) {
           <button type="button" className={secondaryButtonClass} onClick={saveTemplate}>
             Save as Template…
           </button>
-          <select
+          <SearchSelect
             aria-label="Save as department preset"
             className={inputClass}
             value=""
@@ -330,7 +332,7 @@ export default function PermissionEditor(props: Props) {
                   {d.name}
                 </option>
               ))}
-          </select>
+          </SearchSelect>
         </div>
 
         {newKeys.length > 0 && (

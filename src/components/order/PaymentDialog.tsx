@@ -9,6 +9,8 @@ import { useOptionList } from '../../lib/useOptionList'
 import Can from '../Can'
 import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../form'
 import { confirmAction } from '../../lib/confirm'
+import SearchSelect from '../SearchSelect'
+import { useEditGuard } from '../../lib/live'
 
 type Props = {
   order: OrderSummaryRow
@@ -34,6 +36,25 @@ export default function PaymentDialog({ order, payment, existingTypes, onClose, 
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
+  // Someone else saves this payment while the window is open: a notice, and a choice before saving over it.
+  const guard = useEditGuard({
+    table: 'payments',
+    id: payment?.id,
+    loaded: payment?.id,
+    dirty: true,
+    what: payment?.payment_type,
+    reload: async () => {
+      if (!supabase || !payment) return
+      const { data } = await supabase.from('payments').select('payment_type, amount, due_date, notes').eq('id', payment.id).maybeSingle()
+      if (!data) return
+      setType(data.payment_type ?? '')
+      setAmountMode('amount')
+      setAmount(String(data.amount ?? ''))
+      setDue(data.due_date ?? '')
+      setNotes(data.notes ?? '')
+    },
+  })
+
   // Only one Down payment and one Balance per order.
   const choices = typeList.options.filter(
     (t) => t === payment?.payment_type || !(['Down payment', 'Balance'].includes(t) && existingTypes.includes(t)),
@@ -48,6 +69,7 @@ export default function PaymentDialog({ order, payment, existingTypes, onClose, 
   async function save() {
     if (!supabase) return
     if (!chosenType) return setError('Choose a payment type.')
+    if (payment && !(await guard.beforeSave())) return
     if (!isBalance && (amountValue === null || Number.isNaN(amountValue)))
       return setError('Enter the amount, for example 2500.')
     setSaving(true)
@@ -102,11 +124,11 @@ export default function PaymentDialog({ order, payment, existingTypes, onClose, 
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Payment type" htmlFor="pay-type">
-          <select id="pay-type" className={inputClass} value={chosenType} onChange={(e) => setType(e.target.value)}>
+          <SearchSelect id="pay-type" className={inputClass} value={chosenType} onChange={(e) => setType(e.target.value)}>
             {choices.map((t) => (
               <option key={t}>{t}</option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         {isBalance ? (
           <Field label="Amount" hint="Order total − down payment, calculated automatically.">
@@ -128,7 +150,7 @@ export default function PaymentDialog({ order, payment, existingTypes, onClose, 
           >
             <div className="flex gap-2">
               <input id="pay-amount" inputMode="decimal" className={inputClass} value={amount} onChange={(e) => setAmount(e.target.value)} />
-              <select
+              <SearchSelect
                 aria-label="Amount as"
                 className={`${inputClass} w-24`}
                 value={amountMode}
@@ -136,7 +158,7 @@ export default function PaymentDialog({ order, payment, existingTypes, onClose, 
               >
                 <option value="amount">{order.currency}</option>
                 {order.order_total !== null && <option value="percent">%</option>}
-              </select>
+              </SearchSelect>
             </div>
           </Field>
         )}

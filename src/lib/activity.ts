@@ -168,9 +168,12 @@ export function describeActivity(e: ActivityEntry, typeNames: Map<string, string
     if (Array.isArray(ch.not_signed) && ch.not_signed.length) lines.push(`Not signed: ${ch.not_signed.join(', ')}`)
     if (typeof ch.stage === 'string') lines.push(`Moved to ${stageLabel(ch.stage)}`)
     if (typeof ch.item === 'string') lines.push(`${ch.section ? `${ch.section}: ` : ''}${ch.item}`)
+    for (const n of (ch.order_numbers as { old: string; new: string }[]) ?? []) lines.push(`Order number: ${n.old} → ${n.new}`)
+    if (typeof ch.documents === 'number' && ch.documents > 0) lines.push(`${ch.documents} document${ch.documents === 1 ? '' : 's'} updated with the new number`)
     if (typeof ch.reason === 'string') lines.push(`Reason: ${ch.reason}`)
     const action = String(ch.action ?? 'change')
-    return { title: action.startsWith('final check') || action.startsWith('schedule') ? action[0].toUpperCase() + action.slice(1) : `Admin: ${action}`, lines }
+    const plain = ['final check', 'schedule', 'shop queue', 'order number', 'order cancelled'].some((w) => action.startsWith(w))
+    return { title: plain ? action[0].toUpperCase() + action.slice(1) : `Admin: ${action}`, lines }
   }
 
   const thing =
@@ -202,6 +205,31 @@ export function describeActivity(e: ActivityEntry, typeNames: Map<string, string
       return {
         title: c.status === 'failed' ? 'Declarations of conformity could not be emailed' : 'Declarations of conformity emailed',
         lines: [`${((c.numbers as string[]) ?? []).join(', ')}`, `To ${to}${Number(c.bcc_count) ? ` (+${c.bcc_count} BCC)` : ''}`, ...(c.error ? [`Error: ${c.error}`] : [])],
+      }
+    }
+    // Customer tracking page (0070): codes, emails with the code, shared photos / videos / links.
+    if (e.table_name === 'order_tracking') {
+      const what = c.kind === 'link' ? 'Link' : c.kind === 'video' ? 'Video' : c.kind === 'photo' ? 'Photo' : 'Update'
+      const note = typeof c.note === 'string' && c.note ? [c.note] : []
+      switch (c.event) {
+        case 'new_code':
+          return { title: 'New tracking code made for the customer (the old one no longer works)', lines: [] }
+        case 'emailed': {
+          const to = [...((c.to as string[]) ?? []), ...((c.cc as string[]) ?? [])].join(', ')
+          return { title: c.status === 'failed' ? 'Tracking code could not be emailed to the customer' : 'Tracking code emailed to the customer', lines: [`To ${to}${Number(c.bcc_count) ? ` (+${c.bcc_count} BCC)` : ''}`, ...(c.error ? [`Error: ${c.error}`] : [])] }
+        }
+        case 'serials':
+          return { title: c.show === true ? 'Serial numbers shown on the customer’s tracking page' : c.show === false ? 'Serial numbers hidden on the customer’s tracking page' : 'Serial numbers on the tracking page follow the setting', lines: [] }
+        case 'update_added':
+          return { title: `${what} added for the customer${c.shared ? ' (shared)' : ''}`, lines: note }
+        case 'update_shared':
+          return { title: `${what} shared with the customer`, lines: note }
+        case 'update_unshared':
+          return { title: `${what} no longer shared with the customer`, lines: note }
+        case 'update_archived':
+          return { title: `Customer update archived`, lines: note }
+        case 'update_restored':
+          return { title: `Customer update restored`, lines: note }
       }
     }
     if (e.table_name === 'allowed_users') return { title: `${verb} user ${c.email} (${c.role ?? 'staff'})`, lines: [] }

@@ -11,6 +11,9 @@ import { supabase } from '../../lib/supabase'
 import { loadBalances, loadWeekRows, showHours, useEmployees, type Balances, type WeekRow } from '../../lib/timesheets'
 import { useDepartments } from '../../lib/useDepartments'
 import WeeklyPayroll from './WeeklyPayroll'
+import RangePayroll from './RangePayroll'
+import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 const VIEWS = [
   { key: 'week', label: 'Weekly Payroll' },
@@ -35,7 +38,7 @@ const HOUR_COLS = [
   ['vacation', 'Vacation'],
   ['sick', 'Sick'],
   ['stat', 'Stat holiday'],
-  ['unpaid', 'Unpaid'],
+  ['unpaid_days', 'Unpaid days off'],
 ] as const
 
 /**
@@ -66,11 +69,13 @@ export default function TimesheetReports() {
     setParams(p, { replace: true })
   }
 
+  const liveVersion = useLiveVersion(['timesheet_week_rows'])
   useEffect(() => {
     loadWeekRows(from, to)
       .then(setRows)
       .catch((e) => toast.error(friendlyError(e)))
-  }, [from, to])
+  }, [from, to, liveVersion])
+  const liveVersion2 = useLiveVersion(['banked_hours_ledger'])
   useEffect(() => {
     if (view !== 'banked' || !supabase) return
     supabase
@@ -79,7 +84,7 @@ export default function TimesheetReports() {
       .order('work_date')
       .order('created_at')
       .then(({ data }) => setLedger(((data as Ledger[]) ?? []).map((l) => ({ ...l, hours: Number(l.hours), change: Number(l.change) }))))
-  }, [view])
+  }, [view, liveVersion2])
 
   const empName = new Map(employees.map((e) => [e.id, e.name]))
   const empDept = new Map(employees.map((e) => [e.id, e.department_id]))
@@ -104,11 +109,12 @@ export default function TimesheetReports() {
 
   const leaveYears = [...new Set(shown.map((r) => r.week_start.slice(0, 4)))].sort()
   const leaveKey = `${leaveYears.join(',')}|${[...new Set(shown.map((r) => r.employee_id))].join(',')}`
+  const liveVersion3 = useLiveVersion(['employee_balances'])
   useEffect(() => {
     if (view !== 'leave') return
     const pairs = leaveKey.split('|')[1].split(',').filter(Boolean).flatMap((e) => leaveKey.split('|')[0].split(',').filter(Boolean).map((y) => [e, Number(y)] as const))
     Promise.all(pairs.map(async ([e, y]) => [`${e}|${y}`, await loadBalances(e, y)] as const)).then((list) => setBalances(Object.fromEntries(list.filter(([, b]) => b)) as Record<string, Balances>))
-  }, [view, leaveKey])
+  }, [view, leaveKey, liveVersion3])
 
   function exportCsv() {
     const stamp = `${from}_to_${to}`
@@ -133,7 +139,7 @@ export default function TimesheetReports() {
     } else {
       downloadCsv(
         `timesheet-leave-${stamp}.csv`,
-        ['Employee', 'Year', 'Vacation hours', 'Vacation days', 'Vacation entitlement', 'Sick hours', 'Sick days', 'Sick entitlement', 'Banked time used (hours)', 'Unpaid (hours)', 'Stat holiday (hours)'],
+        ['Employee', 'Year', 'Vacation hours', 'Vacation days', 'Vacation entitlement', 'Sick hours', 'Sick days', 'Sick entitlement', 'Banked time used (hours)', 'Unpaid days off', 'Stat holiday (hours)'],
         leaveRows.map((l) => [l.name, l.year, r2(l.vacation), r2(l.vacation / l.hpd), l.b?.vacation.entitlement ?? '', r2(l.sick), r2(l.sick / l.hpd), l.b?.sick.entitlement ?? '', r2(l.banked), r2(l.unpaid), r2(l.stat)]),
       )
     }
@@ -160,7 +166,7 @@ export default function TimesheetReports() {
       g.vacation += r.vacation
       g.sick += r.sick
       g.banked += r.banked_used
-      g.unpaid += r.unpaid
+      g.unpaid += r.unpaid_days
       g.stat += r.stat
       g.b = balances[k]
       if (g.b) g.hpd = Number(g.b.hours_per_day) || g.hpd
@@ -196,25 +202,25 @@ export default function TimesheetReports() {
             <div className="flex flex-wrap items-end gap-2 text-sm">
               <label className="flex flex-col">
                 <span className="text-xs text-slate-600">Department</span>
-                <select className={narrowInputClass} value={deptFilter} onChange={(e) => set('dept', e.target.value)}>
+                <SearchSelect className={narrowInputClass} value={deptFilter} onChange={(e) => set('dept', e.target.value)}>
                   <option value="">All</option>
                   {departments.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </label>
               <label className="flex flex-col">
                 <span className="text-xs text-slate-600">Employee</span>
-                <select className={narrowInputClass} value={empFilter} onChange={(e) => set('employee', e.target.value)}>
+                <SearchSelect className={narrowInputClass} value={empFilter} onChange={(e) => set('employee', e.target.value)}>
                   <option value="">All</option>
                   {employees.map((e) => (
                     <option key={e.id} value={e.id}>
                       {e.name}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </label>
               {view !== 'week' && (
                 <>
@@ -237,11 +243,11 @@ export default function TimesheetReports() {
                   {view === 'hours' && (
                     <label className="flex flex-col">
                       <span className="text-xs text-slate-600">Group by</span>
-                      <select className={narrowInputClass} value={by} onChange={(e) => set('by', e.target.value === 'month' ? '' : e.target.value)}>
+                      <SearchSelect className={narrowInputClass} value={by} onChange={(e) => set('by', e.target.value === 'month' ? '' : e.target.value)}>
                         <option value="week">Week</option>
                         <option value="month">Month</option>
                         <option value="year">Year</option>
-                      </select>
+                      </SearchSelect>
                     </label>
                   )}
                   <Can permission="timesheets.reports.export">
@@ -256,7 +262,38 @@ export default function TimesheetReports() {
         )}
       </div>
 
-      {view === 'week' && <WeeklyPayroll employees={employees} dept={deptFilter} employee={empFilter} />}
+      {view === 'week' && (
+        <>
+          <Can permission="timesheets.reports.range">
+            <div className="flex flex-wrap gap-1" role="tablist" aria-label="Payroll report period" data-print="hide">
+              {(
+                [
+                  ['', 'One Week'],
+                  ['range', 'Date Range'],
+                ] as const
+              ).map(([k, l]) => (
+                <button
+                  key={l}
+                  type="button"
+                  role="tab"
+                  aria-selected={(params.get('pmode') ?? '') === k}
+                  onClick={() => set('pmode', k)}
+                  className={`rounded-md border px-3 py-1 text-sm ${(params.get('pmode') ?? '') === k ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-700'}`}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+          </Can>
+          {params.get('pmode') === 'range' ? (
+            <Can permission="timesheets.reports.range" fallback={<WeeklyPayroll employees={employees} dept={deptFilter} employee={empFilter} />}>
+              <RangePayroll dept={deptFilter} employee={empFilter} />
+            </Can>
+          ) : (
+            <WeeklyPayroll employees={employees} dept={deptFilter} employee={empFilter} />
+          )}
+        </>
+      )}
 
       {view !== 'week' && (
         <>
@@ -398,7 +435,7 @@ export default function TimesheetReports() {
                     <th className={`${th} text-right`}>Sick days</th>
                     <th className={`${th} text-right`}>Sick days left</th>
                     <th className={`${th} text-right`}>Banked used (h)</th>
-                    <th className={`${th} text-right`}>Unpaid (h)</th>
+                    <th className={`${th} text-right`}>Unpaid (days)</th>
                     <th className={`${th} text-right`}>Stat holiday (h)</th>
                   </tr>
                 </thead>
@@ -419,7 +456,7 @@ export default function TimesheetReports() {
                       <td className={`${td} text-right tabular-nums`}>{showHours(l.sick / l.hpd)}</td>
                       <td className={`${td} text-right tabular-nums`}>{l.b ? `${showHours(l.b.sick.left)} of ${showHours(l.b.sick.entitlement)}` : '—'}</td>
                       <td className={`${td} text-right tabular-nums`}>{showHours(l.banked)}</td>
-                      <td className={`${td} text-right tabular-nums`}>{showHours(l.unpaid)}</td>
+                      <td className={`${td} text-right tabular-nums`}>{l.unpaid}</td>
                       <td className={`${td} text-right tabular-nums`}>{showHours(l.stat)}</td>
                     </tr>
                   ))}

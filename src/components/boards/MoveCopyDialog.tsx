@@ -7,6 +7,8 @@ import { usePermissions } from '../../lib/permissions'
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
 import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../form'
+import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 type Mode = 'move' | 'copy'
 
@@ -46,13 +48,14 @@ export default function MoveCopyDialog({
   const mayOtherBoard = mode === 'copy' || can('boards.card.move_board', 'edit')
   const staysOnBoard = mode === 'move' && card && card.card_kind !== 'task'
 
+  const liveVersion = useLiveVersion(['boards', 'my_editable_boards'])
   useEffect(() => {
     // Boards the person can put cards on (the database checks again).
     supabase?.rpc('my_editable_boards').then(({ data, error }) => {
       if (error) loadBoardChoices().then(setBoards)
       else setBoards((data as BoardChoice[]) ?? [])
     })
-  }, [])
+  }, [liveVersion])
   useEffect(() => {
     if (!supabase || !target) return
     supabase
@@ -136,24 +139,24 @@ export default function MoveCopyDialog({
         </p>
         {staysOnBoard && <p className="rounded bg-amber-50 p-2 text-amber-900">This card belongs to its board, so it can only move to another stage here. Use Copy to put a copy on another board.</p>}
         <Field label="Board" htmlFor="mc-board">
-          <select id="mc-board" className={inputClass} value={target} onChange={(e) => setTarget(e.target.value)}>
+          <SearchSelect id="mc-board" className={inputClass} value={target} onChange={(e) => setTarget(e.target.value)}>
             {boards === null && <option>Loading…</option>}
             {choices.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.id === boardId ? `${b.name} (this board)` : b.name}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         <Field label="Stage" htmlFor="mc-stage">
-          <select id="mc-stage" className={inputClass} value={stageId} onChange={(e) => setStageId(e.target.value)}>
+          <SearchSelect id="mc-stage" className={inputClass} value={stageId} onChange={(e) => setStageId(e.target.value)}>
             {stages.length === 0 && <option value="">No open stages on this board</option>}
             {stages.map((s) => (
               <option key={s.id} value={s.id} disabled={!!stage && s.id === stage.id}>
                 {s.name}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         {card && (
           <fieldset>

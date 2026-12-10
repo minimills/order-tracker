@@ -1,5 +1,7 @@
+import { useLiveReload, useLiveVersion } from './live'
 import { useCallback, useEffect, useState } from 'react'
-import { addDaysISO } from './dates'
+import { getISOWeek } from 'date-fns'
+import { addDaysISO, showDate } from './dates'
 import { supabase } from './supabase'
 
 /** Timesheets (migrations 0044–0047). The weekly arithmetic is the same as `timesheet_week_rows()` in SQL: keep the two in step. */
@@ -62,9 +64,10 @@ export async function loadPayrollSettings(): Promise<PayrollSettings> {
 
 export function usePayrollSettings() {
   const [s, setS] = useState<PayrollSettings>(DEFAULT_PAYROLL)
+  const live = useLiveVersion(['app_settings'])
   useEffect(() => {
     loadPayrollSettings().then(setS)
-  }, [])
+  }, [live])
   return s
 }
 
@@ -104,11 +107,13 @@ export function minimumFor(s: PayrollSettings, kind: 'vacation' | 'sick', years:
 // ---------------------------------------------------------------------------
 // Weeks and hours
 // ---------------------------------------------------------------------------
+/** The type of a day (0074): one per day; "Worked" rows can be added to any type except unpaid time off. */
 export const KINDS = [
   { key: 'work', label: 'Worked' },
   { key: 'vacation', label: 'Vacation' },
   { key: 'sick', label: 'Sick' },
-  { key: 'banked', label: 'Banked time used' },
+  { key: 'stat', label: 'Stat holiday' },
+  { key: 'banked', label: 'Banked hours used' },
   { key: 'unpaid', label: 'Unpaid time off' },
 ] as const
 export type EntryKind = (typeof KINDS)[number]['key']
@@ -183,11 +188,14 @@ export type WeekRow = {
   needs_review: boolean
   entries: number
   imported: boolean
+  /** 0074: days of unpaid time off and days with stat holiday pay in the week. */
+  unpaid_days: number
+  stat_days: number
 }
 
 const num = (v: unknown) => Number(v ?? 0)
 export function toWeekRow(r: Record<string, unknown>): WeekRow {
-  const n = ['worked', 'banked_used', 'vacation', 'sick', 'unpaid', 'stat', 'earned_regular', 'earned_overtime', 'credited', 'threshold', 'over_by_banked', 'overtime', 'regular', 'paid_regular', 'paid_overtime']
+  const n = ['worked', 'banked_used', 'vacation', 'sick', 'unpaid', 'stat', 'earned_regular', 'earned_overtime', 'credited', 'threshold', 'over_by_banked', 'overtime', 'regular', 'paid_regular', 'paid_overtime', 'unpaid_days', 'stat_days']
   const out = { ...r } as Record<string, unknown>
   for (const k of n) out[k] = num(r[k])
   return out as WeekRow
@@ -205,14 +213,15 @@ export async function loadWeekRows(from: string, to: string, employee?: string):
  * overtime = worked over the threshold, plus the hours banked time used adds
  * over it unless "Regular pay" was chosen. Salaried employees have no overtime.
  */
-export function previewWeek(e: { kind: string; hours: number }[], threshold: number, payType: string, choice: 'overtime' | 'regular' | null) {
+export function previewWeek(e: { kind: string; hours: number; work_date?: string }[], threshold: number, payType: string, choice: 'overtime' | 'regular' | null) {
   const sum = (k: string) => e.filter((x) => x.kind === k).reduce((s, x) => s + (Number(x.hours) || 0), 0)
+  const unpaidDays = new Set(e.filter((x) => x.kind === 'unpaid').map((x) => x.work_date ?? '')).size
   const worked = sum('work')
   const banked = sum('banked')
   const otBase = Math.max(0, worked - threshold)
   const extra = Math.max(0, worked + banked - threshold) - otBase
   const overtime = payType !== 'hourly' ? 0 : choice === 'regular' ? otBase : otBase + extra
-  return { worked, banked, vacation: sum('vacation'), sick: sum('sick'), unpaid: sum('unpaid'), total: worked + banked, extra, overtime, regular: worked + banked - overtime }
+  return { worked, banked, vacation: sum('vacation'), sick: sum('sick'), stat: sum('stat'), unpaidDays, total: worked + banked, extra, overtime, regular: worked + banked - overtime }
 }
 
 // ---------------------------------------------------------------------------
@@ -243,6 +252,7 @@ export function useEmployees(includeArchived = false) {
     setEmployees((data as Employee[]) ?? [])
     setLoading(false)
   }, [includeArchived])
+  useLiveReload(['employees'], reload)
   useEffect(() => {
     // reload() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -259,6 +269,7 @@ export type Balances = {
   vacation: { entitlement: number; used_days: number; used_hours: number; left: number }
   sick: { entitlement: number; used_days: number; used_hours: number; left: number }
   unpaid_hours: number
+  unpaid_days?: number
 }
 
 export async function loadBalances(employee: string, year: number): Promise<Balances | null> {
@@ -270,9 +281,10 @@ export async function loadBalances(employee: string, year: number): Promise<Bala
 export type Person = { email: string; name: string }
 export function useTsPeople() {
   const [people, setPeople] = useState<Person[]>([])
+  const live = useLiveVersion(['ts_people'])
   useEffect(() => {
     supabase?.rpc('ts_people').then(({ data }) => setPeople((data as Person[]) ?? []))
-  }, [])
+  }, [live])
   return people
 }
 
@@ -306,4 +318,67 @@ export function clockText(hhmm: string) {
 export function fillHours(s: Pick<PayrollSettings, 'fill_start' | 'fill_end' | 'fill_break_minutes'>) {
   const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
   return Math.round(((mins(s.fill_end) - mins(s.fill_start) - Number(s.fill_break_minutes)) / 60) * 100) / 100
+}
+
+// ---------------------------------------------------------------------------
+// Stat holidays and totals for any dates (0074)
+// ---------------------------------------------------------------------------
+/** One day with stat holiday pay: marked "Stat holiday" (entry) or a paid company holiday the employee is eligible for (holiday). */
+export type StatDay = { employee_id: string; day: string; hours: number; source: 'entry' | 'holiday'; holiday: string | null }
+
+export async function loadStatDays(from: string, to: string, employee?: string): Promise<StatDay[]> {
+  if (!supabase) return []
+  const { data, error } = await supabase.rpc('timesheet_stat_days', { p_from: from, p_to: to, p_employee: employee ?? null })
+  if (error) throw error
+  return ((data as StatDay[]) ?? []).map((d) => ({ ...d, day: String(d.day).slice(0, 10), hours: Number(d.hours) }))
+}
+
+/** Totals of one employee for any dates (timesheet_range_totals): overtime counts in the range its pay week ends in. */
+export type RangeRow = {
+  employee_id: string
+  employee_name: string
+  user_email: string | null
+  pay_type: 'hourly' | 'salaried'
+  department_id: string | null
+  worked: number
+  banked_used: number
+  vacation: number
+  sick: number
+  stat: number
+  stat_days: number
+  unpaid_days: number
+  earned_regular: number
+  earned_overtime: number
+  overtime: number
+  paid_regular: number
+  paid_overtime: number
+  total_paid: number
+  weeks: number
+  weeks_open: number
+  needs_review: boolean
+}
+
+export async function loadRangeTotals(from: string, to: string, employee?: string): Promise<RangeRow[]> {
+  if (!supabase) return []
+  const { data, error } = await supabase.rpc('timesheet_range_totals', { p_from: from, p_to: to, p_employee: employee ?? null })
+  if (error) throw error
+  const n = ['worked', 'banked_used', 'vacation', 'sick', 'stat', 'stat_days', 'unpaid_days', 'earned_regular', 'earned_overtime', 'overtime', 'paid_regular', 'paid_overtime', 'total_paid', 'weeks', 'weeks_open']
+  return ((data as Record<string, unknown>[]) ?? []).map((r) => {
+    const out = { ...r } as Record<string, unknown>
+    for (const k of n) out[k] = Number(r[k] ?? 0)
+    return out as RangeRow
+  })
+}
+
+/** "Week 47, Nov 16 – 22, 2026" (ISO week number of the pay week starting on ws). */
+export function weekLabel(ws: string) {
+  const we = addDaysISO(ws, 6)
+  const n = getISOWeek(new Date(`${addDaysISO(ws, 3)}T12:00:00`))
+  const dates =
+    ws.slice(0, 4) !== we.slice(0, 4)
+      ? `${showDate(ws)} – ${showDate(we)}`
+      : ws.slice(0, 7) !== we.slice(0, 7)
+        ? `${showDate(ws, 'MMM d')} – ${showDate(we, 'MMM d, yyyy')}`
+        : `${showDate(ws, 'MMM d')} – ${showDate(we, 'd, yyyy')}`
+  return `Week ${n}, ${dates}`
 }

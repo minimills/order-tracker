@@ -13,6 +13,8 @@ import { usePermissions } from '../../lib/permissions'
 import { confirmAction } from '../../lib/confirm'
 import Can from '../Can'
 import FillEveryoneDialog from './FillEveryoneDialog'
+import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 const th = 'px-2 py-1.5 text-left font-medium'
 const td = 'px-2 py-1.5'
@@ -33,11 +35,12 @@ export default function WeeksOverview() {
   const [version, setVersion] = useState(0)
   const [filling, setFilling] = useState(false)
 
+  const liveVersion = useLiveVersion(['timesheet_week_rows'])
   useEffect(() => {
     loadWeekRows(ws, ws)
       .then(setRows)
       .catch((e) => toast.error(friendlyError(e)))
-  }, [ws, version])
+  }, [ws, version, liveVersion])
 
   const byEmp = new Map(rows.map((r) => [r.employee_id, r]))
   const managed = new Set(departments.filter((d) => !d.archived && !!me && (d.managers ?? []).includes(me)).map((d) => d.id))
@@ -74,7 +77,7 @@ export default function WeeksOverview() {
         <span className="text-sm text-slate-600">
           Week of {showDate(ws, 'EEE MMM d')} to {showDate(addDaysISO(ws, 6), 'EEE MMM d, yyyy')}
         </span>
-        <select aria-label="Department" className={`${narrowInputClass} ml-auto`} value={dept} onChange={(e) => setDept(e.target.value)}>
+        <SearchSelect aria-label="Department" className={`${narrowInputClass} ml-auto`} value={dept} onChange={(e) => setDept(e.target.value)}>
           <option value="">All departments</option>
           {departments
             .filter((d) => !d.archived)
@@ -83,7 +86,7 @@ export default function WeeksOverview() {
                 {d.name}
               </option>
             ))}
-        </select>
+        </SearchSelect>
         <input aria-label="Search employees" placeholder="Search" className={`${narrowInputClass} w-40`} value={q} onChange={(e) => setQ(e.target.value)} />
         <Can permission="timesheets.fill_all" level="edit">
           <button type="button" className={secondaryButtonClass} onClick={() => setFilling(true)}>

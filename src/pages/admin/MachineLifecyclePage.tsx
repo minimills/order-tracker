@@ -8,6 +8,8 @@ import { friendlyError } from '../../lib/format'
 import { loadLifecycleSettings, type ItemKind, type LifecycleSettings } from '../../lib/machines'
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../../components/SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 const STEPS = [
   { value: 'other', label: 'Other work' },
@@ -34,6 +36,7 @@ export default function MachineLifecyclePage() {
     const { data } = await supabase.from('refurb_checklist_items').select('id, machine_type_id, stage, item_text, sort_order, archived').eq('archived', false).order('stage').order('sort_order')
     setItems((data as Item[]) ?? [])
   }, [])
+  useLiveReload(['refurb_checklist_items'], loadItems)
   useEffect(() => {
     loadLifecycleSettings().then(setS)
     supabase
@@ -115,11 +118,11 @@ export default function MachineLifecyclePage() {
             <input type="checkbox" checked={s.refurb_note.commissioning} onChange={(e) => setS({ ...s, refurb_note: { ...s.refurb_note, commissioning: e.target.checked } })} /> Commissioning certificates
           </label>
           <h3 className="mt-4 mb-1 font-medium">Who can open refurbishment boards</h3>
-          <select className={inputClass} value={s.refurb_share_level} onChange={(e) => setS({ ...s, refurb_share_level: e.target.value as LifecycleSettings['refurb_share_level'] })}>
+          <SearchSelect className={inputClass} value={s.refurb_share_level} onChange={(e) => setS({ ...s, refurb_share_level: e.target.value as LifecycleSettings['refurb_share_level'] })}>
             <option value="edit">Everyone with Boards (work on the cards)</option>
             <option value="view">Everyone with Boards (view only)</option>
             <option value="none">Only the person who started it and admins</option>
-          </select>
+          </SearchSelect>
         </section>
       </div>
 
@@ -130,13 +133,13 @@ export default function MachineLifecyclePage() {
           {stages.map((st, i) => (
             <li key={i} className="flex flex-wrap items-center gap-2">
               <input aria-label="Stage name" className={`${narrowInputClass} min-w-0 flex-1`} value={st.name} onChange={(e) => setStage(i, { name: e.target.value })} />
-              <select aria-label="Kind of stage" className={narrowInputClass} value={st.step} onChange={(e) => setStage(i, { step: e.target.value })}>
+              <SearchSelect aria-label="Kind of stage" className={narrowInputClass} value={st.step} onChange={(e) => setStage(i, { step: e.target.value })}>
                 {STEPS.map((x) => (
                   <option key={x.value} value={x.value}>
                     {x.label}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
               <button type="button" className={small} disabled={i === 0} onClick={() => moveStage(i, -1)} aria-label={`Move ${st.name} up`}>
                 ↑
               </button>
@@ -161,14 +164,14 @@ export default function MachineLifecyclePage() {
       <section className="max-w-3xl rounded-lg border border-slate-200 bg-white p-4 text-sm" data-setting="refurb-checklists">
         <h2 className="mb-2 font-semibold">Refurbishment Checklists</h2>
         <p className="mb-2 text-xs text-slate-500">Tasks copied onto a new refurbishment’s card, per stage: the general list for every machine, then the extras of its machine type. Stages match by name.</p>
-        <select aria-label="Checklist for" className={`${inputClass} mb-3`} value={typeId} onChange={(e) => setTypeId(e.target.value)}>
+        <SearchSelect aria-label="Checklist for" className={`${inputClass} mb-3`} value={typeId} onChange={(e) => setTypeId(e.target.value)}>
           <option value="">General (every machine)</option>
           {types.map((t) => (
             <option key={t.id} value={t.id}>
               Extras for {t.name}
             </option>
           ))}
-        </select>
+        </SearchSelect>
         {stages.map((st) => {
           const list = shownItems.filter((i) => i.stage.toLowerCase() === st.name.toLowerCase())
           return (
@@ -192,12 +195,12 @@ export default function MachineLifecyclePage() {
           )
         })}
         <div className="flex flex-wrap gap-2">
-          <select aria-label="Stage" className={narrowInputClass} value={draft.stage} onChange={(e) => setDraft({ ...draft, stage: e.target.value })}>
+          <SearchSelect aria-label="Stage" className={narrowInputClass} value={draft.stage} onChange={(e) => setDraft({ ...draft, stage: e.target.value })}>
             <option value="">Stage…</option>
             {stages.map((st) => (
               <option key={st.name}>{st.name}</option>
             ))}
-          </select>
+          </SearchSelect>
           <input aria-label="Task" className={`${narrowInputClass} min-w-0 flex-1`} placeholder="Task" value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
           <button type="button" className={buttonClass} disabled={!draft.stage || !draft.text.trim()} onClick={addItem}>
             Add Task

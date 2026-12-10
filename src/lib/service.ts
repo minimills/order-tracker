@@ -1,3 +1,4 @@
+import { useLiveVersion } from './live'
 import { useCallback, useEffect, useState } from 'react'
 import { showDate } from './dates'
 import { fetchAll } from './fetchAll'
@@ -40,10 +41,11 @@ export async function loadServiceInfo() {
 /** order id → service info, for the Orders board and the Orders list. */
 export function useServiceInfo(enabled: boolean) {
   const [map, setMap] = useState<Map<string, ServiceInfo>>(new Map())
+  const live = useLiveVersion(['order_service_info'], { enabled })
   useEffect(() => {
     if (!enabled) return
     loadServiceInfo().then(({ data }) => setMap(new Map(data.map((s) => [s.order_id, s]))))
-  }, [enabled])
+  }, [enabled, live])
   return map
 }
 

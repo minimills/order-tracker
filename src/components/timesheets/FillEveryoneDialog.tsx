@@ -1,3 +1,4 @@
+// @live-exempt a preview of one fill, worked out when the window opens.
 // @permission-scope timesheets.fill_all
 /* Opened only from the button inside <Can permission="timesheets.fill_all" level="edit">; fill_week_for_everyone checks it again. */
 import { useEffect, useState } from 'react'
@@ -17,6 +18,8 @@ type Result = {
   hours_per_day: number
   filled: { employee: string; employee_id: string; days: string[]; hours: number }[]
   skipped: { employee: string; employee_id: string; date: string | null; reason: string }[]
+  /** Paid stat holidays marked Stat holiday instead of worked (0074). */
+  stat?: { employee: string; employee_id: string; date: string; holiday: string }[]
   applied: boolean
 }
 
@@ -48,7 +51,8 @@ export default function FillEveryoneDialog({ weekStart, onClose, onDone }: { wee
     if (error) return toast.error(friendlyError(error))
     const r = data as Result
     const days = r.filled.reduce((a, f) => a + f.days.length, 0)
-    toast.success(`Filled ${days} day${days === 1 ? '' : 's'} for ${r.filled.length} employee${r.filled.length === 1 ? '' : 's'}.`)
+    const stat = r.stat?.length ?? 0
+    toast.success(`Filled ${days} day${days === 1 ? '' : 's'} for ${r.filled.length} employee${r.filled.length === 1 ? '' : 's'}${stat ? `; ${stat} stat holiday${stat === 1 ? '' : 's'} marked` : ''}.`)
     onDone()
   }
 
@@ -61,7 +65,9 @@ export default function FillEveryoneDialog({ weekStart, onClose, onDone }: { wee
     if (s.date) g.days.push(s.date)
     skippedGroups.set(k, g)
   }
-  const totalDays = (preview?.filled ?? []).reduce((a, f) => a + f.days.length, 0)
+  const statCount = preview?.stat?.length ?? 0
+  const workDays = (preview?.filled ?? []).reduce((a, f) => a + f.days.length, 0)
+  const totalDays = workDays + statCount
 
   return (
     <Modal
@@ -87,11 +93,27 @@ export default function FillEveryoneDialog({ weekStart, onClose, onDone }: { wee
           <p>
             Week of {showDate(preview.week_start, 'EEE MMM d')} to {showDate(addDaysISO(preview.week_start, 6), 'EEE MMM d, yyyy')}: each weekday is filled{' '}
             {clockText(preview.start)} to {clockText(preview.end)} with a {preview.break_minutes}-minute unpaid break ({showHours(Number(preview.hours_per_day))} paid
-            hours). Days that already have hours are never changed. Nothing is saved until you select Fill.
+            hours). A paid stat holiday is marked Stat holiday instead of worked (hours can still be added by hand if someone worked that day). Days that already
+            have hours are never changed. Nothing is saved until you select Fill.
           </p>
+          {statCount > 0 && (
+            <section>
+              <h3 className="mb-1 font-semibold">Marked as Stat Holiday ({statCount})</h3>
+              <ul className="divide-y divide-slate-100 rounded-md border border-slate-200">
+                {preview.stat!.map((s) => (
+                  <li key={`${s.employee_id}${s.date}`} className="flex flex-wrap justify-between gap-2 px-3 py-1.5">
+                    <span>{s.employee}</span>
+                    <span className="text-slate-600">
+                      {showDate(s.date, 'EEE MMM d')} · {s.holiday}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section>
             <h3 className="mb-1 font-semibold">
-              Will be filled ({preview.filled.length} employee{preview.filled.length === 1 ? '' : 's'}, {totalDays} day{totalDays === 1 ? '' : 's'})
+              Will be filled ({preview.filled.length} employee{preview.filled.length === 1 ? '' : 's'}, {workDays} day{workDays === 1 ? '' : 's'})
             </h3>
             {preview.filled.length === 0 ? (
               <p className="text-slate-500">Nothing to fill: every weekday already has hours or is skipped.</p>

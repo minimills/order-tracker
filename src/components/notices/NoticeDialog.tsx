@@ -11,8 +11,11 @@ import { supabase } from '../../lib/supabase'
 import { useOptionList } from '../../lib/useOptionList'
 import { ACTION } from '../../lib/wording'
 import Can from '../Can'
+import FilesPanel from '../files/FilesPanel'
 import RichTextEditor from '../RichTextEditor'
 import { buttonClass, Field, inputClass, Modal, narrowInputClass, secondaryButtonClass } from '../form'
+import SearchSelect from '../SearchSelect'
+import { useEditGuard } from '../../lib/live'
 
 type Target = Pick<Audience, 'target_type' | 'target'>
 
@@ -43,10 +46,15 @@ export default function NoticeDialog({ notice, audience, onClose, onSaved }: { n
   const allowedPriority = { normal: true, important: can('notices.priority.important', 'edit'), urgent: can('notices.priority.urgent', 'edit') }
   const priorities = (['normal', 'important', 'urgent'] as Priority[]).filter((p) => allowedPriority[p] || p === notice?.priority)
 
+  // Someone else saves this while the window is open: a notice, and a choice before saving over it
+  // ("Use Their Version" closes the window; the page behind it already shows their version).
+  const guard = useEditGuard({ table: 'notices', id: notice?.id, loaded: notice?.id, dirty: true, what: notice?.title, reload: onClose })
+
   async function save() {
     if (!supabase) return
     if (!title.trim()) return setError('Enter a title.')
     if (!everyone && targets.length === 0) return setError('Choose who the notice is for.')
+    if (!(await guard.beforeSave())) return
     if (showUntil && showUntil < showFrom) return setError('The "show until" date must be on or after the "show from" date.')
     setBusy(true)
     setError(null)
@@ -112,14 +120,14 @@ export default function NoticeDialog({ notice, audience, onClose, onSaved }: { n
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Category (optional)" htmlFor="nt-cat">
-            <select id="nt-cat" className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)}>
+            <SearchSelect id="nt-cat" className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)} onCreate={categories.create}>
               <option value="">No category</option>
               {categories.options.map((c) => (
                 <option key={c} value={c}>
                   {c}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
           <fieldset>
             <legend className="mb-1 block text-sm font-medium text-slate-700">Note colour</legend>
@@ -170,7 +178,7 @@ export default function NoticeDialog({ notice, audience, onClose, onSaved }: { n
               {!everyone && (
                 <div className="rounded-md border border-slate-200 p-3">
                   <div className="flex flex-wrap gap-2">
-                    <select
+                    <SearchSelect
                       aria-label="Type"
                       className={`${narrowInputClass} w-36`}
                       value={pick.type}
@@ -179,15 +187,15 @@ export default function NoticeDialog({ notice, audience, onClose, onSaved }: { n
                       <option value="user">A person</option>
                       <option value="group">A group</option>
                       <option value="department">A department</option>
-                    </select>
-                    <select aria-label="Which" className={`${narrowInputClass} min-w-40 flex-1`} value={pick.target} onChange={(e) => setPick({ ...pick, target: e.target.value })}>
+                    </SearchSelect>
+                    <SearchSelect aria-label="Which" className={`${narrowInputClass} min-w-40 flex-1`} value={pick.target} onChange={(e) => setPick({ ...pick, target: e.target.value })}>
                       <option value="">Select…</option>
                       {pickList.map((x) => (
                         <option key={x.id} value={x.id}>
                           {x.name}
                         </option>
                       ))}
-                    </select>
+                    </SearchSelect>
                     <button
                       type="button"
                       className={secondaryButtonClass}
@@ -261,6 +269,14 @@ export default function NoticeDialog({ notice, audience, onClose, onSaved }: { n
           {priority === 'urgent' && <p className="text-xs text-slate-500">Urgent notices are always shown at the top.</p>}
         </div>
 
+
+        <Can permission="notices.attachments">
+          {notice ? (
+            <FilesPanel recordType="notice" recordId={notice.id} permission="notices.attachments" title="Attachments" emptyText="No attachments yet. Only the people this is for can open them." />
+          ) : (
+            <p className="text-xs text-slate-500">Attachments can be added once this is saved.</p>
+          )}
+        </Can>
         {error && <p className="text-sm font-medium text-red-600">{error}</p>}
       </div>
     </Modal>

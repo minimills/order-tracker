@@ -1,9 +1,22 @@
 import { callFunction } from './edgeFunction'
 
+/**
+ * The send-email Edge Function version this app expects (SEND_EMAIL_VERSION in
+ * supabase/functions/send-email/index.ts; npm test checks they are the same).
+ * An older function in Supabase sends emails without the signature, so the
+ * app warns and does not send customer emails until it is updated.
+ */
+export const SEND_EMAIL_VERSION = '2026-12-10'
+
+export const OUTDATED_FUNCTION =
+  'The email function in Supabase (send-email) is older than the app, so emails would go out without your signature. An administrator needs to update it: Supabase → Edge Functions → send-email, paste the latest code and deploy.'
+
 // Which address the signed-in person's emails go out from (see the
 // send-email Edge Function, action sender_info, and Settings → Email).
 export type SenderInfo = {
   via: 'own' | 'office'; name: string; address: string; reply_to: string | null; saves_sent: boolean; ready: boolean
+  /** The function's version (missing on functions older than the app). */
+  version?: string
   /** May this person send emails to people outside the company (a company address, 0064)? */
   allowed?: boolean
   block_reason?: string | null
@@ -37,4 +50,20 @@ export type Mailbox = {
   status: 'untested' | 'ok' | 'error'
   last_tested_at: string | null
   last_error: string | null
+}
+
+/** True when the function answered but is older than this app. */
+export function senderOutdated(info: SenderInfo | null | undefined) {
+  return Boolean(info) && info!.version !== SEND_EMAIL_VERSION
+}
+
+/**
+ * Why this person cannot send a customer email from the app right now
+ * (out-of-date function, or no company address), or null.
+ */
+export function customerSendProblem(info: SenderInfo | null | undefined): string | null {
+  if (!info) return null
+  if (senderOutdated(info)) return OUTDATED_FUNCTION
+  if (info.allowed === false) return info.block_reason || 'You cannot send emails to customers from the app.'
+  return null
 }

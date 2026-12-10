@@ -1,3 +1,4 @@
+// @live-exempt a snapshot of the page for printing.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useCompany } from '../../lib/company'

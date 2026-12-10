@@ -47,18 +47,8 @@ export type MySignature = {
   sending: SendingCheck
 }
 
-/** Words that are filled in with each person's details when the signature is used. */
-export const SIGNATURE_PLACEHOLDERS: [string, string][] = [
-  ['{name}', 'their name'],
-  ['{job_title}', 'their job title (Settings → Email Signature)'],
-  ['{phone}', 'their phone (Settings → Email Signature)'],
-  ['{email}', 'their email'],
-  ['{company_name}', 'company name'],
-  ['{company_phone}', 'company phone'],
-  ['{company_email}', 'company email'],
-  ['{company_website}', 'company website'],
-  ['{company_address}', 'company address'],
-]
+/** Where {profile_photo} was (0068): the database fills it with this marker; previews and send-email put the round photo there. */
+export const PHOTO_TOKEN = '[[profile_photo]]'
 
 export const SOURCE_TEXT: Record<CurrentSignature['source'], string> = {
   mandatory: 'Set by the office (cannot be changed)',

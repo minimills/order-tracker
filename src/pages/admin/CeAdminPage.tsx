@@ -11,10 +11,18 @@ import { useCompany } from '../../lib/company'
 import { showDate, todayISO } from '../../lib/dates'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
+import SearchSelect from '../../components/SearchSelect'
+import PlaceholderChips from '../../components/email/PlaceholderChips'
+import { chipsFrom, senderChips, usePlaceholderTargets } from '../../lib/placeholders'
+import { useLiveVersion } from '../../lib/live'
 
 type Template = { id: string; key: 'ce_ec' | 'ce_eu'; name: string; title: string; part1: string; part2: string }
 
-const PLACEHOLDER_HINT = '{title}, {customer_company}, {customer_name}, {machines} (for example CWR 4175), {machines_long}, {order_number}, {sender_name}, {company_name}'
+const PLACEHOLDER_HINT = '{title}, {customer_company}, {customer_name}, {machines}, {machines_long}, {order_number}, {sender_name}'
+const CE_CHIPS = [
+  { title: 'Declaration and customer', items: chipsFrom(PLACEHOLDER_HINT, { machines: 'Machines (for example CWR 4175)', machines_long: 'Machines with their product names' }) },
+  senderChips(),
+]
 
 /** Admin → Declaration of Conformity: settings, the EC and EU templates, and the register. */
 export default function CeAdminPage() {
@@ -25,10 +33,12 @@ export default function CeAdminPage() {
   const [savedTpl, setSavedTpl] = useState<Template[]>([])
   const [version, setVersion] = useState(0)
   const [busy, setBusy] = useState(false)
+  const targets = usePlaceholderTargets()
   const [machines, setMachines] = useState<{ id: string; machine_type: string; serial_number: string }[]>([])
   const [previewMachine, setPreviewMachine] = useState('')
 
   // Machines to preview with (newest first).
+  const liveVersion = useLiveVersion(['order_machine_status'])
   useEffect(() => {
     supabase
       ?.from('order_machine_status')
@@ -39,10 +49,14 @@ export default function CeAdminPage() {
       .then(({ data }) => {
         const list = (data as { id: string; machine_type: string; serial_number: string }[]) ?? []
         setMachines(list)
-        if (list[0]) setPreviewMachine(list[0].id)
+        setPreviewMachine((cur) => (cur && list.some((m) => m.id === cur) ? cur : (list[0]?.id ?? '')))
       })
-  }, [])
+  }, [liveVersion])
 
+  const ceVersion = useLiveVersion(['app_settings', 'document_templates'], {
+    dirty: (!!s && !!saved && JSON.stringify(s) !== JSON.stringify(saved)) || JSON.stringify(templates) !== JSON.stringify(savedTpl),
+    what: 'Declaration of Conformity settings',
+  })
   useEffect(() => {
     loadCeSettings().then((v) => {
       setS(v)
@@ -57,7 +71,7 @@ export default function CeAdminPage() {
         setTemplates((data as Template[]) ?? [])
         setSavedTpl((data as Template[]) ?? [])
       })
-  }, [])
+  }, [ceVersion])
 
   if (!s || !saved) return <p className="p-6 text-center text-slate-500">Loading…</p>
   const set = (k: keyof CeSettings) => (e: { target: { value: string } }) => setS({ ...s, [k]: e.target.value })
@@ -170,11 +184,23 @@ export default function CeAdminPage() {
             <textarea id="ce-notified" rows={2} className={inputClass} value={s.notified_body} onChange={set('notified_body')} />
           </Field>
           <Field label="Email subject" htmlFor="ce-subject-default" className="sm:col-span-2">
-            <input id="ce-subject-default" className={inputClass} value={s.email_subject} onChange={set('email_subject')} />
+            <input id="ce-subject-default" ref={targets.input('subject')} {...targets.track('subject')} className={inputClass} value={s.email_subject} onChange={set('email_subject')} />
           </Field>
-          <Field label="Email message" className="sm:col-span-2" hint={`Placeholders: ${PLACEHOLDER_HINT}`}>
-            <RichTextEditor key={`msg-${version}`} label="Email message" minHeight="8rem" value={s.email_message} onChange={(email_message) => setS((x) => (x ? { ...x, email_message } : x))} />
+          <Field label="Email message" className="sm:col-span-2">
+            <div {...targets.track('message')}>
+              <RichTextEditor
+                key={`msg-${version}`}
+                label="Email message"
+                minHeight="8rem"
+                value={s.email_message}
+                onChange={(email_message) => setS((x) => (x ? { ...x, email_message } : x))}
+                onReady={targets.editor('message')}
+              />
+            </div>
           </Field>
+          <div className="sm:col-span-2">
+            <PlaceholderChips groups={CE_CHIPS} targets={targets} fallback="message" />
+          </div>
         </div>
         <Can permission="admin.ce" level="edit">
           <div className="flex flex-wrap justify-end gap-2">
@@ -211,7 +237,7 @@ export default function CeAdminPage() {
               <RichTextEditor key={`${t.key}-2-${version}`} label="Closing words" value={t.part2} onChange={(part2) => update({ part2 })} />
             </div>
             <div className="flex flex-wrap justify-end gap-2">
-              <select
+              <SearchSelect
                 aria-label="Machine to preview with"
                 className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm"
                 value={previewMachine}
@@ -223,7 +249,7 @@ export default function CeAdminPage() {
                     {m.machine_type} {m.serial_number}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
               <button type="button" className={secondaryButtonClass} disabled={!previewMachine} onClick={() => preview(kind)}>
                 Preview for This Machine
               </button>

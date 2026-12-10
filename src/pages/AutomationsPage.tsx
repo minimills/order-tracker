@@ -28,6 +28,7 @@ import { confirmAction } from '../lib/confirm'
 import { friendlyError } from '../lib/format'
 import { useStageLabels } from '../lib/stages'
 import { ACTION } from '../lib/wording'
+import SearchSelect from '../components/SearchSelect'
 
 type Tab = 'mine' | 'shared' | 'board'
 
@@ -162,7 +163,7 @@ export default function AutomationsPage() {
             <label htmlFor="au-board" className="text-slate-600">
               Board
             </label>
-            <select
+            <SearchSelect
               id="au-board"
               className={`${narrowInputClass} min-w-48`}
               value={boardFilter ?? ''}
@@ -180,7 +181,7 @@ export default function AutomationsPage() {
                   {b.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
             {boardFilter && (
               <Link to={`/boards/${boardFilter}`} className="text-blue-700 underline">
                 Open {boardName ?? 'the board'}

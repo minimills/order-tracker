@@ -7,6 +7,8 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { fillHours, loadPayrollSettings, minimumProblems, showHours, type PayrollSettings, type Tier } from '../../lib/timesheets'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../../components/SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 const card = 'space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-sm'
 const n = (v: string) => (v.trim() === '' || Number.isNaN(Number(v)) ? 0 : Number(v))
@@ -39,12 +41,13 @@ export default function PayrollSettingsPage() {
   const [s, setS] = useState<PayrollSettings | null>(null)
   const [saved, setSaved] = useState('')
   const [busy, setBusy] = useState(false)
+  const liveVersion = useLiveVersion(['payroll_settings'], { dirty: saved !== '' && JSON.stringify(s) !== saved, what: 'Payroll settings' })
   useEffect(() => {
     loadPayrollSettings().then((v) => {
       setS(v)
       setSaved(JSON.stringify(v))
     })
-  }, [])
+  }, [liveVersion])
   if (!s) return <p className="text-sm text-slate-500">Loading…</p>
   const dirty = JSON.stringify(s) !== saved
   const problems = minimumProblems(s)
@@ -84,13 +87,13 @@ export default function PayrollSettingsPage() {
         <section className={card} data-setting="pr-overtime">
           <h2 className="text-base font-semibold">Week and Overtime</h2>
           <Field label="The pay week starts on" htmlFor="pr-week">
-            <select id="pr-week" className={inputClass} value={s.week_start} onChange={(e) => setS({ ...s, week_start: Number(e.target.value) })}>
+            <SearchSelect id="pr-week" className={inputClass} value={s.week_start} onChange={(e) => setS({ ...s, week_start: Number(e.target.value) })}>
               {DAYS.map((d, i) => (
                 <option key={d} value={i + 1}>
                   {d}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
           <Field label="Overtime after (hours a week)" htmlFor="pr-overtime" hint="Hours worked plus banked hours used over this are overtime. The PEI standard is below.">
             <input id="pr-overtime" inputMode="decimal" className={`${narrowInputClass} w-24`} value={s.overtime_weekly_hours} onChange={(e) => setS({ ...s, overtime_weekly_hours: n(e.target.value) })} />

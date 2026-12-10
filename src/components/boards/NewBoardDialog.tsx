@@ -1,3 +1,4 @@
+// @live-exempt a short Create Board window; templates are read when it opens.
 // @permission-scope boards.create
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -7,6 +8,7 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../form'
 import ColourPicker from './ColourPicker'
+import SearchSelect from '../SearchSelect'
 
 /** Make a board: from scratch or from a template. The maker owns it. */
 export default function NewBoardDialog({ onClose }: { onClose: () => void }) {
@@ -77,7 +79,7 @@ export default function NewBoardDialog({ onClose }: { onClose: () => void }) {
           <input id="nb-desc" className={inputClass} value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
         <Field label="Start from" htmlFor="nb-tpl">
-          <select
+          <SearchSelect
             id="nb-tpl"
             className={inputClass}
             value={template}
@@ -93,7 +95,7 @@ export default function NewBoardDialog({ onClose }: { onClose: () => void }) {
               </option>
             ))}
             <option value="">Blank board (add your own stages)</option>
-          </select>
+          </SearchSelect>
         </Field>
         {chosen && (
           <p className="text-xs text-slate-600">

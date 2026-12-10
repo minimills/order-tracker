@@ -2,7 +2,7 @@
 // Runs the real handler with a fake database and a fake mailbox (nothing is sent):
 //   SEND_EMAIL_NO_SERVE=1 deno run --node-modules-dir=auto --allow-all supabase/tests/send_email_test.ts [folder for .eml copies]
 // (needs Deno; in a folder with deno.json {"nodeModulesDir": "auto"} the npm packages are fetched.)
-import { externalEmail, handle, layout, type Mail } from '../functions/send-email/index.ts'
+import { externalEmail, handle, layout, SEND_EMAIL_VERSION, type Mail } from '../functions/send-email/index.ts'
 import MailComposer from 'npm:nodemailer@6.9.16/lib/mail-composer/index.js'
 
 // A 1×1 PNG as the signature logo.
@@ -41,7 +41,7 @@ function fakeDb(caller: string | null) {
     const q: Record<string, unknown> = { table, filters: {} }
     const row = () => {
       if (table === 'app_settings') return { value: q.key === 'company' ? { name: 'Belfast Mini Mills', email: 'office@minimills.net', logo: LOGO } : {} }
-      if (table === 'allowed_users') return { name: PEOPLE[String(q.email)]?.name ?? null }
+      if (table === 'allowed_users') return PEOPLE[String(q.email)] ? { email: q.email, name: PEOPLE[String(q.email)].name } : null
       if (table === 'orders') return { id: 'o1', order_code: '86' }
       if (table === 'email_log') return { id: 'log1' }
       if (table === 'contact_list') return { id: 'c1', name: 'Jane' }
@@ -132,6 +132,22 @@ ok(r5.json.allowed === true && r5.json.signature?.template_name === 'Company sig
 const r6 = await call('ankit@minimills.net', { action: 'signature_test' })
 ok(r6.status === 200 && sent[0]?.to === 'ankit@minimills.net' && sent[0].html.includes('Ankit Luthra'), 'sample email goes to my own address with my signature')
 if (sent[0]) await saveEml('sample-to-myself', sent[0])
+
+// 5b. (December 2026 fix) The app compares versions; the welcome email carries the admin's signature; unknown actions say the version.
+ok(r5.json.version === SEND_EMAIL_VERSION, 'sender_info tells the app the function version')
+const r7 = await call('ankit@minimills.net', { action: 'welcome_send', email: 'ankit@minimills.net', subject: 'Welcome', body: '<p>Welcome to the Order Tracker.</p>' })
+ok(r7.status === 200 && sent[0]?.html.includes('Ankit Luthra') && sent[0].html.includes('cid:signature-logo@order-tracker')
+  && sent[0].attachments!.some((a) => (a as { cid?: string }).cid === 'signature-logo@order-tracker'), 'welcome email ends with the sender\'s signature and its logo')
+ok(sent[0]?.html.indexOf('Welcome to the Order Tracker') < sent[0]?.html.indexOf('Ankit Luthra'), 'welcome email: signature after the message')
+const r8 = await call('ankit@minimills.net', { action: 'no_such_action' })
+ok(r8.status === 400 && r8.json.version === SEND_EMAIL_VERSION, 'an unknown action answers with the version')
+// Every person-written customer email ends with the signature.
+for (const [a, extra] of [
+  ['contact_email_send', { contact_id: 'c1' }], ['reminder_send', { order_id: 'o1' }], ['freight_quote_send', {}],
+] as [string, Record<string, unknown>][]) {
+  const r = await call('ankit@minimills.net', { action: a, to: 'x@example.com', subject: 's', body: '<p>Message text</p>', ...extra })
+  ok(r.status === 200 && sent[0]?.html.includes('class="signature"') && sent[0].text.includes('-- \nAnkit Luthra'), `${a}: the email ends with the signature (HTML and text)`)
+}
 
 // 6. Staff notifications keep the branded layout.
 const branded = layout({ company: { name: 'Belfast Mini Mills' }, appUrl: 'https://order.minimills.net', heading: 'Card moved', notes: [], link: '/boards/1', footerNote: 'f' })

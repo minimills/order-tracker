@@ -13,6 +13,7 @@ import { friendlyError } from '../../lib/format'
 import { parseTask, taskOptions, taskValue, type HoursRow, type MyProject, type TeamMember } from '../../lib/prototyping'
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../SearchSelect'
 
 export default function HoursDialog({
   projects,
@@ -87,24 +88,24 @@ export default function HoursDialog({
       <div className="space-y-3">
         {projects.length > 1 && !entry && (
           <Field label="Project" htmlFor="ph-project">
-            <select id="ph-project" className={inputClass} value={projectId} onChange={(e) => { setProjectId(e.target.value); setTask('') }}>
+            <SearchSelect id="ph-project" className={inputClass} value={projectId} onChange={(e) => { setProjectId(e.target.value); setTask('') }}>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.code} {p.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
         )}
         {team && team.length > 0 && (
           <Field label="Whose hours" htmlFor="ph-who">
-            <select id="ph-who" className={inputClass} value={who} onChange={(e) => setWho(e.target.value)}>
+            <SearchSelect id="ph-who" className={inputClass} value={who} onChange={(e) => setWho(e.target.value)}>
               {team.map((m) => (
                 <option key={m.user_email} value={m.user_email}>
                   {m.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
@@ -116,14 +117,14 @@ export default function HoursDialog({
           </Field>
         </div>
         <Field label="Task" htmlFor="ph-task" hint={options.length ? 'A task from the project board, or describe it below.' : 'This project has no board tasks yet: describe the task below.'}>
-          <select id="ph-task" className={inputClass} value={task} onChange={(e) => setTask(e.target.value)}>
+          <SearchSelect id="ph-task" className={inputClass} value={task} onChange={(e) => setTask(e.target.value)}>
             <option value="">Another task (describe it below)</option>
             {options.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         {!task && (
           <Field label="Task description" htmlFor="ph-task-text">

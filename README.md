@@ -191,7 +191,7 @@ Supabase keeps only each file's details. Do these steps once, in this order.
    ```json
    [
      {
-       "AllowedOrigins": ["https://order.minimills.net", "http://localhost:5173"],
+       "AllowedOrigins": ["https://order.minimills.net", "https://myorder.minimills.net", "http://localhost:5173"],
        "AllowedMethods": ["PUT", "GET", "HEAD"],
        "AllowedHeaders": ["content-type"],
        "ExposeHeaders": ["ETag"],
@@ -252,6 +252,56 @@ email, and you should see the sidebar with Dashboard, Orders board, Orders list,
 
 If a yellow bar saying "Not connected to the database yet" shows at the top, `.env.local` is missing or empty.
 Fix it, then stop `npm run dev` (Ctrl+C) and start it again.
+
+## Customer order tracking page (myorder.minimills.net)
+
+Customers type the code we send them (for example `BMM-7K4P-Q9XD`) and see their order's progress without logging in.
+The page is one file (`index.html`) on the HostGator hosting; it asks the Supabase Edge Function `order-status`, which
+returns only what that code is allowed to show. Do these steps once, in this order.
+
+**A. Database and functions (Supabase)**
+
+1. **SQL Editor**: run `supabase/migrations/0070_customer_tracking.sql`. Every confirmed order gets a code.
+2. **Edge Functions** → **Deploy a new function** → **Via Editor**. Name it exactly `order-status`, replace the example
+   code with all of `supabase/functions/order-status/index.ts` and click **Deploy function**. Then open the function's
+   **Details** and switch **Verify JWT** (JWT verification) **off** (customers have no login), and save.
+   It uses the R2 secrets you already added for files. Optional secrets: `TRACKING_ALLOWED_ORIGIN` =
+   `https://myorder.minimills.net` (only that page may call it), `TRACKING_SALT` = any long random text.
+3. **Edge Functions** → `send-email` → **Code**: paste all of `supabase/functions/send-email/index.ts` and deploy
+   (version 2026-12-09 adds "Email to Customer").
+
+**B. The subdomain (HostGator cPanel)**
+
+1. Log in to HostGator → **cPanel**. Under **Domains**, open **Domains** (older cPanel: **Subdomains**).
+2. Click **Create A New Domain**. Domain: `myorder.minimills.net`. Leave **Share document root** unchecked; the
+   document root fills in as `myorder.minimills.net` (a folder in your home directory). Click **Submit**.
+   cPanel adds the DNS record by itself.
+3. Check the DNS: cPanel → **Zone Editor** → **Manage** next to `minimills.net`. Search `myorder`. You should see an
+   **A** record `myorder.minimills.net` pointing to the same IP address as `minimills.net`. If it is missing, click
+   **+ Add Record** → Type **A**, Name `myorder`, Record = that IP address → **Save Record**. Do NOT change the
+   `order` CNAME record (that is the staff app on GitHub Pages).
+4. cPanel → **SSL/TLS Status** → select `myorder.minimills.net` → **Run AutoSSL**. Wait until it shows a green lock
+   (up to an hour after the DNS record is new).
+
+**C. Upload the page**
+
+1. In the app: **Admin → Customer Tracking** → **Download the Tracking Page**. It saves `index.html` with this app's
+   function address already in it.
+2. cPanel → **File Manager** → open the folder `myorder.minimills.net` → **Upload** → choose that `index.html`
+   (replace the existing one if asked).
+3. Open <https://myorder.minimills.net>: you should see the letterhead and the code box.
+
+**D. Photos and videos for customers**
+
+Cloudflare → R2 → bucket `bmm-files` → **Settings** → **CORS Policy** → **Edit**: add `"https://myorder.minimills.net"`
+to `AllowedOrigins` and click **Save**.
+
+**E. Permissions and a test**
+
+1. **Admin → Users → Permissions** → Order page → "Customer tracking page": allow what each person needs (see the code,
+   email it, make a new code, choose serial numbers, add customer updates).
+2. Open a confirmed order → **Customer Updates** → **Copy Link**, open it in a private browser window, and check what it
+   shows. Add a photo or link with **Share with customer** on and reload the page.
 
 ## Importing the old Google Sheet
 

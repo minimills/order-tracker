@@ -8,6 +8,8 @@ import { fetchAll } from '../../lib/fetchAll'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { askText } from '../../lib/confirm'
+import SearchSelect from '../../components/SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 const GENERAL = 'general'
 
@@ -40,6 +42,7 @@ export default function ChecklistTemplatesPage() {
     setAll(i.data)
     setLoading(false)
   }, [])
+  useLiveReload(['checklist_template_items', 'machine_types'], load)
 
   useEffect(() => {
     // load() only sets state after the database answers.
@@ -163,7 +166,7 @@ export default function ChecklistTemplatesPage() {
       </AdminPageHeader>
 
       <div className="grid gap-2 md:grid-cols-[18rem_1fr_auto]">
-        <select aria-label="Which list" className={inputClass} value={list} onChange={(e) => setList(e.target.value)}>
+        <SearchSelect aria-label="Which list" className={inputClass} value={list} onChange={(e) => setList(e.target.value)}>
           <option value={GENERAL}>General – every machine ({countFor(null)})</option>
           <optgroup label="Extra items for one machine type">
             {types.map((t) => (
@@ -172,7 +175,7 @@ export default function ChecklistTemplatesPage() {
               </option>
             ))}
           </optgroup>
-        </select>
+        </SearchSelect>
         <input
           type="search"
           aria-label="Search items"

@@ -10,9 +10,11 @@ import { useAuth } from '../../lib/auth'
 import { confirmAction } from '../../lib/confirm'
 import { activityTime } from '../../lib/activity'
 import { callFunction } from '../../lib/edgeFunction'
+import { SEND_EMAIL_VERSION } from '../../lib/sender'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { loadSetting } from '../../lib/useSchedule'
+import { useLiveReload } from '../../lib/live'
 
 type Status = {
   smtp_host: boolean
@@ -23,6 +25,8 @@ type Status = {
   push: boolean
   app_url: string
   mailbox: string | null
+  /** Missing on functions older than 2026-12-04. */
+  version?: string
 }
 type Schedule = {
   scheduled: boolean
@@ -69,6 +73,7 @@ export default function EmailPage() {
     const { data, error } = await supabase.rpc('email_schedule_status')
     if (!error) setSchedule(data as Schedule)
   }, [])
+  useLiveReload(['email_schedule_status'], loadSchedule)
   useEffect(() => {
     // These only set state after the server answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -157,6 +162,9 @@ export default function EmailPage() {
         {statusError && <p className="mt-2 text-amber-800">{statusError}</p>}
         <ul className="mt-2 space-y-1.5">
           <Check ok={statusError ? false : mailOk}>Mailbox details saved as Supabase secrets (SMTP_HOST, SMTP_USER, SMTP_PASSWORD).</Check>
+          <Check ok={statusError ? false : status ? status.version === SEND_EMAIL_VERSION : null}>
+            The email function (send-email) in Supabase is the latest version{status && status.version !== SEND_EMAIL_VERSION ? `: it is ${status.version ? `version ${status.version}` : 'an older version'}, the app needs ${SEND_EMAIL_VERSION}. Paste the latest code in Supabase → Edge Functions → send-email and deploy` : ''}.
+          </Check>
           <Check ok={status ? status.from_name : null}>Sender name saved (SMTP_FROM_NAME), for example Belfast Mini Mills.</Check>
           <Check ok={status?.mailbox === 'ok' ? true : status?.mailbox ? false : null}>
             Mailbox login checked{status?.mailbox && status.mailbox !== 'ok' ? `: ${status.mailbox}` : '.'}{' '}

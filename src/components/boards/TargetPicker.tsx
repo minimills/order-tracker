@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTargets } from '../../lib/useTargets'
 import { narrowInputClass } from '../form'
+import SearchSelect from '../SearchSelect'
 
 export type Target = { type: 'user' | 'group' | 'department' | 'everyone' | 'assignees'; target: string | null }
 
@@ -19,7 +20,7 @@ export default function TargetPicker({ value, onChange, withAssignees = false }:
           : []
   return (
     <div className="flex flex-wrap gap-2">
-      <select
+      <SearchSelect
         aria-label="Who"
         className={`${narrowInputClass} w-40`}
         value={value.type}
@@ -30,19 +31,19 @@ export default function TargetPicker({ value, onChange, withAssignees = false }:
         <option value="department">A department</option>
         <option value="everyone">Everyone</option>
         {withAssignees && <option value="assignees">The people on the card</option>}
-      </select>
+      </SearchSelect>
       {value.type === 'user' && people.length > 12 && (
         <input aria-label="Find a person" className={`${narrowInputClass} w-36`} placeholder="Search…" value={filter} onChange={(e) => setFilter(e.target.value)} />
       )}
       {['user', 'group', 'department'].includes(value.type) && (
-        <select aria-label="Which" className={`${narrowInputClass} min-w-48 flex-1`} value={value.target ?? ''} onChange={(e) => onChange({ ...value, target: e.target.value || null })}>
+        <SearchSelect aria-label="Which" className={`${narrowInputClass} min-w-48 flex-1`} value={value.target ?? ''} onChange={(e) => onChange({ ...value, target: e.target.value || null })}>
           <option value="">Select…</option>
           {list.map((x) => (
             <option key={x.id} value={x.id}>
               {x.name}
             </option>
           ))}
-        </select>
+        </SearchSelect>
       )}
     </div>
   )

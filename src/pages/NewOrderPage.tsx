@@ -28,6 +28,8 @@ import {
   type SchedOrder,
 } from '../lib/schedule'
 import { useSchedule } from '../lib/useSchedule'
+import SearchSelect from '../components/SearchSelect'
+import { useLiveVersion } from '../lib/live'
 
 /** Stages a brand-new order can start in. */
 const NEW_ORDER_STAGES: Stage[] = ['Quote', ...BOARD_STAGES]
@@ -129,6 +131,7 @@ export default function NewOrderPage() {
 
   // Is the typed order number already used?
   const orderNumberInt = /^\d+$/.test(orderNumber.trim()) ? Number(orderNumber.trim()) : null
+  const liveVersion = useLiveVersion(['orders'])
   useEffect(() => {
     if (!supabase || isSplit || orderNumberInt === null || orderNumberInt in takenNumbers) return
     const timer = setTimeout(async () => {
@@ -140,10 +143,11 @@ export default function NewOrderPage() {
       setTakenNumbers((t) => ({ ...t, [orderNumberInt]: (count ?? 0) > 0 }))
     }, 300)
     return () => clearTimeout(timer)
-  }, [orderNumberInt, isSplit, takenNumbers])
+  }, [orderNumberInt, isSplit, takenNumbers, liveVersion])
 
   // Split shipment: look up the original order and suggest its customer.
   const splitOfInt = /^\d+$/.test(splitOf.trim()) ? Number(splitOf.trim()) : null
+  const liveVersion2 = useLiveVersion(['orders'])
   useEffect(() => {
     if (!supabase || !isSplit || splitOfInt === null) return
     let cancelled = false
@@ -171,7 +175,7 @@ export default function NewOrderPage() {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [isSplit, splitOfInt])
+  }, [isSplit, splitOfInt, liveVersion2])
   const activeSplitInfo = isSplit && splitOfInt !== null ? splitInfo : null
 
   // Are any hand-typed serials already used by other orders?
@@ -184,6 +188,7 @@ export default function NewOrderPage() {
     [rows],
   )
   const uncheckedKey = manualSerials.filter((s) => !(s in takenSerials)).join('|')
+  const liveVersion3 = useLiveVersion(['order_machines'])
   useEffect(() => {
     if (!supabase || !uncheckedKey) return
     const toCheck = uncheckedKey.split('|')
@@ -199,7 +204,7 @@ export default function NewOrderPage() {
       setTakenSerials((t) => ({ ...t, ...found }))
     }, 400)
     return () => clearTimeout(timer)
-  }, [uncheckedKey])
+  }, [uncheckedKey, liveVersion3])
 
   // --- Calculations -------------------------------------------------------
   const getsSerials = BOARD_STAGES.includes(stage)
@@ -509,13 +514,13 @@ export default function NewOrderPage() {
               }
             >
               <Field label="Stage" htmlFor="stage" hint={getsSerials ? 'Added at the end of the shop queue.' : undefined}>
-                <select id="stage" className={inputClass} value={stage} onChange={(e) => setStage(e.target.value as Stage)}>
+                <SearchSelect id="stage" className={inputClass} value={stage} onChange={(e) => setStage(e.target.value as Stage)}>
                   {NEW_ORDER_STAGES.map((s) => (
                     <option key={s} value={s}>
                       {label(s)}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </Field>
             </Can>
             <Can permission="order.field.quote_number" level="edit">
@@ -611,16 +616,16 @@ export default function NewOrderPage() {
             <div className="grid gap-4 md:grid-cols-2">
               <Can permission="order.field.voltage" level="edit">
                 <Field label="Voltage" htmlFor="voltage">
-                  <select id="voltage" className={inputClass} value={voltage} onChange={(e) => setVoltage(e.target.value)}>
+                  <SearchSelect id="voltage" className={inputClass} value={voltage} onChange={(e) => setVoltage(e.target.value)}>
                     {voltageOptions.options.map((o) => (
                       <option key={o}>{o}</option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </Field>
               </Can>
               <Can permission="order.field.delivery_equipment" level="edit">
                 <Field label="Delivery equipment" htmlFor="delivery">
-                  <select
+                  <SearchSelect
                     id="delivery"
                     className={inputClass}
                     value={deliveryEquipment}
@@ -629,17 +634,17 @@ export default function NewOrderPage() {
                     {deliveryOptions.options.map((o) => (
                       <option key={o}>{o}</option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </Field>
               </Can>
               <Can permission="order.field.freight_type" level="edit">
                 <Field label="Freight type" htmlFor="freight">
-                  <select id="freight" className={inputClass} value={freightType} onChange={(e) => setFreightType(e.target.value)}>
+                  <SearchSelect id="freight" className={inputClass} value={freightType} onChange={(e) => setFreightType(e.target.value)}>
                     <option value="">Not decided yet</option>
                     {freightOptions.options.map((o) => (
                       <option key={o}>{o}</option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </Field>
               </Can>
               <Can permission="order.field.expected_ship_date" level="edit">
@@ -738,7 +743,7 @@ export default function NewOrderPage() {
                       onChange={(e) => setTotal(e.target.value)}
                     />
                     <Can permission="order.field.currency" level="edit">
-                      <select
+                      <SearchSelect
                         aria-label="Currency"
                         className={`${inputClass} w-24`}
                         value={currency}
@@ -747,7 +752,7 @@ export default function NewOrderPage() {
                         {CURRENCIES.map((c) => (
                           <option key={c}>{c}</option>
                         ))}
-                      </select>
+                      </SearchSelect>
                     </Can>
                   </div>
                 </Field>
@@ -778,7 +783,7 @@ export default function NewOrderPage() {
                       placeholder={downMode === 'percent' ? 'For example 30' : '0.00'}
                       onChange={(e) => setDownValue(e.target.value)}
                     />
-                    <select
+                    <SearchSelect
                       aria-label="Down payment as"
                       className={`${inputClass} w-24`}
                       value={downMode}
@@ -792,7 +797,7 @@ export default function NewOrderPage() {
                     >
                       <option value="percent">%</option>
                       <option value="amount">{currency}</option>
-                    </select>
+                    </SearchSelect>
                   </div>
                 </Field>
                 <Field

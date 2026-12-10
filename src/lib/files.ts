@@ -9,6 +9,7 @@
  *   R2, with a progress bar) and 5-minute view links.
  * - The database (table `files`) only holds the details.
  */
+import { onLive } from './live'
 import { useCallback, useEffect, useState } from 'react'
 import { callFunction } from './edgeFunction'
 import { supabase } from './supabase'
@@ -52,9 +53,9 @@ export function loadFileSettings(fresh = false): Promise<FileSettings> {
 // ---------------------------------------------------------------------------
 // Photos: shrink in the browser
 // ---------------------------------------------------------------------------
-type Decoded = { source: CanvasImageSource; width: number; height: number; close: () => void }
+export type Decoded = { source: CanvasImageSource; width: number; height: number; close: () => void }
 
-async function decodeImage(file: Blob): Promise<Decoded | null> {
+export async function decodeImage(file: Blob): Promise<Decoded | null> {
   try {
     // imageOrientation: photos taken sideways on a phone come out the right way up.
     const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
@@ -296,6 +297,62 @@ export function useRecordFiles(recordType: string, recordId: string | string[] |
       live = false
     }
   }, [recordType, key, withArchived, tick])
+  // Live: files added or archived by someone else on this record (or these records).
+  useEffect(() => {
+    if (!key) return
+    const ids = new Set(key.split(','))
+    let t: ReturnType<typeof setTimeout> | undefined
+    const stop = onLive(['files'], (changes) => {
+      const mine = changes.some(
+        (c) => c.catchUp || !c.record || (c.record.record_type === recordType && ids.has(String(c.record.record_id))),
+      )
+      if (!mine) return
+      clearTimeout(t)
+      t = setTimeout(() => setTick((n) => n + 1), 300)
+    })
+    return () => {
+      clearTimeout(t)
+      stop()
+    }
+  }, [recordType, key])
+  const reload = useCallback(() => setTick((t) => t + 1), [])
+  const add = useCallback((f: StoredFile) => setFiles((list) => (list.some((x) => x.id === f.id) ? list : [...list, f])), [])
+  return { files, loading, error, reload, add }
+}
+
+/**
+ * Files picked by id (0073: the reference pictures, drawings and 3D files a
+ * card checklist got from its build checklist template). Archived files stay
+ * readable so a checklist in progress keeps what it was given.
+ */
+export function useFilesByIds(ids: string[]): RecordFiles {
+  const key = [...new Set(ids)].sort().join(',')
+  const [files, setFiles] = useState<StoredFile[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    if (!supabase || !key) {
+      setFiles([])
+      setLoading(false)
+      return
+    }
+    let live = true
+    supabase
+      .from('files')
+      .select(FILE_COLUMNS)
+      .in('id', key.split(','))
+      .order('created_at')
+      .then(({ data, error: e }) => {
+        if (!live) return
+        setFiles((data as StoredFile[] | null) ?? [])
+        setError(e ? e.message : null)
+        setLoading(false)
+      })
+    return () => {
+      live = false
+    }
+  }, [key, tick])
   const reload = useCallback(() => setTick((t) => t + 1), [])
   const add = useCallback((f: StoredFile) => setFiles((list) => (list.some((x) => x.id === f.id) ? list : [...list, f])), [])
   return { files, loading, error, reload, add }

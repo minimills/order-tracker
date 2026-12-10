@@ -27,10 +27,11 @@ import { askText } from '../lib/confirm'
 import PrintButton from '../components/print/PrintButton'
 import FilesPanel from '../components/files/FilesPanel'
 import { useRecordFiles } from '../lib/files'
+import SearchSelect from '../components/SearchSelect'
+import { useLiveReload } from '../lib/live'
 
 type OrderInfo = { id: string; order_code: string; customer_name: string; customer_company: string | null; stage: string }
 
-const NEW_SECTION = '__new'
 
 /** A note box that saves by itself a moment after you stop typing (and when you leave it). */
 /* @layout-helper */
@@ -162,7 +163,8 @@ export default function ChecklistPage() {
   const [onlyOpen, setOnlyOpen] = useState(false)
   // One-off item
   const [newSection, setNewSection] = useState('')
-  const [newSectionName, setNewSectionName] = useState('')
+  // Sections typed with "Create “…”" in the section box (used by the next item added).
+  const [newSections, setNewSections] = useState<string[]>([])
   const [newText, setNewText] = useState('')
   // Sign-off
   const [fullName, setFullName] = useState('')
@@ -199,6 +201,7 @@ export default function ChecklistPage() {
     setError(null)
     setLoading(false)
   }, [machineId])
+  useLiveReload(['machine_checklist_items', 'machine_checklist_status', 'machine_checklists', 'order_summary'], load)
 
   useEffect(() => {
     // load() only sets state after the database answers.
@@ -228,7 +231,7 @@ export default function ChecklistPage() {
   const openCount = items.length - completed
   const pct = items.length ? Math.round((completed / items.length) * 100) : 0
   const sections = groupBySection(items)
-  const sectionNames = sections.map((s) => s.section)
+  const sectionNames = [...sections.map((s) => s.section), ...newSections.filter((n) => !sections.some((s) => s.section === n))]
 
   // ---- Saving ---------------------------------------------------------------
   async function setItemStatus(item: ChecklistItem, next: ChecklistItem['status']) {
@@ -281,7 +284,7 @@ export default function ChecklistPage() {
 
   async function addItem() {
     if (!supabase || !checklist) return
-    const section = newSection === NEW_SECTION ? newSectionName.trim() : newSection
+    const section = newSection.trim()
     if (!section) return toast.error('Select or enter a section.')
     if (!newText.trim()) return toast.error('Enter the item.')
     setBusy(true)
@@ -591,24 +594,24 @@ export default function ChecklistPage() {
                   <h2 className="font-semibold">Add an Item for This Machine Only</h2>
                   <p className="text-xs text-slate-500">It is added to this checklist, not to the templates.</p>
                   <div className="mt-3 grid gap-2 md:grid-cols-[14rem_1fr_auto]">
-                    <select aria-label="Section" className={inputClass} value={newSection} onChange={(e) => setNewSection(e.target.value)}>
+                    <SearchSelect
+                      aria-label="Section"
+                      className={inputClass}
+                      value={newSection}
+                      onChange={(e) => setNewSection(e.target.value)}
+                      onCreate={(name) => {
+                        setNewSections((list) => [...list, name])
+                        return name
+                      }}
+                      createLabel="New section"
+                    >
                       <option value="">Section…</option>
                       {sectionNames.map((s) => (
                         <option key={s} value={s}>
                           {s}
                         </option>
                       ))}
-                      <option value={NEW_SECTION}>New section…</option>
-                    </select>
-                    {newSection === NEW_SECTION && (
-                      <input
-                        aria-label="New section name"
-                        className={`${inputClass} md:col-span-3 md:row-start-2`}
-                        placeholder="New section name"
-                        value={newSectionName}
-                        onChange={(e) => setNewSectionName(e.target.value)}
-                      />
-                    )}
+                    </SearchSelect>
                     <input aria-label="Item" className={inputClass} placeholder="What to check" value={newText} onChange={(e) => setNewText(e.target.value)} />
                     <button type="button" className={secondaryButtonClass} onClick={addItem} disabled={busy}>
                       Add Item

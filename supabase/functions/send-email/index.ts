@@ -25,6 +25,8 @@
 //                 ({ order_id, agent_id, agent_name, to, cc, bcc, subject, body })  (freight.quote)
 //   reminder_send – a reminder to a customer about an order (payment due, overdue, ship date, custom)
 //                 ({ order_id, payment_id, template, to, cc, bcc, subject, body })  (reminders.send)
+//   tracking_send – the customer's order tracking code and link (plain email, kept on the order)
+//                 ({ order_id, to, cc, bcc, subject, body })                (order.tracking.email)
 //   welcome_send  – the welcome email for a person on the users list ({ email, subject, body })  (admin.users)
 //   ce_preview  – suggested recipients, subject and message for CE / EU declarations of conformity
 //                 ({ declaration_ids })                                    (ce.email)
@@ -32,6 +34,13 @@
 //                 ({ declaration_ids, to, cc, bcc, subject, message, combined,
 //                    attachments: [{ file_name, pdf_base64 }] })            (ce.email)
 //   sender_info – which address the caller's emails go out from (shown in every email preview)
+//
+// Attach Files (0075): every email a person sends (certificate_send, ce_send,
+// freight_quote_send, reminder_send, contact_email_send, tracking_send,
+// welcome_send) may carry extra_files: [{ name, content_type, base64 }] –
+// files from the computer or already in the app (the app reads those with
+// the person's own permission). Their total is limited by Admin → File
+// Storage (email_attach_mb, 15 MB by default); the names go in the email log.
 //   mailbox_test – send a test email through the caller's own mailbox (Settings → Email) (settings.mailbox)
 //   signature_test – a sample email to the caller's own address, exactly as customers see it
 //                 (normal email + the caller's signature)               (settings.email_signature)
@@ -83,7 +92,18 @@ export type Sender = {
   allowed: boolean; blockReason?: string
 }
 /** The sender's email signature (rich text, optional logo as a data URL). */
-export type Signature = { html?: string | null; logo?: string | null; logo_position?: 'above' | 'below'; logo_height?: number; source?: string; template_name?: string | null }
+export type Signature = {
+  html?: string | null
+  logo?: string | null
+  logo_position?: 'above' | 'below'
+  logo_height?: number
+  source?: string
+  template_name?: string | null
+  /** The sender's round profile photo (small JPEG data URL, migration 0068). */
+  photo?: string | null
+  /** The sender's placeholder values (first_name, last_name, full_name, job_title, department, email, work_phone, mobile, company_name …). */
+  profile?: Record<string, string> | null
+}
 export type Deps = {
   env: Env
   makeClient: (url: string, key: string, options?: Json) => Any
@@ -108,7 +128,52 @@ const reply = (status: number, body: Json) =>
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 const MAX_ATTEMPTS = 5
 const LOGO_CID = 'logo@order-tracker'
+/**
+ * The version of this function. The app expects the same number
+ * (SEND_EMAIL_VERSION in src/lib/sender.ts; checked by npm test): when the
+ * function in Supabase is older than the app, the app says so instead of
+ * sending emails without signatures (the cause of the December 2026 "no signature" bug).
+ */
+export const SEND_EMAIL_VERSION = '2026-12-10'
+/** The most files one email may carry from Attach Files. */
+export const MAX_EXTRA_FILES = 20
+/** Kinds of email a person sends: these carry the files from Attach Files. */
+export const PERSON_EMAIL_KINDS = new Set(['certificate', 'ce_declaration', 'freight_quote', 'reminder', 'contact', 'tracking', 'welcome'])
+
+/**
+ * The files a person attached (Attach Files, 0075), checked: at most
+ * MAX_EXTRA_FILES, real base64, total at most `maxBytes`. Returns nodemailer
+ * attachments and their names, or a message in plain words.
+ */
+export function readExtraFiles(raw: unknown, maxBytes: number): { list: Json[]; names: string[]; bytes: number; error?: string } {
+  const items = Array.isArray(raw) ? raw : []
+  if (!items.length) return { list: [], names: [], bytes: 0 }
+  if (items.length > MAX_EXTRA_FILES) return { list: [], names: [], bytes: 0, error: `Attach at most ${MAX_EXTRA_FILES} files to one email.` }
+  const list: Json[] = []
+  const names: string[] = []
+  let bytes = 0
+  for (const it of items as Json[]) {
+    const b64 = String(it?.base64 ?? '').replace(/\s+/g, '')
+    if (!b64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return { list: [], names: [], bytes: 0, error: 'An attached file could not be read. Remove it and attach it again.' }
+    const size = Math.floor((b64.length * 3) / 4) - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0)
+    bytes += size
+    const name = String(it?.name ?? 'file').replace(/[\\/:*?"<>|\r\n]+/g, '-').trim().slice(0, 150) || 'file'
+    const type = /^[\w.+-]+\/[\w.+-]+$/.test(String(it?.content_type ?? '')) ? String(it.content_type) : 'application/octet-stream'
+    list.push({ filename: name, content: b64, encoding: 'base64', contentType: type })
+    names.push(name)
+  }
+  if (bytes > maxBytes) {
+    const mb = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`
+    return { list: [], names: [], bytes, error: `The attachments are ${mb(bytes)}; one email may carry at most ${mb(maxBytes)}. Remove some files, or send them in a second email.` }
+  }
+  return { list, names, bytes }
+}
 const SIGNATURE_LOGO_CID = 'signature-logo@order-tracker'
+const PROFILE_PHOTO_CID = 'profile-photo@order-tracker'
+/** Where {profile_photo} was in a signature or message (0068); becomes the sender's round photo. */
+export const PHOTO_TOKEN = '[[profile_photo]]'
+/** Placeholders about the person sending, filled when the email is sent (0068). */
+export const PERSON_KEYS = ['first_name', 'last_name', 'full_name', 'job_title', 'department', 'email', 'work_phone', 'mobile', 'company_name']
 
 // ---------------------------------------------------------------------------
 // The email layout: letterhead, heading, the updates, a button, footer.
@@ -126,6 +191,13 @@ const halifax = (iso: string) =>
  * older plain-text one, as safe email HTML plus the plain-text part.
  */
 const MESSAGE_TAGS = ['h2', 'h3', 'p', 'br', 'strong', 'em', 'b', 'i', 'u', 's', 'a', 'ul', 'ol', 'li', 'label', 'input', 'div', 'span']
+const MESSAGE_COLOUR = [/^#[0-9a-f]{3,8}$/i, /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\)$/i]
+const MESSAGE_STYLES = {
+  color: MESSAGE_COLOUR,
+  'background-color': MESSAGE_COLOUR,
+  'font-family': [/^[a-z0-9 ,"'-]{1,80}$/i],
+  'font-size': [/^(12|18|24|32)px$/],
+}
 export function isHtmlMessage(text: string) {
   return /^\s*<(p|ul|ol|div|h2|h3)[\s>]/i.test(text)
 }
@@ -134,10 +206,12 @@ export function messageParts(message: string): { html: string; text: string } {
   if (!isHtmlMessage(body)) return { html: esc(body).replace(/\n/g, '<br>'), text: body }
   const clean = sanitizeHtml(body, {
     allowedTags: MESSAGE_TAGS,
-    allowedAttributes: { a: ['href'], input: ['type', 'checked'], li: ['data-type', 'data-checked'], ul: ['data-type'] },
+    allowedAttributes: { a: ['href'], input: ['type', 'checked'], li: ['data-type', 'data-checked'], ul: ['data-type'], span: ['style'] },
+    // Font, size, text colour and highlight from the editor (migration 0067); nothing else.
+    allowedStyles: { span: MESSAGE_STYLES },
     allowedSchemes: ['http', 'https', 'mailto', 'tel'],
     allowedSchemesAppliedToAttributes: ['href'],
-    transformTags: { a: sanitizeHtml.simpleTransform('a', { target: '_blank', rel: 'noopener noreferrer' }) },
+    transformTags: { a: sanitizeHtml.simpleTransform('a', { target: '_blank', rel: 'noopener noreferrer' }), mark: 'span' },
     exclusiveFilter: (frame: Any) => frame.tag === 'input' && frame.attribs?.type !== 'checkbox',
   })
   // Email programs: checkbox lists as [x] / [ ], paragraphs with small gaps, link colour.
@@ -179,9 +253,10 @@ export function buttonLabel(link: string | null) {
   return 'Open the Order Tracker'
 }
 
-export function layout(o: { company: Company; appUrl: string; heading: string; intro?: string; message?: string; notes: Note[]; link: string | null; footerNote: string; button?: boolean }) {
+export function layout(o: { company: Company; appUrl: string; heading: string; intro?: string; message?: string; notes: Note[]; link: string | null; footerNote: string; button?: boolean; signature?: Signature | null }) {
   // `message` = a letter typed in the app (formatted or plain); `intro` = one plain sentence.
-  const msg = o.message != null ? messageParts(o.message) : null
+  // A letter from a person (the welcome email): their placeholders are filled; {email} there is the new person's.
+  const msg = o.message != null ? messageParts(o.signature ? personalize(o.message, o.signature, ['email']) : o.message) : null
   const button = o.button ?? true
   const c = o.company
   const name = c.name || 'Belfast Mini Mills'
@@ -206,6 +281,7 @@ export function layout(o: { company: Company; appUrl: string; heading: string; i
       <h1 style="font-size:18px;margin:0 0 8px;color:#0f172a">${esc(o.heading)}</h1>
       ${o.intro ? `<p style="margin:0 0 8px;color:#334155">${esc(o.intro).replace(/\n/g, '<br>')}</p>` : ''}
       ${msg ? `<div style="color:#334155">${msg.html}</div>` : ''}
+      ${o.signature ? signatureBlock(o.signature).html : ''}
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${items}</table>
       ${button ? '' : '<!--'}<p style="margin:20px 0 4px"><a href="${esc(url)}" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:600">${esc(buttonLabel(o.link))}</a></p>${button ? '' : '-->'}
     </td></tr>
@@ -218,6 +294,7 @@ export function layout(o: { company: Company; appUrl: string; heading: string; i
     o.heading,
     o.intro ?? '',
     msg?.text ?? '',
+    o.signature && signatureBlock(o.signature).text ? `\n-- \n${signatureBlock(o.signature).text}` : '',
     '',
     ...o.notes.flatMap((n) => [`- ${n.title}${n.body ? `: ${n.body}` : ''} (${halifax(n.created_at)})`]),
     '',
@@ -225,10 +302,51 @@ export function layout(o: { company: Company; appUrl: string; heading: string; i
     '',
     o.footerNote,
   ].join('\n')
-  return { html, text }
+  return placePhoto(html, text, o.signature)
 }
 
 const FOOTER = 'You receive this email because of your notification settings in the Order Tracker (Settings → Notifications).'
+
+/**
+ * Fills the person placeholders still in a message with the sender's values
+ * (0068): {first_name} {last_name} {full_name} {job_title} {department}
+ * {email} {work_phone} {mobile} {company_name}, and {profile_photo} with the
+ * photo marker. Values are escaped in formatted messages. Keys in `skip` stay
+ * as written (the welcome email's {email} is the new person's).
+ */
+export function personalize(message: string, sig?: Signature | null, skip: string[] = []): string {
+  const profile = sig?.profile
+  if (!profile) return message
+  const html = isHtmlMessage(message)
+  return String(message ?? '').replace(/\{(\w+)\}/g, (m, k: string) => {
+    if (skip.includes(k)) return m
+    if (k === 'profile_photo') return sig?.photo ? PHOTO_TOKEN : ''
+    if (!PERSON_KEYS.includes(k) || !(k in profile)) return m
+    return html ? esc(profile[k]) : String(profile[k] ?? '')
+  })
+}
+
+/** The round photo where the marker is (HTML), or nothing when there is no photo; the text part loses the marker. */
+export function placePhoto(html: string, text: string, sig?: Signature | null): { html: string; text: string; used: boolean } {
+  const has = !!photoAttachment(sig).length
+  const img = has
+    ? `<img src="cid:${PROFILE_PHOTO_CID}" alt="" width="64" height="64" style="width:64px;height:64px;border-radius:50%;border:0;display:inline-block;margin:4px 0">`
+    : ''
+  const used = has && html.includes(PHOTO_TOKEN)
+  return { html: html.split(PHOTO_TOKEN).join(img), text: text.split(PHOTO_TOKEN).join('').replace(/\n{3,}/g, '\n\n'), used }
+}
+
+/** The sender's profile photo as an inline attachment. */
+export function photoAttachment(sig?: Signature | null): Json[] {
+  const m = sig?.photo?.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/)
+  if (!m) return []
+  return [{ filename: `photo.${m[1] === 'image/jpeg' ? 'jpg' : m[1].slice(6)}`, content: m[2], encoding: 'base64', contentType: m[1], cid: PROFILE_PHOTO_CID }]
+}
+
+/** Every inline picture an email with this signature needs (logo, and the photo when the HTML shows it). */
+export function signatureAttachments(sig: Signature | null | undefined, html: string): Json[] {
+  return [...signatureLogoAttachment(sig), ...(html.includes(`cid:${PROFILE_PHOTO_CID}`) ? photoAttachment(sig) : [])]
+}
 
 /** The signature's logo as an inline attachment (data URL → cid:). */
 export function signatureLogoAttachment(sig?: Signature | null): Json[] {
@@ -244,21 +362,31 @@ export function signatureLogoAttachment(sig?: Signature | null): Json[] {
  * signature (text and logo). No letterhead, coloured boxes or buttons.
  * Returns the HTML, the plain-text part and the logo attachment.
  */
-export function externalEmail(o: { message: string; signature?: Signature | null }) {
-  const msg = messageParts(o.message)
-  const sig = o.signature ?? null
+export function signatureBlock(sig?: Signature | null): { html: string; text: string } {
   const sigParts = sig?.html && sig.html.replace(/<[^>]*>/g, '').trim() ? messageParts(sig.html) : null
-  const logoAtt = signatureLogoAttachment(sig)
+  const hasLogo = signatureLogoAttachment(sig).length > 0
   const height = Math.min(160, Math.max(16, Number(sig?.logo_height) || 48))
-  const logo = logoAtt.length ? `<div><img src="cid:${SIGNATURE_LOGO_CID}" alt="" height="${height}" style="height:${height}px;width:auto;border:0;display:block;margin:4px 0"></div>` : ''
-  const sigHtml = sigParts || logo
-    ? `<br><div class="signature" style="color:#222222">${sig?.logo_position === 'above' ? logo : ''}${(sigParts?.html ?? '').replace(/margin:0 0 8px/g, 'margin:0')}${sig?.logo_position === 'above' ? '' : logo}</div>`
-    : ''
+  const logo = hasLogo ? `<div><img src="cid:${SIGNATURE_LOGO_CID}" alt="" height="${height}" style="height:${height}px;width:auto;border:0;display:block;margin:4px 0"></div>` : ''
+  if (!sigParts && !logo) return { html: '', text: '' }
+  const inner = (sigParts?.html ?? '').replace(/margin:0 0 8px/g, 'margin:0')
+  return {
+    html: `<br><div class="signature" style="color:#222222">${sig?.logo_position === 'above' ? logo : ''}${inner}${sig?.logo_position === 'above' ? '' : logo}</div>`,
+    text: sigParts?.text ?? '',
+  }
+}
+
+export function externalEmail(o: { message: string; signature?: Signature | null }) {
+  const message = personalize(o.message, o.signature)
+  const msg = messageParts(message)
+  const sig = signatureBlock(o.signature)
   // Plain messages keep their line breaks and spacing (for example a freight quote's cargo lines).
-  const body = isHtmlMessage(o.message) ? msg.html : `<div style="white-space:pre-wrap">${esc(String(o.message ?? '').trimEnd())}</div>`
-  const html = `<!doctype html><html><body><div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.45;color:#222222">${body}${sigHtml}</div></body></html>`
-  const text = [msg.text, sigParts ? `\n-- \n${sigParts.text}` : ''].join('\n').trim()
-  return { html, text, attachments: logoAtt }
+  const body = isHtmlMessage(message) ? msg.html : `<div style="white-space:pre-wrap">${esc(String(message ?? '').trimEnd())}</div>`
+  const placed = placePhoto(
+    `<!doctype html><html><body><div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.45;color:#222222">${body}${sig.html}</div></body></html>`,
+    [msg.text, sig.text ? `\n-- \n${sig.text}` : ''].join('\n').trim(),
+    o.signature,
+  )
+  return { html: placed.html, text: placed.text.trim(), attachments: signatureAttachments(o.signature, placed.html) }
 }
 
 function logoAttachment(company: Company) {
@@ -308,10 +436,24 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (error || !who?.user?.email) return reply(401, { error: 'Please sign in again.' })
     callerEmail = String(who.user.email).toLowerCase()
   }
+
   const callerCan = async (fn: string, args: Json) => {
     if (!caller) return false
     const { data } = await caller.rpc(fn, args)
     return data === true
+  }
+
+  // Files the person attached with Attach Files (only emails a person sends carry them).
+  let extra: { list: Json[]; names: string[] } = { list: [], names: [] }
+  if (Array.isArray(body.extra_files) && body.extra_files.length) {
+    if (!(await callerCan('has_perm', { p_key: 'email.attachments', p_level: 'edit' }))) {
+      return reply(403, { error: 'You do not have permission to attach files to emails.' })
+    }
+    const { data: fileSettings } = await db.rpc('file_settings')
+    const maxMb = Number((fileSettings as Json | null)?.email_attach_mb) || 15
+    const r = readExtraFiles(body.extra_files, maxMb * 1024 * 1024)
+    if (r.error) return reply(400, { error: r.error })
+    extra = r
   }
 
   // Mail settings (secrets)
@@ -382,7 +524,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     try {
       if (!account && !mailReady) throw new Error('The mailbox settings (SMTP_HOST, SMTP_USER, SMTP_PASSWORD) are not set in Supabase.')
       const { raw } = await deps.sendMail(
-        { from: o.sender?.from || o.from || from, replyTo: o.sender?.replyTo || o.replyTo || undefined, to: o.to, cc: o.cc || undefined, bcc: o.bcc || undefined, subject: o.subject, html: o.html, text: o.text, attachments: [...(o.brand === false ? [] : logoAttachment(o.company)), ...(o.attachments ?? [])] },
+        { from: o.sender?.from || o.from || from, replyTo: o.sender?.replyTo || o.replyTo || undefined, to: o.to, cc: o.cc || undefined, bcc: o.bcc || undefined, subject: o.subject, html: o.html, text: o.text, attachments: [...(o.brand === false ? [] : logoAttachment(o.company)), ...(o.attachments ?? []), ...(PERSON_EMAIL_KINDS.has(o.kind) ? extra.list : [])] },
         account,
       )
       if (account ? account.saveSent : saveCopy) {
@@ -407,6 +549,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       .insert({
         to_email: o.to, from_email: o.sender?.address ?? (smtpUser || null), subject: o.subject, html: o.html, body_text: o.text, kind: o.kind, status, error,
         saved_to_sent: saved, notification_ids: o.notificationIds ?? [], resend_of: o.resendOf ?? null,
+        ...(PERSON_EMAIL_KINDS.has(o.kind) && extra.names.length ? { attachment_names: extra.names } : {}),
         created_by: callerEmail ?? 'automatic',
       })
       .select('id')
@@ -568,7 +711,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       return reply(200, {
         ok: true,
         smtp_host: Boolean(env('SMTP_HOST')), smtp_user: Boolean(smtpUser), smtp_password: Boolean(env('SMTP_PASSWORD')),
-        from_name: Boolean(env('SMTP_FROM_NAME')), save_sent: saveCopy, push: pushReady, app_url: appUrl, mailbox,
+        from_name: Boolean(env('SMTP_FROM_NAME')), save_sent: saveCopy, push: pushReady, app_url: appUrl, mailbox, version: SEND_EMAIL_VERSION,
       })
     }
     case 'test': {
@@ -593,7 +736,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const company = await loadCompany()
       const oldHtml = String(old.html ?? '')
       // External emails (0064) have no letterhead; their signature logo comes from the original sender.
-      const extra = oldHtml.includes(`cid:${SIGNATURE_LOGO_CID}`) ? signatureLogoAttachment(await signatureOf(old.created_by && old.created_by !== 'automatic' ? String(old.created_by) : null)) : []
+      const extra =
+        oldHtml.includes(`cid:${SIGNATURE_LOGO_CID}`) || oldHtml.includes(`cid:${PROFILE_PHOTO_CID}`)
+          ? signatureAttachments(await signatureOf(old.created_by && old.created_by !== 'automatic' ? String(old.created_by) : null), oldHtml)
+          : []
       const r = await deliver({ to: old.to_email, subject: old.subject, html: oldHtml, text: old.body_text ?? '', kind: 'resend', resendOf: old.id, notificationIds: old.notification_ids, company, brand: oldHtml.includes(`cid:${LOGO_CID}`), attachments: extra })
       return r.status === 'sent' ? reply(200, { ok: true, message: `Email sent again to ${old.to_email}.` }) : reply(502, { error: `The email could not be sent: ${r.error}` })
     }
@@ -622,7 +768,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const office = (company.office_email || company.email || '').trim().toLowerCase()
       const customerEmails: string[] = ((order?.customers?.emails as string[] | null) ?? []).map((e) => e.trim().toLowerCase())
       const tech = String(cert.tech_email ?? '').trim().toLowerCase()
-      const code = String(order?.order_code ?? (order?.call_number ? `S-${order.call_number}` : '') ?? cert.info?.order_number ?? '')
+      const code = String(order?.order_code ?? (order?.call_number ? `S-${order.call_number}` : '')) || String(cert.info?.order_number ?? '')
       const ref = cert.order_id ? `Order ${code}` : `Service call ${code}`
       const customer = String(order?.customers?.name ?? cert.info?.customer_name ?? '')
       const customerCompany = String(order?.customers?.company || customer)
@@ -710,6 +856,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         sender_name: String(me?.name ?? callerEmail ?? ''),
         company_name: String(company.name || 'Belfast Mini Mills'),
       }
+      // The sender's own placeholders ({first_name}, {job_title} …, 0068); the declaration's values win.
+      // {profile_photo} stays as written in the preview and becomes the photo when sent.
+      const mySig = await signatureOf(callerEmail)
+      for (const k of PERSON_KEYS) if (!(k in values) && mySig?.profile && k in mySig.profile) values[k] = String(mySig.profile[k] ?? '')
       const fill = (t: string) => t.replace(/\{(\w+)\}/g, (m, k) => (k in values ? values[k] : m))
       const office = (company.office_email || company.email || '').trim().toLowerCase()
       const customerEmails: string[] = ((order?.customers?.emails as string[] | null) ?? []).map((e) => e.trim().toLowerCase()).filter((e) => EMAIL.test(e))
@@ -874,6 +1024,46 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         ? reply(200, { ok: true, message: `Email sent to ${[...to, ...cc].join(', ')}${bcc.length ? ` (and ${bcc.length} in BCC)` : ''}. It is on the contact's timeline.` })
         : reply(502, { error: `The email could not be sent: ${r.error}` })
     }
+    case 'tracking_send': {
+      // The customer's order tracking code and link (0070): a plain email from the person, kept on the order.
+      if (!(await callerCan('has_perm', { p_key: 'order.tracking.email', p_level: 'edit' }))) {
+        return reply(403, { error: 'You do not have permission to email tracking codes to customers.' })
+      }
+      const list = (v: unknown) => [...new Set((Array.isArray(v) ? v : String(v ?? '').split(/[,;\s]+/)).map((e) => String(e).trim().toLowerCase()).filter(Boolean))]
+      const to = list(body.to)
+      const cc = list(body.cc)
+      const bcc = list(body.bcc)
+      const bad = [...to, ...cc, ...bcc].filter((e) => !EMAIL.test(e))
+      if (bad.length) return reply(400, { error: `Check these email addresses: ${bad.join(', ')}` })
+      if (!to.length) return reply(400, { error: 'Enter at least one email address in To.' })
+      if (to.length + cc.length + bcc.length > 30) return reply(400, { error: 'Send to at most 30 addresses at once.' })
+      const subject = String(body.subject ?? '').trim().slice(0, 300)
+      const message = String(body.body ?? '').slice(0, 40000)
+      if (!subject || !message.trim()) return reply(400, { error: 'The email needs a subject and a message.' })
+      const orderId = String(body.order_id ?? '')
+      // Read as the caller: order_tracking_info checks their permission and says whether the code works.
+      const { data: info, error: infoError } = await caller.rpc('order_tracking_info', { p_order: orderId })
+      if (infoError || !info) return reply(404, { error: 'That order could not be found.' })
+      const t = info as { state: string; code: string | null }
+      if (t.state !== 'active' || !t.code) return reply(400, { error: 'This order has no working tracking code, so there is nothing to send.' })
+      const company = await loadCompany()
+      const sender = await senderFor(callerEmail)
+      if (!sender.allowed) return refused(sender)
+      const { data: me } = await db.from('allowed_users').select('name').eq('email', callerEmail).maybeSingle()
+      const { html, text, attachments } = await externalFrom(sender, message)
+      const r = await deliver({ sender, to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject, html, text, kind: 'tracking', company, brand: false, attachments })
+      await db.from('order_tracking_sends').insert({
+        order_id: orderId, to_emails: to, cc_emails: cc, bcc_emails: bcc, subject, body: message, status: r.status, error: r.error,
+        email_log_id: r.logId, sent_by: callerEmail, sent_by_name: (me?.name as string | null) ?? null,
+      })
+      await db.from('activity_log').insert({
+        user_email: callerEmail, table_name: 'order_tracking', record_id: orderId, order_id: orderId, action: 'insert',
+        changes: { event: 'emailed', to, cc, bcc_count: bcc.length, subject, status: r.status, error: r.error },
+      })
+      return r.status === 'sent'
+        ? reply(200, { ok: true, message: `Tracking code sent to ${[...to, ...cc].join(', ')}${bcc.length ? ` (and ${bcc.length} in BCC)` : ''}.` })
+        : reply(502, { error: `The email could not be sent: ${r.error}` })
+    }
     case 'welcome_send': {
       // The welcome email for a person on the users list (text made and previewed in the app).
       if (!(await callerCan('can_admin', { p_area: 'users' }))) return reply(403, { error: 'Only admins can send the welcome email (Admin → Users).' })
@@ -884,11 +1074,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const message = String(body.body ?? '').slice(0, 40000)
       if (!subject || !message.trim()) return reply(400, { error: 'The email needs a subject and a message.' })
       const company = await loadCompany()
+      // Sent by a person: their signature follows the message (December 2026 fix).
+      const signature = await signatureOf(callerEmail)
       const { html, text } = layout({
-        company, appUrl, heading: subject, button: true, message, notes: [], link: '/',
+        company, appUrl, heading: subject, button: true, message, notes: [], link: '/', signature,
         footerNote: `Sent by ${company.name || 'Belfast Mini Mills'}.`,
       })
-      const r = await deliver({ to, subject, html, text, kind: 'welcome', company, sender: await senderFor(callerEmail) })
+      const r = await deliver({ to, subject, html, text, kind: 'welcome', company, sender: await senderFor(callerEmail), attachments: signatureAttachments(signature, html) })
       return r.status === 'sent' ? reply(200, { ok: true, message: `Welcome email sent to ${to}.` }) : reply(502, { error: `The welcome email could not be sent: ${r.error}` })
     }
     case 'sender_info': {
@@ -899,7 +1091,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         ok: true, via: sd.via, name: sd.name, address: sd.address, reply_to: sd.replyTo ?? null,
         saves_sent: sd.via === 'own' ? sd.account!.saveSent : saveCopy && mailReady,
         ready: sd.via === 'own' || mailReady,
-        allowed: sd.allowed, block_reason: sd.blockReason ?? null,
+        allowed: sd.allowed, block_reason: sd.blockReason ?? null, version: SEND_EMAIL_VERSION,
         signature: await signatureOf(callerEmail),
       })
     }
@@ -967,7 +1159,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       return ok ? reply(200, { ok: true, message: `Test notification sent to ${ok} device${ok === 1 ? '' : 's'}.` }) : reply(502, { error: 'The test notification could not be delivered. Turn notifications off and on again on this device.' })
     }
     default:
-      return reply(400, { error: 'Unknown action.' })
+      return reply(400, { error: `Unknown action “${action}”.`, version: SEND_EMAIL_VERSION })
   }
 }
 

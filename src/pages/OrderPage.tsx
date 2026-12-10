@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode, useRef } from 'react'
 import { useBreadcrumbs } from '../lib/breadcrumbs'
 import ShipDateHistory from '../components/order/ShipDateHistory'
+import QueuePlaceDialog from '../components/order/QueuePlaceDialog'
+import OrderNumberDialog from '../components/order/OrderNumberDialog'
+import { queuePlaceText } from '../components/admin/ChangeList'
+import { previousNumbersText } from '../lib/orderNumbers'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { badgeClass, orderBadges } from '../components/board/badges'
@@ -38,10 +42,13 @@ import Icon from '../components/Icon'
 import OrderFreightSection from '../components/freight/OrderFreightSection'
 import ReminderDialog from '../components/reminders/ReminderDialog'
 import OrderServiceSection from '../components/service/OrderServiceSection'
+import CustomerUpdatesSection from '../components/order/CustomerUpdatesSection'
 import CeIssueDialog from '../components/ce/CeIssueDialog'
 import CeRegister from '../components/ce/CeRegister'
 import PrintButton from '../components/print/PrintButton'
 import OrderNavigator from '../components/order/OrderNavigator'
+import SearchSelect from '../components/SearchSelect'
+import { useEditGuard, useLiveReload } from '../lib/live'
 
 type Machine = {
   id: string
@@ -139,6 +146,8 @@ function OrderPageBody() {
   // Pop-ups
   const [move, setMove] = useState<MoveRequest | null>(null)
   const [editing, setEditing] = useState(false)
+  const [placing, setPlacing] = useState(false)
+  const [renumbering, setRenumbering] = useState(false)
   const [reminding, setReminding] = useState(false)
   const [machineChange, setMachineChange] = useState<
     { kind: 'add' } | { kind: 'remove'; machineId: string; label: string; built: boolean } | null
@@ -151,6 +160,8 @@ function OrderPageBody() {
   const [savingNotes, setSavingNotes] = useState(false)
   // Bumped to reset the note editor (Undo).
   const [notesVersion, setNotesVersion] = useState(0)
+  const notesDirtyRef = useRef(false)
+  const shownNotesRef = useRef<string | null>(null)
 
   const load = useCallback(async () => {
     if (!supabase || !id) return
@@ -180,7 +191,12 @@ function OrderPageBody() {
     const firstError = c.error ?? m.error ?? p.error ?? cr.error
     if (firstError) toast.error(friendlyError(firstError))
     setOrder(o)
-    setNotes(o.notes ?? '')
+    // Notes being typed are never replaced; when they are not being edited, the box follows the saved notes.
+    if (!notesDirtyRef.current) {
+      setNotes(o.notes ?? '')
+      if ((o.notes ?? '') !== shownNotesRef.current) setNotesVersion((v) => v + 1)
+      shownNotesRef.current = o.notes ?? ''
+    }
     setCustomer((c.data as Customer) ?? null)
     setMachines(
       ((m.data as unknown as Machine[]) ?? []).sort(
@@ -209,6 +225,24 @@ function OrderPageBody() {
     setLoading(false)
     setReloadKey((k) => k + 1)
   }, [id, seesPayments, seesCrating, seesChecks, seesProduction, can])
+  useLiveReload(['board_cards', 'boards', 'crate_report', 'customer_list', 'machine_checklist_status', 'machine_production_progress', 'order_machines', 'order_summary', 'orders', 'payment_overview', 'payments', 'crates', 'customers'], load)
+  const notesDirty = !!order && notes !== (order.notes ?? '')
+  useEffect(() => {
+    notesDirtyRef.current = notesDirty
+  })
+  // Someone else saves this order while its notes are being edited: a notice, and a choice before saving over them.
+  const guard = useEditGuard({
+    table: 'orders',
+    id: order?.id,
+    loaded: order?.id,
+    dirty: notesDirty,
+    what: order ? `Order ${order.order_code}` : undefined,
+    reload: async () => {
+      notesDirtyRef.current = false
+      shownNotesRef.current = null
+      await load()
+    },
+  })
 
   useEffect(() => {
     // load() only sets state after the database answers.
@@ -270,11 +304,14 @@ function OrderPageBody() {
 
   async function saveNotes() {
     if (!supabase || !order) return
+    if (!(await guard.beforeSave())) return
     setSavingNotes(true)
     const { error: e } = await supabase.from('orders').update({ notes: notes || null }).eq('id', order.id)
     setSavingNotes(false)
     if (e) return toast.error(friendlyError(e))
     toast.success('Notes saved.')
+    notesDirtyRef.current = false
+    shownNotesRef.current = notes
     load()
   }
 
@@ -320,6 +357,19 @@ function OrderPageBody() {
                 <span className={`rounded px-2 py-0.5 text-sm font-medium ${stageTone[order.stage]}`}>{label(order.stage)}</span>
                 {order.archived && <span className="rounded bg-slate-200 px-2 py-0.5 text-sm">Archived</span>}
               </div>
+              <Can permission="order.number_history">
+                {order.old_numbers && <div className="mt-0.5 text-sm text-slate-500">{previousNumbersText(order.old_numbers)}</div>}
+              </Can>
+              <Can permission="order.action.queue_position" level="edit">
+                {order.board_position !== null && (
+                  <div className="mt-0.5 text-sm text-slate-500">
+                    {queuePlaceText(order.board_position)[0].toUpperCase() + queuePlaceText(order.board_position).slice(1)} ·{' '}
+                    <button type="button" className="text-blue-700 underline" onClick={() => setPlacing(true)}>
+                      Change Place
+                    </button>
+                  </div>
+                )}
+              </Can>
               <Can permission="order.header.customer">
                 <div className="mt-1 text-slate-700">
                   {order.customer_name}
@@ -378,8 +428,15 @@ function OrderPageBody() {
                   <Icon name="pencil" /> Edit
                 </button>
               </Can>
+              <Can permission="order.action.change_number" level="edit">
+                {order.stage !== 'Cancelled' && (
+                  <button type="button" className={secondaryButtonClass} onClick={() => setRenumbering(true)}>
+                    <Icon name="pencil" /> Change Order Number
+                  </button>
+                )}
+              </Can>
               <Can permission="order.action.change_stage" level="edit">
-                <select
+                <SearchSelect
                   aria-label="Change stage"
                   className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
                   value=""
@@ -391,7 +448,7 @@ function OrderPageBody() {
                       {label(s)}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </Can>
               <Can permission="order.action.mark_shipped" level="edit">
                 {canShip && (
@@ -800,6 +857,11 @@ function OrderPageBody() {
                 <OrderServiceSection orderId={order.id} />
               </Can>
 
+              {/* ---------- Customer tracking page: code and shared photos / videos / links ---------- */}
+              <Can anyOf={['order.tracking.code', 'order.section.customer_updates']}>
+                <CustomerUpdatesSection orderId={order.id} />
+              </Can>
+
               {/* ---------- Notes ---------- */}
               <Can permission="order.field.notes">
                 <Section title="Notes">
@@ -842,6 +904,33 @@ function OrderPageBody() {
         )}
 
         {/* ---------- Pop-ups ---------- */}
+        {placing && order.board_position !== null && (
+          <Can permission="order.action.queue_position" level="edit">
+            <QueuePlaceDialog
+              orderId={order.id}
+              orderCode={order.order_code}
+              place={order.board_position}
+              onClose={() => setPlacing(false)}
+              onDone={() => {
+                setPlacing(false)
+                load()
+              }}
+            />
+          </Can>
+        )}
+        {renumbering && (
+          <Can permission="order.action.change_number" level="edit">
+            <OrderNumberDialog
+              orderId={order.id}
+              orderCode={order.order_code}
+              onClose={() => setRenumbering(false)}
+              onDone={() => {
+                setRenumbering(false)
+                load()
+              }}
+            />
+          </Can>
+        )}
         {move && (
           <MoveDialog
             request={move}

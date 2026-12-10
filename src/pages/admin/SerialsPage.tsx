@@ -11,6 +11,8 @@ import { formatSerial, friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import type { MachineType } from '../../lib/types'
 import SerialNumber from '../../components/SerialNumber'
+import SearchSelect from '../../components/SearchSelect'
+import { isLiveReload, useLiveReload } from '../../lib/live'
 
 type Machine = {
   id: string
@@ -79,7 +81,7 @@ export default function SerialsPage() {
 
   const load = useCallback(async () => {
     if (!supabase || !typeId) return
-    setLoading(true)
+    if (!isLiveReload()) setLoading(true)
     const { data, error: e } = await fetchAll<Machine>(() =>
       supabase!
         .from('order_machines')
@@ -92,6 +94,7 @@ export default function SerialsPage() {
     setMachines(data)
     setLoading(false)
   }, [typeId])
+  useLiveReload(['order_machines'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -163,13 +166,13 @@ export default function SerialsPage() {
 
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Machine type" htmlFor="st-type">
-          <select id="st-type" className={inputClass} value={typeId} onChange={(e) => setTypeId(e.target.value)}>
+          <SearchSelect id="st-type" className={inputClass} value={typeId} onChange={(e) => setTypeId(e.target.value)}>
             {types.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name} ({t.code ?? 'no code'})
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         {type?.code && (
           <p className="pb-2 text-sm text-slate-600">

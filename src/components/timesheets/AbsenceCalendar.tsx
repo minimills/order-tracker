@@ -7,6 +7,7 @@ import { addDaysISO, showDate, todayISO } from '../../lib/dates'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { isoDow, showHours, timeOffLabel } from '../../lib/timesheets'
+import { useLiveVersion } from '../../lib/live'
 
 type Absence = { employee_id: string; name: string; department_id: string | null; kind: string; start_date: string; end_date: string; hours: number | null; status: string; request_id: string | null; source: string }
 
@@ -27,6 +28,7 @@ export default function AbsenceCalendar() {
   const [rows, setRows] = useState<Absence[]>([])
   const [holidays, setHolidays] = useState<{ day: string; name: string }[]>([])
 
+  const liveVersion = useLiveVersion(['absence_calendar', 'holiday_off_dates'])
   useEffect(() => {
     if (!supabase) return
     supabase.rpc('absence_calendar', { p_from: first, p_to: last }).then(({ data, error }) => {
@@ -34,7 +36,7 @@ export default function AbsenceCalendar() {
       setRows((data as Absence[]) ?? [])
     })
     supabase.rpc('holiday_off_dates', { p_from: first, p_to: last }).then(({ data }) => setHolidays((data as { day: string; name: string }[]) ?? []))
-  }, [first, last])
+  }, [first, last, liveVersion])
 
   const people = [...new Map(rows.map((r) => [r.employee_id, r.name])).entries()].sort((a, b) => a[1].localeCompare(b[1]))
   const holidayOn = new Map(holidays.map((h) => [h.day, h.name]))

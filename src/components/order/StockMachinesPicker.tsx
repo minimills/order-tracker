@@ -5,6 +5,8 @@ import { friendlyError } from '../../lib/format'
 import { KIND_LABEL, loadStockMachines, stockLabel, type StockMachine } from '../../lib/machines'
 import { supabase } from '../../lib/supabase'
 import { narrowInputClass, secondaryButtonClass } from '../form'
+import SearchSelect from '../SearchSelect'
+import { useLiveVersion } from '../../lib/live'
 
 export type ExtraMachine = { machine_id: string; kind: 'stock' | 'service'; label: string }
 type Owned = { machine_id: string; serial: string | null; model: string; item_kind: string }
@@ -20,15 +22,17 @@ export default function StockMachinesPicker({ customerId, value, onAdd, onRemove
   const [owned, setOwned] = useState<Owned[]>([])
   const [pick, setPick] = useState('')
   const [pickOwned, setPickOwned] = useState('')
+  const liveVersion = useLiveVersion(['stock_machines'])
   useEffect(() => {
     loadStockMachines()
       .then(setStock)
       .catch((e) => toast.error(friendlyError(e)))
-  }, [])
+  }, [liveVersion])
+  const liveVersion2 = useLiveVersion(['customer_owned_machines'])
   useEffect(() => {
     if (!supabase || !customerId) return
     supabase.rpc('customer_owned_machines', { p_customer: customerId }).then(({ data }) => setOwned((data as Owned[]) ?? []))
-  }, [customerId])
+  }, [customerId, liveVersion2])
   const chosen = new Set(value.map((v) => v.machine_id))
   const freeStock = stock.filter((s) => !chosen.has(s.machine_id))
   const freeOwned = customerId ? owned.filter((o) => !chosen.has(o.machine_id)) : []
@@ -51,14 +55,14 @@ export default function StockMachinesPicker({ customerId, value, onAdd, onRemove
         </ul>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <select aria-label="Machine from stock" className={`${narrowInputClass} min-w-0 flex-1`} value={pick} onChange={(e) => setPick(e.target.value)}>
+        <SearchSelect aria-label="Machine from stock" className={`${narrowInputClass} min-w-0 flex-1`} value={pick} onChange={(e) => setPick(e.target.value)}>
           <option value="">{freeStock.length ? 'Add a used or refurbished machine from stock…' : 'No machines in stock'}</option>
           {freeStock.map((s) => (
             <option key={s.machine_id} value={s.machine_id}>
               {stockLabel(s)}
             </option>
           ))}
-        </select>
+        </SearchSelect>
         <button
           type="button"
           className={secondaryButtonClass}
@@ -74,14 +78,14 @@ export default function StockMachinesPicker({ customerId, value, onAdd, onRemove
       </div>
       {customerId && (
         <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="Customer-owned machine" className={`${narrowInputClass} min-w-0 flex-1`} value={pickOwned} onChange={(e) => setPickOwned(e.target.value)}>
+          <SearchSelect aria-label="Customer-owned machine" className={`${narrowInputClass} min-w-0 flex-1`} value={pickOwned} onChange={(e) => setPickOwned(e.target.value)}>
             <option value="">{freeOwned.length ? 'List a machine the customer owns (to service, for the record)…' : 'The customer has no machines on record'}</option>
             {freeOwned.map((o) => (
               <option key={o.machine_id} value={o.machine_id}>
                 {o.model} {o.serial ?? ''} · {KIND_LABEL[o.item_kind as keyof typeof KIND_LABEL] ?? o.item_kind}
               </option>
             ))}
-          </select>
+          </SearchSelect>
           <button
             type="button"
             className={secondaryButtonClass}

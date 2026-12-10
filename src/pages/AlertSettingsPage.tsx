@@ -1,5 +1,5 @@
 // @permission-scope admin.alerts
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { buttonClass, Field } from '../components/form'
@@ -7,6 +7,7 @@ import { DEFAULT_THRESHOLDS, useAlerts, type AlertThresholds } from '../lib/aler
 import { usePermissions } from '../lib/permissions'
 import { friendlyError } from '../lib/format'
 import { supabase } from '../lib/supabase'
+import { useLiveForm } from '../lib/live'
 
 type Draft = Record<keyof AlertThresholds, string>
 
@@ -14,6 +15,7 @@ const toDraft = (t: AlertThresholds): Draft => ({
   payment_warn_days: String(t.payment_warn_days),
   payment_urgent_days: String(t.payment_urgent_days),
   ship_warn_days: String(t.ship_warn_days),
+  service_unassigned_days: String(t.service_unassigned_days),
 })
 
 /** Settings > Alerts: how many days ahead to warn. Admins can change it. */
@@ -26,18 +28,18 @@ export default function AlertSettingsPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
-    if (!supabase) return
-    supabase
-      .from('app_settings')
-      .select('value')
-      .eq('key', 'alerts')
-      .maybeSingle()
-      .then(({ data }) => {
-        setDraft(toDraft({ ...DEFAULT_THRESHOLDS, ...((data?.value as Partial<AlertThresholds>) ?? {}) }))
-        setLoading(false)
-      })
-  }, [])
+  const live = useLiveForm(
+    ['app_settings'],
+    draft,
+    async () => {
+      if (!supabase) return null
+      const { data } = await supabase.from('app_settings').select('value').eq('key', 'alerts').maybeSingle()
+      setLoading(false)
+      return toDraft({ ...DEFAULT_THRESHOLDS, ...((data?.value as Partial<AlertThresholds>) ?? {}) })
+    },
+    setDraft,
+    'Alert settings',
+  )
 
   function check(d: Draft) {
     const e: Partial<Draft> = {}
@@ -61,10 +63,12 @@ export default function AlertSettingsPage() {
       payment_warn_days: Number(draft.payment_warn_days),
       payment_urgent_days: Number(draft.payment_urgent_days),
       ship_warn_days: Number(draft.ship_warn_days),
+      service_unassigned_days: Number(draft.service_unassigned_days),
     }
     const { error } = await supabase.from('app_settings').upsert({ key: 'alerts', value })
     setSaving(false)
     if (error) return toast.error(friendlyError(error))
+    live.saved(draft)
     toast.success('Alert settings saved.')
     refresh()
   }
@@ -122,6 +126,14 @@ export default function AlertSettingsPage() {
           hint="Default 14. A ship date that has passed without being marked shipped is red."
         >
           {days('ship_warn_days')}
+        </Field>
+        <Field
+          label="Warn about service work with no technician that starts within"
+          htmlFor="service_unassigned_days"
+          error={errors.service_unassigned_days}
+          hint="Service calls, training visits and travel days on the Service / Training page that nobody is assigned to. Default 14. Red within 3 days. Only for people allowed to see unassigned work."
+        >
+          {days('service_unassigned_days')}
         </Field>
         {isAdmin && (
           <div className="flex justify-end">

@@ -11,6 +11,8 @@ import { loadFileSettings } from '../../lib/files'
 import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../../components/SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 type R2Status = { configured: boolean; reachable: boolean; error?: string; bucket?: string }
 type Row = {
@@ -49,6 +51,7 @@ export default function FileStoragePage() {
     free_limit_gb: '10',
     warn_percent: '80',
     stop_at_limit: 'true',
+    email_attach_mb: '15',
   })
   const [rows, setRows] = useState<Row[]>([])
   const [show, setShow] = useState<'archived' | 'largest'>('archived')
@@ -64,6 +67,7 @@ export default function FileStoragePage() {
     if (error) toast.error(friendlyError(error))
     else setUsage(data as Usage)
   }, [])
+  useLiveReload(['file_storage_usage'], loadUsage)
   const checkR2 = useCallback(async () => {
     setChecking(true)
     const r = await callFunction<R2Status>('files', { action: 'status' })
@@ -77,6 +81,7 @@ export default function FileStoragePage() {
     setRows((data as Row[] | null) ?? [])
     setSelected(new Set())
   }, [show, q])
+  useLiveReload(['admin_file_list'], loadRows)
 
   useEffect(() => {
     // Each loader only sets state after the answer arrives.
@@ -103,6 +108,7 @@ export default function FileStoragePage() {
       free_limit_gb: Number(form.free_limit_gb),
       warn_percent: Number(form.warn_percent),
       stop_at_limit: form.stop_at_limit === 'true',
+      email_attach_mb: Number(form.email_attach_mb),
     }
     const { data, error } = await supabase.rpc('set_file_settings', { p })
     setBusy(false)
@@ -255,6 +261,9 @@ export default function FileStoragePage() {
             <Field label="Free storage limit (GB)" htmlFor="fs-limit" hint="10 GB on the Cloudflare R2 free plan.">
               <input id="fs-limit" inputMode="decimal" className={`${narrowInputClass} w-28`} value={form.free_limit_gb} onChange={setNum('free_limit_gb')} />
             </Field>
+            <Field label="Email attachments, total per email (MB)" htmlFor="fs-email" hint="Attach Files on emails sent from the app. Most mail servers refuse emails over 20–25 MB.">
+              <input id="fs-email" inputMode="decimal" className={`${narrowInputClass} w-28`} value={form.email_attach_mb} onChange={setNum('email_attach_mb')} />
+            </Field>
             <Field label="Warn at (% used)" htmlFor="fs-warn" hint="Shown on System Status and here.">
               <input id="fs-warn" inputMode="numeric" className={`${narrowInputClass} w-28`} value={form.warn_percent} onChange={setNum('warn_percent')} />
             </Field>
@@ -282,10 +291,10 @@ export default function FileStoragePage() {
       <section className="rounded-lg border border-slate-200 bg-white text-sm" data-setting="files-archived" aria-label="Files">
         <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-3">
           <h2 className="font-semibold">{show === 'archived' ? 'Archived Files' : 'Largest Files'}</h2>
-          <select aria-label="Which files" className={`${narrowInputClass} py-1`} value={show} onChange={(e) => setShow(e.target.value as 'archived' | 'largest')}>
+          <SearchSelect aria-label="Which files" className={`${narrowInputClass} py-1`} value={show} onChange={(e) => setShow(e.target.value as 'archived' | 'largest')}>
             <option value="archived">Archived files</option>
             <option value="largest">Largest files</option>
-          </select>
+          </SearchSelect>
           <input aria-label="Search by name or person" className={`${inputClass} max-w-xs py-1`} placeholder="Search by name or person" value={q} onChange={(e) => setQ(e.target.value)} />
           {show === 'archived' && selected.size > 0 && (
             <button type="button" className={`${secondaryButtonClass} ml-auto text-red-700`} onClick={() => setDeleting(true)} disabled={!ready}>

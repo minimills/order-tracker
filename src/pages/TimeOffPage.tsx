@@ -12,6 +12,8 @@ import { supabase } from '../lib/supabase'
 import { isoDow, showHours, STATUS_WORDS, TIME_OFF_KINDS, timeOffLabel, useTsPeople, type Balances } from '../lib/timesheets'
 import { ACTION } from '../lib/wording'
 import PrintButton from '../components/print/PrintButton'
+import SearchSelect from '../components/SearchSelect'
+import { useLiveReload } from '../lib/live'
 
 type Request = {
   id: string
@@ -59,6 +61,7 @@ export default function TimeOffPage() {
     if (error) toast.error(friendlyError(error))
     setRequests((data as Request[]) ?? [])
   }, [])
+  useLiveReload(['time_off_requests'], load)
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -290,13 +293,13 @@ function RequestDialog({ onClose, onDone }: { onClose: () => void; onDone: () =>
     >
       <div className="space-y-3 text-sm">
         <Field label="Type" htmlFor="to-kind">
-          <select id="to-kind" className={inputClass} value={kind} onChange={(e) => setKind(e.target.value)}>
+          <SearchSelect id="to-kind" className={inputClass} value={kind} onChange={(e) => setKind(e.target.value)}>
             {TIME_OFF_KINDS.map((k) => (
               <option key={k.key} value={k.key}>
                 {k.label}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         {bal && (
           <p className="text-slate-600">
@@ -447,20 +450,20 @@ function WorkDialog({ r, who, items, onClose, onDone }: { r: Request; who: strin
                 <span className="text-xs text-slate-600">{i.start_date === i.end_date ? `Due ${showDate(i.start_date)}` : `${showDate(i.start_date)} to ${showDate(i.end_date)}`}</span>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <select aria-label="What to do" className={narrowInputClass} value={c.action} onChange={(e) => setC({ action: e.target.value as typeof c.action })}>
+                <SearchSelect aria-label="What to do" className={narrowInputClass} value={c.action} onChange={(e) => setC({ action: e.target.value as typeof c.action })}>
                   <option value="">Leave as it is</option>
                   {i.can_reassign && <option value="reassign">Reassign</option>}
                   {i.can_move && <option value="move">Move the date</option>}
-                </select>
+                </SearchSelect>
                 {c.action === 'reassign' && (
-                  <select aria-label="Reassign to" className={narrowInputClass} value={c.to} onChange={(e) => setC({ to: e.target.value })}>
+                  <SearchSelect aria-label="Reassign to" className={narrowInputClass} value={c.to} onChange={(e) => setC({ to: e.target.value })}>
                     <option value="">Choose a person</option>
                     {people.map((p) => (
                       <option key={p.email} value={p.email}>
                         {p.name}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 )}
                 {c.action === 'move' && <input type="date" aria-label="New date" className={narrowInputClass} value={c.date} onChange={(e) => setC({ date: e.target.value })} />}
                 {!i.can_reassign && !i.can_move && <span className="text-xs text-slate-500">You cannot change this one; ask someone who can open it.</span>}

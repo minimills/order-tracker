@@ -33,6 +33,8 @@ import {
 } from '../lib/prototyping'
 import { supabase } from '../lib/supabase'
 import { ACTION } from '../lib/wording'
+import SearchSelect from '../components/SearchSelect'
+import { useLiveReload } from '../lib/live'
 
 export default function PrototypingPage() {
   const [params, setParams] = useSearchParams()
@@ -94,6 +96,7 @@ function ProjectList({ params, set }: { params: URLSearchParams; set: (k: string
     if (error) toast.error(friendlyError(error))
     setRows((data as ProjectListRow[] | null) ?? [])
   }, [archived])
+  useLiveReload(['proto_project_list'], load)
   useEffect(() => {
     load()
   }, [load])
@@ -116,7 +119,7 @@ function ProjectList({ params, set }: { params: URLSearchParams; set: (k: string
             <input id="pr-q" className={`${narrowInputClass} w-56`} value={q} placeholder="Project, lead or program" onChange={(e) => set('q', e.target.value || null)} />
           </Field>
           <Field label="Status" htmlFor="pr-status">
-            <select id="pr-status" className={narrowInputClass} value={status} onChange={(e) => set('status', e.target.value === 'open' ? null : e.target.value)}>
+            <SearchSelect id="pr-status" className={narrowInputClass} value={status} onChange={(e) => set('status', e.target.value === 'open' ? null : e.target.value)}>
               <option value="open">Planned, active and on hold</option>
               <option value="all">Every status</option>
               {PROTO_STATUSES.map((s) => (
@@ -124,7 +127,7 @@ function ProjectList({ params, set }: { params: URLSearchParams; set: (k: string
                   {s.label}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
           {can('prototyping.all') && (
             <label className="flex items-center gap-2 pb-2 text-sm">
@@ -265,6 +268,7 @@ function MyHours({ params, set }: { params: URLSearchParams; set: (k: string, v:
     setRows(h)
     setProjects(p)
   }, [monday, me])
+  useLiveReload(['proto_hours', 'proto_my_projects'], load)
   useEffect(() => {
     load()
   }, [load])

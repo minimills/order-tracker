@@ -10,6 +10,9 @@ import { useOptionList } from '../../lib/useOptionList'
 import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../form'
 import { emailPattern, parseEmails } from '../order/customer'
 import RichTextEditor from '../RichTextEditor'
+import SearchSelect from '../SearchSelect'
+import ContactPicker from '../contacts/ContactPicker'
+import { useLiveVersion } from '../../lib/live'
 
 type DialogProps = { onClose: () => void; onDone: (message: string) => void }
 
@@ -64,21 +67,11 @@ export function AdminOrderDialog({ order, onClose, onDone }: DialogProps & { ord
     freight_type: order.freight_type ?? '',
     notes: order.notes ?? '',
   })
-  const [customers, setCustomers] = useState<Pick<Customer, 'id' | 'name' | 'company' | 'archived'>[]>([])
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const voltage = useOptionList('voltage', order.voltage)
   const delivery = useOptionList('delivery_equipment', order.delivery_equipment)
   const freight = useOptionList('freight_type', order.freight_type)
-
-  useEffect(() => {
-    supabase
-      ?.from('customers')
-      .select('id, name, company, archived')
-      .order('name')
-      .limit(5000)
-      .then(({ data }) => setCustomers((data as typeof customers) ?? []))
-  }, [])
 
   const set = (key: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [key]: e.target.value })
 
@@ -92,6 +85,7 @@ export function AdminOrderDialog({ order, onClose, onDone }: DialogProps & { ord
     const total = keepTotal ? null : parseMoney(f.order_total)
     if (!keepTotal && (total === null || Number.isNaN(total))) return setError('Enter the order total as a number.')
     if (!f.order_date) return setError('Enter the order date.')
+    if (!f.customer_id) return setError('Choose the customer.')
     setSaving(true)
     const { error: e } = await supabase
       .from('orders')
@@ -131,25 +125,16 @@ export function AdminOrderDialog({ order, onClose, onDone }: DialogProps & { ord
           <input id="ao-split" inputMode="numeric" className={inputClass} value={f.split_number} onChange={set('split_number')} />
         </Field>
         <Field label="Customer" htmlFor="ao-customer" className="sm:col-span-2">
-          <select id="ao-customer" className={inputClass} value={f.customer_id} onChange={set('customer_id')}>
-            {customers
-              .filter((c) => !c.archived || c.id === order.customer_id)
-              .map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                  {c.company ? ` · ${c.company}` : ''}
-                </option>
-              ))}
-          </select>
+          <ContactPicker id="ao-customer" aria-label="Customer" value={f.customer_id} onChange={(v) => setF({ ...f, customer_id: v })} />
         </Field>
         <Field label="Stage" htmlFor="ao-stage" hint="Changing it here skips the serial number preview; the Orders Board shows it first.">
-          <select id="ao-stage" className={inputClass} value={f.stage} onChange={set('stage')}>
+          <SearchSelect id="ao-stage" className={inputClass} value={f.stage} onChange={set('stage')}>
             {STAGES.map((s) => (
               <option key={s} value={s}>
                 {stageLabel(s)}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         <Field label="Order date" htmlFor="ao-date">
           <input id="ao-date" type="date" className={inputClass} value={f.order_date} onChange={set('order_date')} />
@@ -157,19 +142,19 @@ export function AdminOrderDialog({ order, onClose, onDone }: DialogProps & { ord
         <Field label="Order total" htmlFor="ao-total">
           <div className="flex gap-2">
             <input id="ao-total" inputMode="decimal" className={inputClass} value={f.order_total} onChange={set('order_total')} />
-            <select aria-label="Currency" className={`${inputClass} w-24`} value={f.currency} onChange={set('currency')}>
+            <SearchSelect aria-label="Currency" className={`${inputClass} w-24`} value={f.currency} onChange={set('currency')}>
               {CURRENCIES.map((c) => (
                 <option key={c}>{c}</option>
               ))}
-            </select>
+            </SearchSelect>
           </div>
         </Field>
         <Field label="Voltage" htmlFor="ao-voltage">
-          <select id="ao-voltage" className={inputClass} value={f.voltage} onChange={set('voltage')}>
+          <SearchSelect id="ao-voltage" className={inputClass} value={f.voltage} onChange={set('voltage')}>
             {voltage.options.map((o) => (
               <option key={o}>{o}</option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         <Field label="Expected ship date" htmlFor="ao-exp">
           <input id="ao-exp" type="date" className={inputClass} value={f.expected_ship_date} onChange={set('expected_ship_date')} />
@@ -178,19 +163,19 @@ export function AdminOrderDialog({ order, onClose, onDone }: DialogProps & { ord
           <input id="ao-act" type="date" className={inputClass} value={f.actual_ship_date} onChange={set('actual_ship_date')} />
         </Field>
         <Field label="Delivery equipment" htmlFor="ao-del">
-          <select id="ao-del" className={inputClass} value={f.delivery_equipment} onChange={set('delivery_equipment')}>
+          <SearchSelect id="ao-del" className={inputClass} value={f.delivery_equipment} onChange={set('delivery_equipment')}>
             {delivery.options.map((o) => (
               <option key={o}>{o}</option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         <Field label="Freight type" htmlFor="ao-freight">
-          <select id="ao-freight" className={inputClass} value={f.freight_type} onChange={set('freight_type')}>
+          <SearchSelect id="ao-freight" className={inputClass} value={f.freight_type} onChange={set('freight_type')}>
             <option value="">Not decided yet</option>
             {freight.options.map((o) => (
               <option key={o}>{o}</option>
             ))}
-          </select>
+          </SearchSelect>
         </Field>
         <Field label="Notes" className="sm:col-span-2">
           <RichTextEditor label="Order notes" value={f.notes} onChange={(notes) => setF((x) => ({ ...x, notes }))} />
@@ -299,13 +284,14 @@ export function AdminMachineDialog({ machine, onClose, onDone }: DialogProps & {
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
+  const liveVersion = useLiveVersion(['machine_types'])
   useEffect(() => {
     supabase
       ?.from('machine_types')
       .select('id, name, code, next_serial_number, archived')
       .order('name')
       .then(({ data }) => setTypes((data as MachineType[]) ?? []))
-  }, [])
+  }, [liveVersion])
 
   async function save() {
     if (!supabase) return
@@ -346,7 +332,7 @@ export function AdminMachineDialog({ machine, onClose, onDone }: DialogProps & {
     <Modal title="Edit Machine" onClose={onClose} busy={saving} footer={<Footer onClose={onClose} onSave={save} saving={saving} />}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Machine type" htmlFor="am-type" hint="Changing the type gives the machine a new automatic serial number.">
-          <select
+          <SearchSelect
             id="am-type"
             className={inputClass}
             value={f.machine_type_id}
@@ -360,7 +346,7 @@ export function AdminMachineDialog({ machine, onClose, onDone }: DialogProps & {
                   {t.code ? ` (${t.code})` : ''}
                 </option>
               ))}
-          </select>
+          </SearchSelect>
         </Field>
         <Field label="On order #" htmlFor="am-order" hint="Enter another order number to move it, for example 76 or 76-2.">
           <input id="am-order" className={inputClass} value={f.order_code} onChange={(e) => setF({ ...f, order_code: e.target.value })} />

@@ -4,11 +4,12 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import SenderLine from '../components/email/SenderLine'
 import { useSender } from '../lib/emailSignatures'
+import { customerSendProblem } from '../lib/sender'
 import Can from '../components/Can'
 import { buttonClass, Field, inputClass, Section, secondaryButtonClass } from '../components/form'
 import { useBreadcrumbs } from '../lib/breadcrumbs'
 import { useCompany } from '../lib/company'
-import { askText, confirmAction } from '../lib/confirm'
+import { confirmAction } from '../lib/confirm'
 import { showDate } from '../lib/dates'
 import { callFunction } from '../lib/edgeFunction'
 import { fetchAll } from '../lib/fetchAll'
@@ -35,6 +36,10 @@ import {
 import { usePermissions } from '../lib/permissions'
 import { usePreferences } from '../lib/preferences'
 import { supabase } from '../lib/supabase'
+import SearchSelect from '../components/SearchSelect'
+import { useLiveReload } from '../lib/live'
+import AttachFiles from '../components/email/AttachFiles'
+import { prepareEmailAttachments, type EmailAttachment } from '../lib/emailAttachments'
 
 type OrderChoice = { id: string; order_code: string; customer_name: string | null }
 type Sent = { id: string; agent_name: string | null; to_emails: string[]; subject: string; status: 'sent' | 'failed'; error: string | null; sent_by: string | null; sent_at: string }
@@ -68,6 +73,7 @@ export default function FreightQuotePage() {
   const [manual, setManual] = useState<{ subject: string; body: string } | null>(null)
   const [sent, setSent] = useState<Sent[]>([])
   const [busy, setBusy] = useState(false)
+  const [attached, setAttached] = useState<EmailAttachment[]>([])
   // Emails to customers only from a company address (0064).
   const sender = useSender()
   const [copied, setCopied] = useState<string | null>(null)
@@ -80,6 +86,7 @@ export default function FreightQuotePage() {
     const { data } = await supabase.from('freight_quote_requests').select('id, agent_name, to_emails, subject, status, error, sent_by, sent_at').eq('order_id', orderId).order('sent_at', { ascending: false })
     setSent((data as Sent[] | null) ?? [])
   }, [orderId])
+  useLiveReload(['freight_quote_requests'], loadSent)
 
   useEffect(() => {
     if (!supabase) return
@@ -138,21 +145,24 @@ export default function FreightQuotePage() {
   const generated = useMemo(() => ({ subject: quoteSubject(f, company.name || 'Belfast Mini Mills'), body: quoteBody(f, [myName, company.name || 'Belfast Mini Mills'].filter(Boolean).join('\n')) }), [f, company.name, myName])
   const email = manual ?? generated
 
-  async function changeAgent(v: string) {
-    if (v === 'new') {
-      const name = await askText('Name of the new shipping agent (the company)', { label: 'Shipping agent', confirmLabel: 'Add Shipping Agent' })
-      if (!name?.trim() || !supabase) return
-      const { data, error } = await supabase.rpc('add_freight_agent', { p_name: name.trim() })
-      if (error) return toast.error(friendlyError(error))
-      setAgents(await loadAgents())
-      setAgentId(data as string)
-      setTo('')
-      return up({ agentName: '' })
-    }
+  function changeAgent(v: string) {
     const a = agents.find((x) => x.id === v)
     setAgentId(v)
     setTo(a?.contact_email ?? '')
     up({ agentName: a?.contact_name ?? '' })
+  }
+
+  /** "Create “…”" in the agent box: a new shipping agent (the company) with that name. */
+  async function createAgent(name: string) {
+    if (!supabase) return
+    const { data, error } = await supabase.rpc('add_freight_agent', { p_name: name.trim() })
+    if (error) {
+      toast.error(friendlyError(error))
+      return
+    }
+    setAgents(await loadAgents())
+    toast.success(`Shipping agent ${name.trim()} added.`)
+    return data as string
   }
 
   /** kg / cm or lb / in: the crate lines are worked out again from the crating data. */
@@ -179,9 +189,12 @@ export default function FreightQuotePage() {
   async function send() {
     if (!split(to).length) return toast.error('Enter the shipping agent’s email address in To.')
     if (!email.subject.trim() || !email.body.trim()) return toast.error('The email needs a subject and a message.')
-    if (!(await confirmAction(`Send this quote request to ${split(to).join(', ')}?`, { confirmLabel: 'Send Email' }))) return
+    if (!attached.length && !(await confirmAction(`Send this quote request to ${split(to).join(', ')}?`, { confirmLabel: 'Send Email' }))) return
+    const extra = await prepareEmailAttachments(attached, (m) => toast.error(m))
+    if (extra === null) return
     setBusy(true)
     const r = await callFunction<{ message?: string }>('send-email', {
+      extra_files: extra,
       action: 'freight_quote_send', order_id: orderId || null, agent_id: agentId || null, agent_name: agent?.name ?? null,
       to: split(to), cc: split(cc), subject: email.subject.trim(), body: email.body,
     })
@@ -206,17 +219,23 @@ export default function FreightQuotePage() {
           <Section title="Agent and Shipment">
             <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))]">
               <Field label="Order" htmlFor="fq-order" hint="Fills in the consignee and the crates.">
-                <select id="fq-order" className={inputClass} value={orderId} onChange={(e) => setParams(e.target.value ? { order: e.target.value } : {}, { replace: true })}>
+                <SearchSelect id="fq-order" className={inputClass} value={orderId} onChange={(e) => setParams(e.target.value ? { order: e.target.value } : {}, { replace: true })}>
                   <option value="">No order</option>
                   {orders.map((o) => (
                     <option key={o.id} value={o.id}>
                       {o.order_code} · {o.customer_name ?? ''}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </Field>
               <Field label="Shipping agent" htmlFor="fq-agent">
-                <select id="fq-agent" className={inputClass} value={agentId} onChange={(e) => changeAgent(e.target.value)}>
+                <SearchSelect
+                  id="fq-agent"
+                  className={inputClass}
+                  value={agentId}
+                  onChange={(e) => changeAgent(e.target.value)}
+                  onCreate={can('freight.agents.add', 'edit') ? createAgent : undefined}
+                >
                   <option value="">Choose…</option>
                   {agents
                     .filter((a) => !a.archived)
@@ -225,25 +244,24 @@ export default function FreightQuotePage() {
                         {a.name}
                       </option>
                     ))}
-                  {can('freight.agents.add', 'edit') && <option value="new">Add new…</option>}
-                </select>
+                </SearchSelect>
               </Field>
               <Field label="Contact name" htmlFor="fq-contact" hint="The email greets them by first name. Saved contacts are set in Admin → Freight Settings.">
                 <input id="fq-contact" className={inputClass} value={f.agentName} onChange={(e) => up({ agentName: e.target.value })} />
               </Field>
               <Field label="Greeting" htmlFor="fq-greeting">
-                <select id="fq-greeting" className={inputClass} value={f.greeting} onChange={(e) => up({ greeting: e.target.value })}>
+                <SearchSelect id="fq-greeting" className={inputClass} value={f.greeting} onChange={(e) => up({ greeting: e.target.value })}>
                   {GREETINGS.map((g) => (
                     <option key={g}>{g}</option>
                   ))}
-                </select>
+                </SearchSelect>
               </Field>
               <Field label="Shipment type" htmlFor="fq-type">
-                <select id="fq-type" className={inputClass} value={f.shipmentType} onChange={(e) => up({ shipmentType: e.target.value })}>
+                <SearchSelect id="fq-type" className={inputClass} value={f.shipmentType} onChange={(e) => up({ shipmentType: e.target.value })}>
                   {QUOTE_TYPES.map((t) => (
                     <option key={t}>{t}</option>
                   ))}
-                </select>
+                </SearchSelect>
               </Field>
               <Field label="Origin (province or state)" htmlFor="fq-origin">
                 <input id="fq-origin" className={inputClass} value={f.origin} placeholder="For example PE" onChange={(e) => up({ origin: e.target.value })} />
@@ -257,7 +275,7 @@ export default function FreightQuotePage() {
           <Section title="Pick-up and Delivery">
             <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))]">
               <Field label="Pick-up" htmlFor="fq-pickup-choice">
-                <select
+                <SearchSelect
                   id="fq-pickup-choice"
                   className={inputClass}
                   value={pickupChoice}
@@ -273,7 +291,7 @@ export default function FreightQuotePage() {
                     </option>
                   ))}
                   <option value="new">Type the pick-up address</option>
-                </select>
+                </SearchSelect>
               </Field>
               {pickupChoice === 'new' && (
                 <Field label="Pick-up address" htmlFor="fq-pickup">
@@ -281,7 +299,7 @@ export default function FreightQuotePage() {
                 </Field>
               )}
               <Field label="Delivery" htmlFor="fq-delivery-choice">
-                <select
+                <SearchSelect
                   id="fq-delivery-choice"
                   className={inputClass}
                   value={deliveryChoice}
@@ -297,7 +315,7 @@ export default function FreightQuotePage() {
                       {l.name} — {l.address}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </Field>
               {deliveryChoice === 'new' && (
                 <Field label="Delivery address" htmlFor="fq-delivery" hint={info ? 'Customers have no street address saved: complete it here.' : undefined}>
@@ -356,21 +374,21 @@ export default function FreightQuotePage() {
                   <input id="fq-space" inputMode="decimal" className={inputClass} value={f.bulkSpace} onChange={(e) => up({ bulkSpace: e.target.value })} />
                 </Field>
                 <Field label="Space unit" htmlFor="fq-spaceunit">
-                  <select id="fq-spaceunit" className={inputClass} value={f.bulkSpaceUnit} onChange={(e) => up({ bulkSpaceUnit: e.target.value })}>
+                  <SearchSelect id="fq-spaceunit" className={inputClass} value={f.bulkSpaceUnit} onChange={(e) => up({ bulkSpaceUnit: e.target.value })}>
                     <option value="sq ft">sq ft</option>
                     <option value="m³">cubic metres (m³)</option>
-                  </select>
+                  </SearchSelect>
                 </Field>
                 <Field label={`Total weight (${f.weightUnit})`} htmlFor="fq-bweight">
                   <input id="fq-bweight" inputMode="decimal" className={inputClass} value={f.bulkWeight} onChange={(e) => up({ bulkWeight: e.target.value })} />
                 </Field>
                 {f.shipmentType === 'FCL' && (
                   <Field label="Container size required" htmlFor="fq-container">
-                    <select id="fq-container" className={inputClass} value={f.containerSize} onChange={(e) => up({ containerSize: e.target.value })}>
+                    <SearchSelect id="fq-container" className={inputClass} value={f.containerSize} onChange={(e) => up({ containerSize: e.target.value })}>
                       {CONTAINER_SIZES.map((c) => (
                         <option key={c}>{c}</option>
                       ))}
-                    </select>
+                    </SearchSelect>
                   </Field>
                 )}
               </div>
@@ -426,16 +444,16 @@ export default function FreightQuotePage() {
             )}
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <Field label="Lift-gate at origin" htmlFor="fq-lo">
-                <select id="fq-lo" className={inputClass} value={f.liftgateOrigin} onChange={(e) => up({ liftgateOrigin: e.target.value as 'Yes' | 'No' })}>
+                <SearchSelect id="fq-lo" className={inputClass} value={f.liftgateOrigin} onChange={(e) => up({ liftgateOrigin: e.target.value as 'Yes' | 'No' })}>
                   <option>No</option>
                   <option>Yes</option>
-                </select>
+                </SearchSelect>
               </Field>
               <Field label="Lift-gate at destination" htmlFor="fq-ld">
-                <select id="fq-ld" className={inputClass} value={f.liftgateDestination} onChange={(e) => up({ liftgateDestination: e.target.value as 'Yes' | 'No' })}>
+                <SearchSelect id="fq-ld" className={inputClass} value={f.liftgateDestination} onChange={(e) => up({ liftgateDestination: e.target.value as 'Yes' | 'No' })}>
                   <option>No</option>
                   <option>Yes</option>
-                </select>
+                </SearchSelect>
               </Field>
             </div>
           </Section>
@@ -471,13 +489,14 @@ export default function FreightQuotePage() {
             <Field label="Message" htmlFor="fq-body">
               <textarea id="fq-body" rows={18} className={`${inputClass} font-mono text-xs`} value={email.body} onChange={(e) => setManual({ ...email, body: e.target.value })} />
             </Field>
+            {maySend && <AttachFiles value={attached} onChange={setAttached} orderId={orderId || null} />}
             {maySend && <SenderLine />}
             <div className="flex flex-wrap gap-2">
               <button type="button" className={secondaryButtonClass} onClick={() => copy('body')}>
                 {copied === 'body' ? 'Copied' : 'Copy Message'}
               </button>
               {maySend && (
-                <button type="button" className={buttonClass} onClick={send} disabled={busy || sender?.allowed === false}>
+                <button type="button" className={buttonClass} onClick={send} disabled={busy || customerSendProblem(sender) !== null}>
                   {busy ? 'Sending…' : 'Send Email'}
                 </button>
               )}

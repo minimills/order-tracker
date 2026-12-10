@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { secondaryButtonClass } from '../form'
 import { ACTION_STATUS, RUN_STATUS, loadRuns, when, type Run } from '../../lib/automations'
 import { friendlyError } from '../../lib/format'
+import { useLiveReload } from '../../lib/live'
 
 const TONE: Record<string, string> = { ok: 'text-green-800', skipped: 'text-amber-800', failed: 'text-red-700' }
 
@@ -20,6 +21,7 @@ export default function RunLog({ automationId }: { automationId: string }) {
         setRuns([])
       })
   }, [automationId])
+  useLiveReload(['automation_runs'], load)
   useEffect(() => {
     load()
   }, [load])

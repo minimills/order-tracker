@@ -5,6 +5,7 @@ import { Modal, buttonClass, narrowInputClass, secondaryButtonClass } from '../f
 import { shareAutomation, type AutomationRow, type Choices, type Share } from '../../lib/automations'
 import { friendlyError } from '../../lib/format'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../SearchSelect'
 
 /** Share with chosen people, groups or departments: they can see and use it, and edit it only if allowed. */
 export default function ShareAutomationDialog({ automation, choices, onClose, onSaved }: { automation: AutomationRow; choices: Choices; onClose: () => void; onSaved: () => void }) {
@@ -58,12 +59,12 @@ export default function ShareAutomationDialog({ automation, choices, onClose, on
         permissions. You can share with people, groups and departments you are allowed to message.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <select aria-label="Share with" className={`${narrowInputClass} w-40`} value={type} onChange={(e) => setType(e.target.value as Share['type'])}>
+        <SearchSelect aria-label="Share with" className={`${narrowInputClass} w-40`} value={type} onChange={(e) => setType(e.target.value as Share['type'])}>
           <option value="user">A person</option>
           <option value="group">A group</option>
           <option value="department">A department</option>
-        </select>
-        <select
+        </SearchSelect>
+        <SearchSelect
           aria-label="Which"
           className={`${narrowInputClass} min-w-48 flex-1`}
           value=""
@@ -78,7 +79,7 @@ export default function ShareAutomationDialog({ automation, choices, onClose, on
               {o.name}
             </option>
           ))}
-        </select>
+        </SearchSelect>
       </div>
       <ul className="mt-3 space-y-2">
         {shares.map((s, i) => (

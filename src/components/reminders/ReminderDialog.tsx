@@ -12,8 +12,14 @@ import Can from '../Can'
 import { buttonClass, Field, inputClass, Modal, secondaryButtonClass } from '../form'
 import RichTextEditor from '../RichTextEditor'
 import SenderLine from '../email/SenderLine'
+import AttachFiles from '../email/AttachFiles'
+import { prepareEmailAttachments, type EmailAttachment } from '../../lib/emailAttachments'
 import { useSender } from '../../lib/emailSignatures'
+import { customerSendProblem } from '../../lib/sender'
 import { isEmptyRichText } from '../../lib/richText'
+import SearchSelect from '../SearchSelect'
+import { mySenderValues } from '../../lib/placeholders'
+import { useLiveVersion } from '../../lib/live'
 
 type Data = {
   order_id: string
@@ -66,9 +72,16 @@ export default function ReminderDialog({ orderId, paymentId, onClose }: { orderI
   const [sent, setSent] = useState<Sent[]>([])
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [files, setFiles] = useState<EmailAttachment[]>([])
   // Emails to customers only from a company address (0064).
   const sender = useSender()
+  // My profile values for {first_name}, {job_title}, {work_phone} … (0068).
+  const [mine, setMine] = useState<Record<string, string>>({})
+  useEffect(() => {
+    void mySenderValues().then(setMine)
+  }, [])
 
+  const liveVersion = useLiveVersion(['app_settings', 'current_user_name', 'order_reminders'])
   useEffect(() => {
     if (!supabase) return
     loadEmailTemplates().then(setTpl)
@@ -80,7 +93,7 @@ export default function ReminderDialog({ orderId, paymentId, onClose }: { orderI
       .order('sent_at', { ascending: false })
       .limit(5)
       .then(({ data: rows }) => setSent((rows as Sent[] | null) ?? []))
-  }, [orderId])
+  }, [orderId, liveVersion])
 
   useEffect(() => {
     if (!supabase) return
@@ -98,6 +111,7 @@ export default function ReminderDialog({ orderId, paymentId, onClose }: { orderI
     const money = (n: number | null) => (n == null ? '' : formatMoney(Number(n), data.currency))
     const date = (d: string | null) => (d ? showDate(d, 'MMMM d, yyyy') : 'to be confirmed')
     return {
+      ...mine,
       customer_name: data.customer_name ?? '',
       customer_company: data.customer_company || data.customer_name || '',
       order_number: data.order_number,
@@ -114,7 +128,7 @@ export default function ReminderDialog({ orderId, paymentId, onClose }: { orderI
       sender_name: me,
       company_name: company.name || 'Belfast Mini Mills',
     } as Record<string, string>
-  }, [data, me, company.name])
+  }, [data, me, company.name, mine])
 
   // Write the email again when the template, the payment or the order details change.
   useEffect(() => {
@@ -132,8 +146,11 @@ export default function ReminderDialog({ orderId, paymentId, onClose }: { orderI
   async function send() {
     if (!splitEmails(to).length) return toast.error('Enter at least one email address in To.')
     if (!subject.trim() || isEmptyRichText(body)) return toast.error('The email needs a subject and a message.')
+    const extra = await prepareEmailAttachments(files, (m) => toast.error(m))
+    if (extra === null) return
     setBusy(true)
     const r = await callFunction<{ message?: string }>('send-email', {
+      extra_files: extra,
       action: 'reminder_send', order_id: orderId, payment_id: data?.payment_id ?? null, template,
       to: splitEmails(to), cc: splitEmails(cc), bcc: splitEmails(bcc), subject: subject.trim(), body,
     })
@@ -154,7 +171,7 @@ export default function ReminderDialog({ orderId, paymentId, onClose }: { orderI
           <button type="button" className={secondaryButtonClass} onClick={onClose} disabled={busy}>
             {ACTION.cancel}
           </button>
-          <button type="button" className={buttonClass} onClick={send} disabled={busy || !data || !tpl || sender?.allowed === false}>
+          <button type="button" className={buttonClass} onClick={send} disabled={busy || !data || !tpl || customerSendProblem(sender) !== null}>
             {busy ? 'Sending…' : 'Send Email'}
           </button>
         </>
@@ -168,24 +185,24 @@ export default function ReminderDialog({ orderId, paymentId, onClose }: { orderI
         <div className="space-y-3 text-sm">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Template" htmlFor="rm-template" hint="Choosing a template writes the email again.">
-              <select id="rm-template" className={inputClass} value={template} onChange={(e) => setTemplate(e.target.value)}>
+              <SearchSelect id="rm-template" className={inputClass} value={template} onChange={(e) => setTemplate(e.target.value)}>
                 {REMINDER_KEYS.filter((k) => tpl.reminders[k]).map((k) => (
                   <option key={k} value={k}>
                     {tpl.reminders[k].name}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </Field>
             {data.payments.length > 0 && (
               <Field label="Payment" htmlFor="rm-payment">
-                <select id="rm-payment" className={inputClass} value={data.payment_id ?? ''} onChange={(e) => setPayment(e.target.value || null)}>
+                <SearchSelect id="rm-payment" className={inputClass} value={data.payment_id ?? ''} onChange={(e) => setPayment(e.target.value || null)}>
                   {data.payments.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.payment_type} · {formatMoney(Number(p.remaining), data.currency)}
                       {p.due_date ? ` · due ${showDate(p.due_date)}` : ''}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </Field>
             )}
           </div>
@@ -207,6 +224,7 @@ export default function ReminderDialog({ orderId, paymentId, onClose }: { orderI
           <Field label="Message" hint="This is what the customer receives, on the company letterhead. Change anything before sending.">
             <RichTextEditor key={bodyVersion} label="Message" minHeight="12rem" value={body} onChange={setBody} />
           </Field>
+          <AttachFiles value={files} onChange={setFiles} orderId={orderId} />
           <SenderLine />
           {sent.length > 0 && (
             <Can permission="reminders">

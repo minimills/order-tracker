@@ -10,6 +10,10 @@ import { todayISO } from '../../lib/dates'
 import { friendlyError } from '../../lib/format'
 import { usePermissions } from '../../lib/permissions'
 import { supabase } from '../../lib/supabase'
+import ContactPicker from '../contacts/ContactPicker'
+import { contactLabel } from '../../lib/contactPicker'
+import SearchSelect from '../SearchSelect'
+import { useEditGuard, useLiveVersion } from '../../lib/live'
 
 export type EntryKind = 'onsite' | 'travel' | 'training' | 'other'
 export type Share = { type: 'user' | 'group' | 'department'; target: string; name?: string }
@@ -77,6 +81,7 @@ export default function CalendarEntryDialog({
     visibility: entry?.visibility ?? ('private' as 'private' | 'shared'),
     order_id: entry?.order_id ?? '',
     title: entry?.title ?? '',
+    customer_id: entry?.customer_id ?? '',
     customer_text: entry?.customer_text ?? '',
     all_day: entry ? entry.all_day !== false : (preset?.all_day ?? true),
     start_date: entry?.starts_at && !entry.all_day ? hfxParts(entry.starts_at).date : (entry?.start_date ?? preset?.start_date ?? todayISO()),
@@ -85,7 +90,6 @@ export default function CalendarEntryDialog({
     end_time: minutesToInput(entry?.ends_at && !entry.all_day ? hfxParts(entry.ends_at).minutes : (preset?.end_min ?? 10 * 60)),
     notes: entry?.notes ?? '',
   })
-  const [customers, setCustomers] = useState<{ id: string; name: string }[]>([])
   const [saving, setSaving] = useState(false)
   const [shares, setShares] = useState<Share[]>(entry?.shares ?? [])
   // A new service or training entry starts shared with the Service / Training team.
@@ -104,6 +108,7 @@ export default function CalendarEntryDialog({
         : `Department: ${choices.departments.find((d) => d.id === x.target)?.name ?? ''}`) ??
     x.target
 
+  const liveVersion = useLiveVersion(['calendar_settings', 'calendar_share_choices', 'order_service_info'])
   useEffect(() => {
     if (!supabase) return
     supabase.rpc('calendar_share_choices').then(({ data }) => data && setChoices(data as Choices))
@@ -126,7 +131,7 @@ export default function CalendarEntryDialog({
             ),
           ),
         )
-  }, [service])
+  }, [service, liveVersion])
 
   /** Changing the kind of a new entry: service kinds are shared with the team, others start private. */
   function setKind(k: EntryKind) {
@@ -136,25 +141,19 @@ export default function CalendarEntryDialog({
     } else setF({ ...f, kind: k })
   }
 
-  useEffect(() => {
-    supabase
-      ?.from('customer_list')
-      .select('id, name')
-      .eq('archived', false)
-      .order('name')
-      .limit(1000)
-      .then(({ data }) => setCustomers((data as { id: string; name: string }[] | null) ?? []))
-  }, [])
+  // Someone else saves this while the window is open: a notice, and a choice before saving over it
+  // ("Use Their Version" closes the window; the page behind it already shows their version).
+  const guard = useEditGuard({ table: 'tech_calendar_entries', id: entry?.id, loaded: entry?.id, dirty: true, what: undefined, reload: onClose })
 
   async function save() {
     if (!supabase) return
     if (!f.start_date || !f.end_date) return toast.error('Enter the dates.')
     if (f.end_date < f.start_date) return toast.error('The end date must be on or after the start date.')
+    if (!(await guard.beforeSave())) return
     const startsAt = f.all_day ? null : hfxToIso(f.start_date, inputToMinutes(f.start_time))
     const endsAt = f.all_day ? null : hfxToIso(f.end_date, inputToMinutes(f.end_time))
     if (startsAt && endsAt && endsAt <= startsAt) return toast.error('The end time must be after the start time.')
     if (f.visibility === 'shared' && !shares.length) return toast.error('Choose who the entry is shared with, or make it private.')
-    const match = customers.find((c) => c.name.toLowerCase() === f.customer_text.trim().toLowerCase())
     const row = {
       ...(entry ? { id: entry.id } : {}),
       visibility: f.visibility,
@@ -163,7 +162,7 @@ export default function CalendarEntryDialog({
       tech_email: f.tech_email,
       kind: f.kind,
       title: f.title.trim() || null,
-      customer_id: match?.id ?? null,
+      customer_id: f.customer_id || null,
       customer_text: f.customer_text.trim() || null,
       all_day: f.all_day,
       starts_at: startsAt,
@@ -216,7 +215,7 @@ export default function CalendarEntryDialog({
         {(project || entry?.project_name) && <p className="text-sm text-slate-600">R&amp;D project: {project?.name ?? entry?.project_name}</p>}
         <Can permission="service.calendar.manage" level="edit">
           <Field label="Whose calendar" htmlFor="ce-tech">
-            <select
+            <SearchSelect
               id="ce-tech"
               className={inputClass}
               value={f.tech_email}
@@ -229,7 +228,7 @@ export default function CalendarEntryDialog({
                   {p.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
         </Can>
         {entry?.owner_name && entry.tech_email !== me && (
@@ -262,20 +261,25 @@ export default function CalendarEntryDialog({
         <Field label="Title" htmlFor="ce-title" hint="Optional. Without a title the entry shows its kind and the customer.">
           <input id="ce-title" className={inputClass} maxLength={200} value={f.title} disabled={!mayEdit} onChange={(e) => setF({ ...f, title: e.target.value })} />
         </Field>
-        <Field label="Customer" htmlFor="ce-customer" hint="Pick from the list or type any name.">
-          <input
+        <Field label="Customer" htmlFor="ce-customer" hint="Find a contact, or type a name below when they are not in Contacts.">
+          <ContactPicker
             id="ce-customer"
-            list="ce-customers"
-            className={inputClass}
-            value={f.customer_text}
+            aria-label="Customer"
+            value={f.customer_id}
             disabled={!mayEdit}
-            onChange={(e) => setF({ ...f, customer_text: e.target.value })}
+            onChange={(id, c) => setF({ ...f, customer_id: id, customer_text: id && c ? contactLabel(c) : f.customer_text })}
           />
-          <datalist id="ce-customers">
-            {customers.map((c) => (
-              <option key={c.id} value={c.name} />
-            ))}
-          </datalist>
+          {!f.customer_id && (
+            <input
+              aria-label="Customer name (not in Contacts)"
+              className={`${inputClass} mt-1`}
+              placeholder="Or type a name"
+              maxLength={200}
+              value={f.customer_text}
+              disabled={!mayEdit}
+              onChange={(e) => setF({ ...f, customer_text: e.target.value })}
+            />
+          )}
         </Field>
         <div className="flex items-center justify-between gap-3">
           <span className="text-sm font-medium">
@@ -325,7 +329,7 @@ export default function CalendarEntryDialog({
         {!f.all_day && <p className="text-xs text-slate-500">Times are Halifax time.</p>}
         {f.kind !== 'other' && service && (
           <Field label="Order" htmlFor="ce-order" hint="Optional. “Mark Training as Done” on the order also completes its linked entries.">
-            <select id="ce-order" className={inputClass} value={f.order_id ?? ''} disabled={!mayEdit} onChange={(e) => setF({ ...f, order_id: e.target.value })}>
+            <SearchSelect id="ce-order" className={inputClass} value={f.order_id ?? ''} disabled={!mayEdit} onChange={(e) => setF({ ...f, order_id: e.target.value })}>
               <option value="">No order</option>
               {entry?.order_id && !orders.some((o) => o.order_id === entry.order_id) && <option value={entry.order_id}>Order {entry.order_code ?? ''}</option>}
               {orders.map((o) => (
@@ -334,7 +338,7 @@ export default function CalendarEntryDialog({
                   {o.customer_name ? ` – ${o.customer_name}` : ''}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
         )}
         <fieldset className="space-y-2" data-setting="calendar-visibility">
@@ -389,7 +393,7 @@ export default function CalendarEntryDialog({
                   }
                 >
                   <div className="flex flex-wrap gap-2">
-                    <select
+                    <SearchSelect
                       aria-label="Share with"
                       className={`${narrowInputClass} w-36`}
                       value={adding.type}
@@ -398,8 +402,8 @@ export default function CalendarEntryDialog({
                       <option value="user">A person</option>
                       <option value="group">A group</option>
                       <option value="department">A department</option>
-                    </select>
-                    <select aria-label="Which" className={`${narrowInputClass} min-w-40 flex-1`} value={adding.target} onChange={(e) => setAdding({ ...adding, target: e.target.value })}>
+                    </SearchSelect>
+                    <SearchSelect aria-label="Which" className={`${narrowInputClass} min-w-40 flex-1`} value={adding.target} onChange={(e) => setAdding({ ...adding, target: e.target.value })}>
                       <option value="">Select…</option>
                       {(adding.type === 'user'
                         ? choices.people.filter((p) => p.email !== f.tech_email).map((p) => ({ id: p.email, name: p.name }))
@@ -411,7 +415,7 @@ export default function CalendarEntryDialog({
                           {x.name}
                         </option>
                       ))}
-                    </select>
+                    </SearchSelect>
                     <button
                       type="button"
                       className={secondaryButtonClass}

@@ -25,6 +25,8 @@ import { usePreferences } from '../lib/preferences'
 import { supabase } from '../lib/supabase'
 import { lengthInput, lengthToCm, lengthUnit, showNumber } from '../lib/units'
 import { ACTION, confirmText, MESSAGE } from '../lib/wording'
+import SearchSelect from '../components/SearchSelect'
+import { useEditGuard, useLiveReload } from '../lib/live'
 
 type Draft = {
   title: string
@@ -73,6 +75,19 @@ export default function CratePlanPage({ kind }: { kind: 'plan' | 'template' }) {
       setCutList(t.cut_list ?? [])
     }
   }, [id, kind])
+  useLiveReload(['crate_plan_list', 'crate_plan_templates', 'crate_plans', 'crate_report'], load)
+  // Someone else saves this plan while it is being edited here: a notice, and a choice before saving over it.
+  const guard = useEditGuard({
+    table: 'crate_plans',
+    id: kind === 'plan' ? id : null,
+    loaded: kind === 'plan' ? plan : null,
+    dirty: draft !== null,
+    what: plan?.title ?? undefined,
+    reload: async () => {
+      await load()
+      setDraft(null)
+    },
+  })
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -98,6 +113,7 @@ export default function CratePlanPage({ kind }: { kind: 'plan' | 'template' }) {
 
   async function save() {
     if (!supabase || !draft) return
+    if (!(await guard.beforeSave())) return
     const sheets = num(draft.planned_sheets)
     const hours = num(draft.planned_hours)
     if ((sheets != null && !(sheets >= 0)) || (hours != null && !(hours >= 0))) return toast.error('Planned sheets and hours must be numbers of 0 or more.')
@@ -337,14 +353,14 @@ export default function CratePlanPage({ kind }: { kind: 'plan' | 'template' }) {
               )}
               {canEdit && !archived && crateChoices.length > 0 && (
                 <Field label="Linked crate" htmlFor="cp-crate" className="mt-3">
-                  <select id="cp-crate" className={inputClass} value={plan.crate_id ?? ''} onChange={(e) => linkCrate(e.target.value)}>
+                  <SearchSelect id="cp-crate" className={inputClass} value={plan.crate_id ?? ''} onChange={(e) => linkCrate(e.target.value)}>
                     <option value="">No crate linked</option>
                     {crateChoices.map((c) => (
                       <option key={c.id} value={c.id}>
                         Crate {c.number}: {contentsWithSerials(c)}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </Field>
               )}
             </Section>

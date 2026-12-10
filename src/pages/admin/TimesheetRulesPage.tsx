@@ -8,6 +8,8 @@ import { friendlyError } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { hfxTime, type TimesheetRules } from '../../lib/timers'
 import { ACTION } from '../../lib/wording'
+import SearchSelect from '../../components/SearchSelect'
+import { useLiveReload } from '../../lib/live'
 
 const card = 'space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-sm'
 type PersonRule = {
@@ -50,6 +52,10 @@ export default function TimesheetRulesPage() {
     setChoices((c.data as Person[] | null) ?? [])
     setStatus((s.data as Status | null) ?? null)
   }, [])
+  useLiveReload(['people_choices', 'timekeeping_schedule_status', 'timer_rule_people', 'timesheet_rules'], load, {
+    dirty: saved !== '' && JSON.stringify(rules) !== saved,
+    what: 'Timesheet rules',
+  })
   useEffect(() => {
     // load() only sets state after the database answers.
     // oxlint-disable-next-line react/set-state-in-effect
@@ -171,7 +177,7 @@ export default function TimesheetRulesPage() {
         </div>
       </section>
 
-      <section className={`${card} [grid-column:1/-1]`} data-setting="timer-people">
+      <section className={`${card} [column-span:all]`} data-setting="timer-people">
         <h2 className="text-base font-semibold">Different Times for Some People</h2>
         <p className="text-slate-600">For example someone on an early shift, or someone whose timers should never be checked. Empty boxes use the company times.</p>
         {people.length === 0 ? (
@@ -230,14 +236,14 @@ export default function TimesheetRulesPage() {
         )}
         <div className="flex flex-wrap items-end gap-3 rounded-md border border-slate-200 p-3">
           <Field label="Person" className="min-w-48 flex-1">
-            <select className={`${narrowInputClass} w-full`} value={draft.user_email} onChange={(e) => setDraft({ ...draft, user_email: e.target.value })}>
+            <SearchSelect className={`${narrowInputClass} w-full`} value={draft.user_email} onChange={(e) => setDraft({ ...draft, user_email: e.target.value })}>
               <option value="">Select…</option>
               {choices.map((c) => (
                 <option key={c.email} value={c.email}>
                   {c.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </Field>
           <label className="flex items-center gap-2 pb-2">
             <input type="checkbox" checked={draft.exempt} onChange={(e) => setDraft({ ...draft, exempt: e.target.checked })} />
