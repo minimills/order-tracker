@@ -12,7 +12,7 @@ import { usePermissions } from '../lib/permissions'
 import { richTextToPlain } from '../lib/richText'
 import { stageLabel, useStageLabels } from '../lib/stages'
 import { supabase } from '../lib/supabase'
-import { PAYMENT_STATUSES, STAGES, type OrderSummaryRow } from '../lib/types'
+import { PAYMENT_STATUSES, STAGES, type OrderSummaryRow, type Stage } from '../lib/types'
 import { serviceDates, useServiceInfo, type ServiceInfo } from '../lib/service'
 import { useOptionList } from '../lib/useOptionList'
 import SerialNumber from '../components/SerialNumber'
@@ -291,10 +291,25 @@ function compare(a: Value, b: Value) {
   return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' })
 }
 
+/** Orders list → Stages shown: one permission per stored stage (catalog STAGE_KEYS). */
+const STAGE_PERMISSIONS: { stage: Stage; permission: string }[] = [
+  { stage: 'Quote', permission: 'orders.list.stage.quote' },
+  { stage: 'Confirmed', permission: 'orders.list.stage.confirmed' },
+  { stage: 'In production', permission: 'orders.list.stage.in_production' },
+  { stage: 'Ready', permission: 'orders.list.stage.ready' },
+  { stage: 'Ready to ship', permission: 'orders.list.stage.ready_to_ship' },
+  { stage: 'Shipped', permission: 'orders.list.stage.shipped' },
+  { stage: 'Cancelled', permission: 'orders.list.stage.cancelled' },
+]
+
 export default function OrdersListPage() {
   const navigate = useNavigate()
   const { can } = usePermissions()
   useStageLabels()
+  // Stages this person may see on this page (Admin → Users → Permissions → Orders list → Stages shown).
+  // Orders in other stages are left out of the list, the totals, printing and the CSV file.
+  const allowedStages = useMemo(() => STAGE_PERMISSIONS.filter((x) => can(x.permission)).map((x) => x.stage), [can])
+  const someStagesHidden = allowedStages.length < STAGES.length
   // Only the columns this person may see (on screen and in the CSV file).
   const allowedColumns = COLUMNS.filter((c) => can(c.permission))
   // Columns chosen with "Columns" (remembered in this browser); CSV-only ones go in the file only.
@@ -383,11 +398,16 @@ export default function OrdersListPage() {
 
   const voltageChoices = useMemo(() => [...new Set([...voltageList.options, ...orders.map((o) => o.voltage)])], [voltageList.options, orders])
 
+  // A stage in the address that this person may not see falls back to "Open orders".
+  const stageFilter = stage === 'open' || stage === 'all' || (allowedStages as string[]).includes(stage) ? stage : 'open'
+  const visibleTotal = useMemo(() => orders.filter((o) => (allowedStages as string[]).includes(o.stage)).length, [orders, allowedStages])
+
   const rows = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean)
     const filtered = orders.filter((o) => {
-      if (stage === 'open' && (o.stage === 'Shipped' || o.stage === 'Cancelled')) return false
-      if (stage !== 'open' && stage !== 'all' && o.stage !== stage) return false
+      if (!(allowedStages as string[]).includes(o.stage)) return false
+      if (stageFilter === 'open' && (o.stage === 'Shipped' || o.stage === 'Cancelled')) return false
+      if (stageFilter !== 'open' && stageFilter !== 'all' && o.stage !== stageFilter) return false
       if (voltage && o.voltage !== voltage) return false
       if (payment && o.payment_status !== payment) return false
       if (stages.length && !stages.includes(o.stage)) return false
@@ -425,7 +445,7 @@ export default function OrdersListPage() {
     })
     return sorted
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orders, q, stage, voltage, payment, sortKey, sortDir, can, params, shipFrom, shipTo, actFrom, actTo, delayMin, delayMax, currency, training, hiddenRows, showHiddenRows, mayHideRows])
+  }, [orders, allowedStages, q, stageFilter, voltage, payment, sortKey, sortDir, can, params, shipFrom, shipTo, actFrom, actTo, delayMin, delayMax, currency, training, hiddenRows, showHiddenRows, mayHideRows])
 
   const outstandingByCurrency = useMemo(() => {
     const sums: Record<string, number> = {}
@@ -447,7 +467,7 @@ export default function OrdersListPage() {
     )
   }
 
-  const filtersOn = q || stage !== 'open' || voltage || payment || stages.length || voltages.length || types.length || rangeCount
+  const filtersOn = Boolean(q || stageFilter !== 'open' || voltage || payment || stages.length || voltages.length || types.length || rangeCount)
   const hiddenCount = mayHideRows ? orders.filter((o) => hiddenRows.includes(o.id)).length : 0
   const currencies = [...new Set(orders.map((o) => o.currency))].sort()
   const MORE_KEYS = ['orders.list.filter.checkboxes', 'orders.list.filter.ship_dates', 'orders.list.filter.delay', 'orders.list.filter.currency', 'orders.list.filter.training']
@@ -518,10 +538,10 @@ export default function OrdersListPage() {
             />
           </Can>
           <Can permission="orders.list.filter.stage">
-            <select aria-label="Stage" className={inputClass} value={stage} onChange={(e) => setFilter('stage', e.target.value)}>
+            <select aria-label="Stage" className={inputClass} value={stageFilter} onChange={(e) => setFilter('stage', e.target.value)}>
               <option value="open">Open orders</option>
-              <option value="all">All stages</option>
-              {STAGES.map((s) => (
+              <option value="all">{someStagesHidden ? 'All stages I may see' : 'All stages'}</option>
+              {allowedStages.map((s) => (
                 <option key={s} value={s}>
                   {stageLabel(s)}
                 </option>
@@ -615,7 +635,7 @@ export default function OrdersListPage() {
               <Can permission="orders.list.filter.checkboxes">
               {(
                 [
-                  ['stages', 'Stages', STAGES.map((x) => [x, stageLabel(x)])],
+                  ['stages', 'Stages', allowedStages.map((x) => [x, stageLabel(x)])],
                   ['voltages', 'Voltage', voltageChoices.map((x) => [x, x])],
                   ['types', 'Machine types', typeNames.map((x) => [x, x])],
                 ] as ['stages' | 'voltages' | 'types', string, string[][]][]
@@ -678,7 +698,11 @@ export default function OrdersListPage() {
               {!loading && rows.length === 0 && (
                 <tr>
                   <td colSpan={visibleColumns.length} className="px-3 py-6 text-center text-slate-500">
-                    {orders.length === 0 ? 'No orders have been entered yet.' : 'No orders match these filters. Clear the filters to see all orders.'}
+                    {allowedStages.length === 0
+                      ? 'You are not allowed to see orders in any stage. Ask an administrator (Admin → Users → Permissions → Orders list → Stages shown).'
+                      : orders.length === 0
+                        ? 'No orders have been entered yet.'
+                        : 'No orders match these filters. Clear the filters to see all orders.'}
                   </td>
                 </tr>
               )}
@@ -720,7 +744,7 @@ export default function OrdersListPage() {
 
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
           <span>
-            {rows.length} of {orders.length} order{orders.length === 1 ? '' : 's'}
+            {rows.length} of {visibleTotal} order{visibleTotal === 1 ? '' : 's'}
             {hiddenCount > 0 && (
               <Can permission="orders.list.rows">
                 <button type="button" className="ml-3 underline" onClick={() => setShowHiddenRows(!showHiddenRows)}>
