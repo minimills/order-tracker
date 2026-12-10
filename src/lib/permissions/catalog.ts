@@ -74,6 +74,17 @@ function group(g: Group, sections: Record<string, Def[]>): PermissionItem[] {
   return Object.entries(sections).flatMap(([section, items]) => items.map((i) => ({ ...i, group: g, section })))
 }
 
+/** One "Orders list: stages shown" permission per stored stage (src/lib/types.ts STAGES). */
+export const STAGE_KEYS: [string, string][] = [
+  ['Quote', 'quote'],
+  ['Confirmed', 'confirmed'],
+  ['In production', 'in_production'],
+  ['Ready', 'ready'],
+  ['Ready to ship', 'ready_to_ship'],
+  ['Shipped', 'shipped'],
+  ['Cancelled', 'cancelled'],
+]
+
 const ORDER_COLUMNS: [string, string, string[]?][] = [
   ['order', 'Order #'],
   ['quote', 'Quote #'],
@@ -260,6 +271,13 @@ export const CATALOG: PermissionItem[] = [
       levels: V,
       requires: 'orders.list',
       needs,
+    })),
+    'Stages shown': STAGE_KEYS.map(([stage, k]) => ({
+      key: `orders.list.stage.${k}`,
+      label: `Orders in the “${stage}” stage (listed, totalled, printed and exported)`,
+      levels: V,
+      requires: 'orders.list',
+      hint: 'Only allowed stages are offered in the stage filters. Renamed stage names (Admin → Stage Names) still follow these stages.',
     })),
     'Filters and tools': [
       { key: 'orders.list.filter.search', label: 'Search box', levels: V, requires: 'orders.list' },
